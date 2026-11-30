@@ -1983,3 +1983,9 @@ body.page-miei-servizi .login-wrapper,
     padding-bottom: 0.08em;
     letter-spacing: 1px;
 }
+
+.swipe-servizio-box {
+    margin-top: 20px;
+    border: 1px solid #333333;
+    border-radius: 4px;
+}

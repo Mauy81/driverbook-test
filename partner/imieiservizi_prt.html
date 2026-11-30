@@ -24,11 +24,11 @@
                 <p class="testo-non-abilitato">Qui compaiono i servizi assegnati al tuo profilo quando operi come autista. Per attivare quest'area vai in modifica profilo e seleziona abilitato alla guida.</p>
             </div>
 
-            <div id="box_filtro_miei_servizi" class="bacheca-filtro-scadenza-box hidden">
-                <button id="btn_filtro_miei_servizi" type="button" class="btn-toggle-scadenza">
-                    <span id="voce_ms_dafare" class="toggle-scadenza-voce attivo">Da fare (0)</span>
-                    <span id="voce_ms_effettuati" class="toggle-scadenza-voce">Effettuati (0)</span>
-                </button>
+            <div id="box_permesso_gps_ms" class="messaggio-stato-bacheca hidden">
+                <p id="testo_permesso_gps_ms" class="testo-non-abilitato"></p>
+                <div class="ms-container-bottone-cartello">
+                    <button type="button" id="btn_azione_permesso_gps_ms" class="btn btn-compatto"></button>
+                </div>
             </div>
 
             <div id="lista_miei_servizi" class="sezione-vetture"></div>
@@ -144,6 +144,16 @@
 
                             <div class="ms-container-bottone-cartello">
                                 <button type="button" data-bind-action="cartello" class="btn btn-compatto">CARTELLO DI BENVENUTO</button>
+                            </div>
+
+                            <div data-bind-container="swipe_container">
+                                <div class="swipe-logout-container swipe-servizio-box" data-bind="swipe_track">
+                                    <div class="swipe-logout-track">
+                                        <span class="swipe-logout-text" data-bind="swipe_label"></span>
+                                        <input type="range" class="swipe-logout-slider" data-bind="swipe_input" min="0" max="100" value="0" data-no-dirty="true">
+                                    </div>
+                                </div>
+                                <div class="error-message msg-centrato-spaziato" data-bind="msg_stato_swipe"></div>
                             </div>
                         </div>
                     </div>

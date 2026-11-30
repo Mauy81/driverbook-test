@@ -297,9 +297,7 @@ document.addEventListener("DOMContentLoaded", function() {
             const acPartenza = new google.maps.places.Autocomplete(inputPartenza, opzioniGoogle);
             const acArrivo = new google.maps.places.Autocomplete(inputArrivo, opzioniGoogle);
 
-            if (navigator.geolocation) {
-                navigator.geolocation.getCurrentPosition(function() {});
-            }
+            inizializzaSoftPromptGpsPax([inputPartenza, inputArrivo]);
 
             acPartenza.addListener('place_changed', function() {
                 const place = acPartenza.getPlace();
@@ -4048,7 +4046,7 @@ async function caricaViaggiProgrammati(silenzioso = false) {
             }
 
             const oggi = getOggiItaliaString();
-            const urlFetch = `https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/prenotazioni?codice_passeggero=eq.${codicePasseggero}&data_partenza=gte.${oggi}&stato=neq.ANNULLATO&order=data_partenza.asc,ora_partenza.asc`;
+            const urlFetch = `https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/prenotazioni?codice_passeggero=eq.${codicePasseggero}&data_partenza=gte.${oggi}&stato=in.(IN_ATTESA,CONFERMATO,ASSEGNATO,IN_STRADA,SUL_POSTO,A_BORDO)&order=data_partenza.asc,ora_partenza.asc`;
             
             const res = await fetch(urlFetch, {
                 headers: {
@@ -4060,7 +4058,7 @@ async function caricaViaggiProgrammati(silenzioso = false) {
             if (!res.ok) throw new Error("Errore lettura viaggi");
             viaggi = await res.json();
 
-            if (viaggi.some(v => v.stato === 'ASSEGNATO')) {
+            if (viaggi.some(v => ['ASSEGNATO', 'IN_STRADA', 'SUL_POSTO', 'A_BORDO'].includes(v.stato))) {
                 try {
                     const autistiRes = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/rpc/get_dati_autista_prenotazione", {
                         method: "POST",
@@ -4109,6 +4107,15 @@ async function caricaViaggiProgrammati(silenzioso = false) {
             } else if (viaggio.stato === 'ASSEGNATO') {
                 classeBadge = 'badge-assegnato';
                 testoStato = dict.js_stato_assegnato || 'AUTISTA ASSEGNATO';
+            } else if (viaggio.stato === 'IN_STRADA') {
+                classeBadge = 'badge-assegnato';
+                testoStato = dict.js_stato_in_strada || 'AUTISTA IN STRADA';
+            } else if (viaggio.stato === 'SUL_POSTO') {
+                classeBadge = 'badge-assegnato';
+                testoStato = dict.js_stato_sul_posto || 'AUTISTA SUL POSTO';
+            } else if (viaggio.stato === 'A_BORDO') {
+                classeBadge = 'badge-assegnato';
+                testoStato = dict.js_stato_a_bordo || 'VIAGGIO IN CORSO';
             }
 
             const htmlLimbo = (viaggio.stato === 'IN_ATTESA' || viaggio.stato === 'CONFERMATO') ? `
@@ -4207,7 +4214,7 @@ async function caricaViaggiProgrammati(silenzioso = false) {
             let noteServizio = (viaggio.note_servizio && viaggio.note_servizio.trim() !== '') ? viaggio.note_servizio : (dict.js_nessuna_nota || "Nessuna nota o richiesta particolare inserita.");
 
             let bloccoAutistaHtml = "";
-            if (viaggio.stato === 'ASSEGNATO') {
+            if (['ASSEGNATO', 'IN_STRADA', 'SUL_POSTO', 'A_BORDO'].includes(viaggio.stato)) {
                 const infoAutista = mappaAutisti[viaggio.codice_prenotazione] || {};
                 const nomeAutista = infoAutista.nome_cognome || "-";
                 const telAutista = infoAutista.telefono || "";
@@ -5240,6 +5247,67 @@ function inizializzaRealtimeViaggiPax() {
     } else {
         avviaCanale();
     }
+}
+
+let promptGpsPaxMostrato = false;
+
+function inizializzaSoftPromptGpsPax(campiTarget) {
+    if (!('geolocation' in navigator)) return;
+    const campiValidi = (campiTarget || []).filter(Boolean);
+    if (campiValidi.length === 0) return;
+
+    const gestisciFocusIndirizzo = async () => {
+        if (promptGpsPaxMostrato) return;
+        let statoPermesso = 'prompt';
+        if (navigator.permissions && navigator.permissions.query) {
+            try {
+                const resPerm = await navigator.permissions.query({ name: 'geolocation' });
+                statoPermesso = resPerm.state;
+            } catch (e) {}
+        }
+        if (statoPermesso !== 'prompt') return;
+        promptGpsPaxMostrato = true;
+
+        const linguaAttuale = localStorage.getItem('driverbutler_lang') || 'it';
+        const dict = traduzioni[linguaAttuale] || traduzioni['it'];
+
+        let overlay = document.getElementById('modale_soft_prompt_gps_pax');
+        if (!overlay) {
+            overlay = document.createElement('div');
+            overlay.id = 'modale_soft_prompt_gps_pax';
+            overlay.className = 'modale-overlay';
+            overlay.innerHTML = `
+                <div class="modale-box">
+                    <h3 class="modale-titolo">${dict.modale_gps_titolo}</h3>
+                    <p class="modale-testo">${dict.modale_gps_testo}</p>
+                    <div class="modale-bottoni-container">
+                        <button type="button" id="btn_gps_pax_no" class="btn-modale-bianco">${dict.modale_gps_btn_no}</button>
+                        <button type="button" id="btn_gps_pax_si" class="btn-modale-bianco">${dict.modale_gps_btn_si}</button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(overlay);
+        }
+
+        overlay.classList.remove('hidden');
+
+        document.getElementById('btn_gps_pax_no').onclick = function() {
+            overlay.classList.add('hidden');
+        };
+
+        document.getElementById('btn_gps_pax_si').onclick = function() {
+            overlay.classList.add('hidden');
+            navigator.geolocation.getCurrentPosition(function() {}, function() {}, {
+                enableHighAccuracy: false,
+                timeout: 5000,
+                maximumAge: 300000
+            });
+        };
+    };
+
+    campiValidi.forEach(campo => {
+        campo.addEventListener('focus', gestisciFocusIndirizzo, { once: true });
+    });
 }
 
 document.addEventListener("DOMContentLoaded", function() {
