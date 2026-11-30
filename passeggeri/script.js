@@ -5394,13 +5394,11 @@ async function caricaStoricoViaggi(silenzioso = false) {
             const isNoShow = viaggio.stato === 'NO_SHOW';
             const classeDataRiga = (isAnnullato || isNoShow) ? 'viaggio-data viaggio-data-scadenza' : 'viaggio-data';
 
-            let classeBadge = 'badge-assegnato';
+            const classeBadge = 'badge-confermato';
             let testoStato = dict.js_stato_completato || 'COMPLETATO';
             if (isAnnullato) {
-                classeBadge = 'badge-attesa';
                 testoStato = dict.js_stato_annullato || 'ANNULLATO';
             } else if (isNoShow) {
-                classeBadge = 'badge-attesa';
                 testoStato = dict.js_stato_noshow || 'NO-SHOW';
             }
 

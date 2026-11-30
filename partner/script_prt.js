@@ -4026,9 +4026,12 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
         } else if (isNoShow) {
             badgeStato.textContent = 'NO-SHOW';
             badgeStato.classList.add('cal-stato-da-assegnare');
+        } else if (servizio.stato === 'COMPLETATO') {
+            badgeStato.textContent = 'COMPLETATO';
+            badgeStato.classList.add('cal-stato-da-assegnare');
         } else if (isAssegnato) {
             badgeStato.textContent = statiOperativiCal[servizio.stato];
-            badgeStato.classList.add('cal-stato-assegnato');
+            badgeStato.classList.add('cal-stato-assegnare');
         } else {
             badgeStato.textContent = 'DA ASSEGNARE';
             badgeStato.classList.add('cal-stato-da-assegnare');
@@ -4162,6 +4165,25 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
 
                 clone.querySelector('[data-bind="prezzo_dettaglio"]').textContent = `${impPenaleFormattato} €`;
             } else {
+                if (isNoShow) {
+                    const bloccoNoShow = clone.querySelector('[data-bind-container="dettagli_noshow_block"]');
+                    if (bloccoNoShow) bloccoNoShow.classList.remove('hidden');
+
+                    let testoDataNoShowCal = '-';
+                    if (servizio.ts_no_show) {
+                        const dtNsCal = new Date(servizio.ts_no_show);
+                        if (!isNaN(dtNsCal.getTime())) {
+                            const dataNsStr = dtNsCal.toLocaleDateString('it-IT', { timeZone: 'Europe/Rome', day: '2-digit', month: '2-digit', year: 'numeric' });
+                            const oraNsStr = dtNsCal.toLocaleTimeString('it-IT', { timeZone: 'Europe/Rome', hour: '2-digit', minute: '2-digit' });
+                            testoDataNoShowCal = `${dataNsStr} alle ore ${oraNsStr}`;
+                        }
+                    }
+                    const elDataNsCal = clone.querySelector('[data-bind="data_ora_noshow_cal"]');
+                    if (elDataNsCal) elDataNsCal.textContent = testoDataNoShowCal;
+
+                    const elAddNsCal = clone.querySelector('[data-bind="addebito_noshow_cal"]');
+                    if (elAddNsCal) elAddNsCal.textContent = `100% (su ${importoFormattato} €)`;
+                }
                 clone.querySelector('[data-bind="prezzo_dettaglio"]').textContent = `${importoFormattato} €`;
             }
 
@@ -6266,7 +6288,8 @@ function renderizzaElencoMieiServizi(contenitore, serviziTotali, dataQuery) {
     const permessoGpsAttivo = statoPermessoGpsMieiServizi === 'granted';
 
     servizi.forEach(servizio => {
-        const isChiuso = ['COMPLETATO', 'NO_SHOW'].includes(servizio.stato);
+        const isNoShow = servizio.stato === 'NO_SHOW';
+        const isCompletato = servizio.stato === 'COMPLETATO';
         const clone = template.content.cloneNode(true);
         const card = clone.querySelector('.card-bacheca-minimal');
 
@@ -6283,15 +6306,15 @@ function renderizzaElencoMieiServizi(contenitore, serviziTotali, dataQuery) {
         const spanIntestazione = clone.querySelector('[data-bind="intestazione_unificata"]');
         spanIntestazione.textContent = `${servizio.ora_partenza} - ${tipoServizioStr} - ${vetturaPulita}`;
 
-        if (isChiuso) {
+        if (isNoShow) {
             spanIntestazione.classList.remove('bacheca-data-evidenziata');
             spanIntestazione.classList.add('bacheca-data-scadenza');
         }
 
         const badgeMsContainer = clone.querySelector('[data-bind-container="badge_ms_container"]');
         const badgeMsStato = clone.querySelector('[data-bind="badge_ms_stato"]');
-        if (servizio.stato === 'NO_SHOW' && badgeMsContainer && badgeMsStato) {
-            badgeMsStato.textContent = 'NO-SHOW';
+        if ((isCompletato || isNoShow) && badgeMsContainer && badgeMsStato) {
+            badgeMsStato.textContent = isNoShow ? 'NO-SHOW' : 'COMPLETATO';
             badgeMsContainer.classList.remove('hidden');
         }
 
