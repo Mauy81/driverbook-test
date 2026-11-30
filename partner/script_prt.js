@@ -5471,12 +5471,86 @@ function apriModaleContattoCliente(telefono, titoloModale = 'Contatta Passeggero
     };
 }
 
-function adattaFontCartello(spanEl, testo) {
-    if (!spanEl) return;
-    spanEl.textContent = testo || '';
-    const lunghezza = (testo || '').trim().length;
-    const vwMax = lunghezza <= 8 ? 14 : (lunghezza <= 14 ? 10.5 : (lunghezza <= 20 ? 8 : 6.2));
-    spanEl.style.fontSize = `clamp(26px, ${vwMax}vw, 96px)`;
+function calcolaDimensioneTestoProporzionale(ctx, testo, maxWidth, maxFont = 340, minFont = 22) {
+    if (!testo) return 0;
+    let fontSize = maxFont;
+    while (fontSize > minFont) {
+        ctx.font = `700 ${fontSize}px "Segoe UI", Tahoma, Geneva, Verdana, sans-serif`;
+        const larghezzaStimata = ctx.measureText(testo).width + (testo.length * 1.1);
+        if (larghezzaStimata <= maxWidth) {
+            break;
+        }
+        fontSize -= 2;
+    }
+    return fontSize;
+}
+
+function calcolaMisureBrandCartello(fontRiferimentoPax, maxWidth, ratioLogo = 1, ratioScritta = 7.7) {
+    // Altezza logo DB uguale all'altezza della lettera maiuscola del nominativo (~72% del font-size)
+    let logoH = Math.max(24, Math.round(fontRiferimentoPax * 0.72));
+    // Proporzione fissa tra logo DB e scritta DriverButler (46 : 18 = 0.391)
+    let scrittaH = Math.max(10, Math.round(logoH * 0.391));
+    let gapBrand = Math.max(8, Math.round(logoH * 0.28));
+
+    let logoW = logoH * ratioLogo;
+    let scrittaW = scrittaH * ratioScritta;
+    const totaleW = logoW + gapBrand + scrittaW;
+
+    if (totaleW > maxWidth && totaleW > 0) {
+        const fattoreScala = maxWidth / totaleW;
+        logoH = Math.round(logoH * fattoreScala);
+        scrittaH = Math.round(scrittaH * fattoreScala);
+        gapBrand = Math.round(gapBrand * fattoreScala);
+        logoW = logoH * ratioLogo;
+        scrittaW = scrittaH * ratioScritta;
+    }
+
+    return { logoH, scrittaH, gapBrand, logoW, scrittaW };
+}
+
+function aggiornaLayoutCartelloSchermo(nomePax, cognomePax) {
+    const overlay = document.getElementById('overlay_cartello_benvenuto');
+    if (!overlay || overlay.classList.contains('hidden')) return;
+
+    const spanNome = document.getElementById('cartello_testo_nome');
+    const spanCognome = document.getElementById('cartello_testo_cognome');
+    const brandBox = overlay.querySelector('.cartello-terzo-brand');
+    const logoIcon = overlay.querySelector('.cartello-logo-icon');
+    const logoText = overlay.querySelector('.cartello-logo-text');
+
+    const nomePulito = (nomePax || '').trim();
+    const cognomePulito = (cognomePax || '').trim();
+
+    if (spanNome) spanNome.textContent = nomePulito;
+    if (spanCognome) spanCognome.textContent = cognomePulito;
+
+    const canvasMisura = document.createElement('canvas');
+    const ctx = canvasMisura.getContext('2d');
+    const maxWidth = Math.max(220, window.innerWidth - 48);
+    const maxFontSchermo = Math.min(220, Math.round(window.innerHeight * 0.20));
+
+    const fontNome = calcolaDimensioneTestoProporzionale(ctx, nomePulito, maxWidth, maxFontSchermo, 22);
+    const fontCognome = calcolaDimensioneTestoProporzionale(ctx, cognomePulito, maxWidth, maxFontSchermo, 22);
+
+    if (spanNome && fontNome) spanNome.style.fontSize = `${fontNome}px`;
+    if (spanCognome && fontCognome) spanCognome.style.fontSize = `${fontCognome}px`;
+
+    const fontRiferimento = (fontNome && fontCognome)
+        ? Math.min(fontNome, fontCognome)
+        : (fontNome || fontCognome || 64);
+
+    const ratioLogo = (logoIcon && logoIcon.naturalWidth && logoIcon.naturalHeight)
+        ? (logoIcon.naturalWidth / logoIcon.naturalHeight)
+        : 1;
+    const ratioScritta = (logoText && logoText.naturalWidth && logoText.naturalHeight)
+        ? (logoText.naturalWidth / logoText.naturalHeight)
+        : 7.7;
+
+    const misureBrand = calcolaMisureBrandCartello(fontRiferimento, maxWidth, ratioLogo, ratioScritta);
+
+    if (logoIcon) logoIcon.style.height = `${misureBrand.logoH}px`;
+    if (logoText) logoText.style.height = `${misureBrand.scrittaH}px`;
+    if (brandBox) brandBox.style.gap = `${misureBrand.gapBrand}px`;
 }
 
 function caricaImmagineSvg(src) {
@@ -5486,19 +5560,6 @@ function caricaImmagineSvg(src) {
         img.onerror = reject;
         img.src = src;
     });
-}
-
-function calcolaFontCanvas(ctx, testo, maxWidth) {
-    if (!testo) return 0;
-    let fontSize = 340;
-    while (fontSize > 36) {
-        ctx.font = `700 ${fontSize}px "Segoe UI", Tahoma, Geneva, Verdana, sans-serif`;
-        if (ctx.measureText(testo).width <= maxWidth) {
-            break;
-        }
-        fontSize -= 4;
-    }
-    return fontSize;
 }
 
 function disegnaRigaCanvas(ctx, testo, fontSize, centerX, centerY) {
@@ -5516,22 +5577,19 @@ async function esportaCartelloBenvenutoPNG(nomePax, cognomePax) {
     const ctx = canvas.getContext('2d');
 
     const margine = 55;
-    const gapBrandTesto = 70;
-    const gapNomeCognome = 32;
+    const gapBrandTesto = 65;
+    const gapNomeCognome = 18;
     const maxWidthTesto = canvas.width - (margine * 2);
 
     const nomePulito = (nomePax || '').trim();
     const cognomePulito = (cognomePax || '').trim();
 
-    const fontNome = calcolaFontCanvas(ctx, nomePulito, maxWidthTesto);
-    const fontCognome = calcolaFontCanvas(ctx, cognomePulito, maxWidthTesto);
+    const fontNome = calcolaDimensioneTestoProporzionale(ctx, nomePulito, maxWidthTesto, 340, 36);
+    const fontCognome = calcolaDimensioneTestoProporzionale(ctx, cognomePulito, maxWidthTesto, 340, 36);
 
     const fontRiferimentoPax = (fontNome && fontCognome)
         ? Math.min(fontNome, fontCognome)
         : (fontNome || fontCognome || 140);
-
-    let scrittaH = Math.max(48, Math.round(fontRiferimentoPax * 0.50));
-    let logoH = Math.round(scrittaH * 2.5);
 
     let logoImg = null;
     let scrittaImg = null;
@@ -5545,30 +5603,19 @@ async function esportaCartelloBenvenutoPNG(nomePax, cognomePax) {
         scrittaImg = null;
     }
 
-    let logoW = 0;
-    let scrittaW = 0;
-    let gapBrand = Math.round(scrittaH * 0.6);
+    const ratioLogo = (logoImg && logoImg.naturalWidth && logoImg.naturalHeight)
+        ? (logoImg.naturalWidth / logoImg.naturalHeight)
+        : 1;
+    const ratioScritta = (scrittaImg && scrittaImg.naturalWidth && scrittaImg.naturalHeight)
+        ? (scrittaImg.naturalWidth / scrittaImg.naturalHeight)
+        : 7.7;
 
-    if (logoImg && scrittaImg) {
-        const ratioLogo = (logoImg.naturalWidth / logoImg.naturalHeight) || 1;
-        const ratioScritta = (scrittaImg.naturalWidth / scrittaImg.naturalHeight) || 7.7;
-        logoW = logoH * ratioLogo;
-        scrittaW = scrittaH * ratioScritta;
-        const totaleW = logoW + gapBrand + scrittaW;
+    const misureBrand = calcolaMisureBrandCartello(fontRiferimentoPax, maxWidthTesto, ratioLogo, ratioScritta);
 
-        if (totaleW > maxWidthTesto) {
-            const fattoreScala = maxWidthTesto / totaleW;
-            scrittaH = Math.round(scrittaH * fattoreScala);
-            logoH = Math.round(logoH * fattoreScala);
-            logoW = logoW * fattoreScala;
-            scrittaW = scrittaW * fattoreScala;
-            gapBrand = Math.round(gapBrand * fattoreScala);
-        }
-    }
-
-    const altezzaBloccoBrand = logoH;
-    const altezzaNome = fontNome ? fontNome * 1.02 : 0;
-    const altezzaCognome = fontCognome ? fontCognome * 1.02 : 0;
+    const altezzaBloccoBrand = misureBrand.logoH;
+    // Altezza riga 1.28x per includere sempre la gamba inferiore di lettere come g, p, q, y
+    const altezzaNome = fontNome ? Math.round(fontNome * 1.28) : 0;
+    const altezzaCognome = fontCognome ? Math.round(fontCognome * 1.28) : 0;
     const gapEffettivoRighe = (altezzaNome && altezzaCognome) ? gapNomeCognome : 0;
 
     canvas.height = Math.round(margine + altezzaBloccoBrand + gapBrandTesto + altezzaNome + gapEffettivoRighe + altezzaCognome + margine);
@@ -5579,14 +5626,14 @@ async function esportaCartelloBenvenutoPNG(nomePax, cognomePax) {
     const centerYBrand = margine + (altezzaBloccoBrand / 2);
 
     if (logoImg && scrittaImg) {
-        const totaleW = logoW + gapBrand + scrittaW;
+        const totaleW = misureBrand.logoW + misureBrand.gapBrand + misureBrand.scrittaW;
         const startX = (canvas.width - totaleW) / 2;
 
-        ctx.drawImage(logoImg, startX, centerYBrand - (logoH / 2), logoW, logoH);
-        ctx.drawImage(scrittaImg, startX + logoW + gapBrand, centerYBrand - (scrittaH / 2), scrittaW, scrittaH);
+        ctx.drawImage(logoImg, startX, centerYBrand - (misureBrand.logoH / 2), misureBrand.logoW, misureBrand.logoH);
+        ctx.drawImage(scrittaImg, startX + misureBrand.logoW + misureBrand.gapBrand, centerYBrand - (misureBrand.scrittaH / 2), misureBrand.scrittaW, misureBrand.scrittaH);
     } else {
         ctx.fillStyle = '#FFFFFF';
-        ctx.font = `700 ${scrittaH}px "Segoe UI", Tahoma, Geneva, Verdana, sans-serif`;
+        ctx.font = `700 ${misureBrand.scrittaH}px "Segoe UI", Tahoma, Geneva, Verdana, sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText('DRIVERBUTLER', canvas.width / 2, centerYBrand);
@@ -5630,25 +5677,35 @@ async function esportaCartelloBenvenutoPNG(nomePax, cognomePax) {
     setTimeout(() => URL.revokeObjectURL(urlDownload), 5000);
 }
 
+let handlerResizeCartello = null;
+
 function apriCartelloBenvenuto(nomePax, cognomePax) {
     const overlay = document.getElementById('overlay_cartello_benvenuto');
     if (!overlay) return;
 
-    const spanNome = document.getElementById('cartello_testo_nome');
-    const spanCognome = document.getElementById('cartello_testo_cognome');
     const btnEsporta = document.getElementById('btn_esporta_cartello_png');
     const btnChiudi = document.getElementById('btn_chiudi_cartello');
 
-    adattaFontCartello(spanNome, (nomePax || '').trim());
-    adattaFontCartello(spanCognome, (cognomePax || '').trim());
-
     overlay.classList.remove('hidden');
     document.body.classList.add('no-scroll');
+
+    aggiornaLayoutCartelloSchermo(nomePax, cognomePax);
+    requestAnimationFrame(() => aggiornaLayoutCartelloSchermo(nomePax, cognomePax));
+
+    if (handlerResizeCartello) {
+        window.removeEventListener('resize', handlerResizeCartello);
+    }
+    handlerResizeCartello = () => aggiornaLayoutCartelloSchermo(nomePax, cognomePax);
+    window.addEventListener('resize', handlerResizeCartello);
 
     if (btnChiudi) {
         btnChiudi.onclick = function() {
             overlay.classList.add('hidden');
             document.body.classList.remove('no-scroll');
+            if (handlerResizeCartello) {
+                window.removeEventListener('resize', handlerResizeCartello);
+                handlerResizeCartello = null;
+            }
         };
     }
 
