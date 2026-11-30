@@ -21,10 +21,17 @@
             </div>
 
             <div id="box_filtro_calendario" class="bacheca-filtro-scadenza-box hidden">
-                <button id="btn_filtro_calendario" type="button" class="btn-toggle-scadenza">
-                    <span id="voce_cal_attivi" class="toggle-scadenza-voce attivo">Attivi (0)</span>
-                    <span id="voce_cal_annullati" class="toggle-scadenza-voce">Annullati (0)</span>
-                </button>
+                <div class="btn-toggle-scadenza">
+                    <button id="btn_cal_attivi" type="button" class="btn-toggle-scadenza">
+                        <span id="voce_cal_attivi" class="toggle-scadenza-voce attivo">Attivi (0)</span>
+                    </button>
+                    <button id="btn_cal_completati" type="button" class="btn-toggle-scadenza">
+                        <span id="voce_cal_completati" class="toggle-scadenza-voce">Completati (0)</span>
+                    </button>
+                    <button id="btn_cal_annullati" type="button" class="btn-toggle-scadenza">
+                        <span id="voce_cal_annullati" class="toggle-scadenza-voce">Annullati (0)</span>
+                    </button>
+                </div>
             </div>
 
             <div id="lista_servizi_calendario" class="sezione-vetture"></div>
@@ -146,6 +153,10 @@
 
                         <div class="checkout-style-block hidden" data-bind-container="dettagli_annullamento_block">
                             <div class="bacheca-sezione-titolo">DETTAGLI ANNULLAMENTO</div>
+                            <div class="checkout-style-row">
+                                <span class="checkout-style-label">Motivazione</span>
+                                <span class="checkout-style-value" data-bind="motivo_annullamento_cal"></span>
+                            </div>
                             <div class="checkout-style-row">
                                 <span class="checkout-style-label">Data e Ora Cancellazione</span>
                                 <span class="checkout-style-value" data-bind="data_ora_cancellazione"></span>

@@ -31,6 +31,13 @@
                 </div>
             </div>
 
+            <div id="box_filtro_miei_servizi" class="bacheca-filtro-scadenza-box hidden">
+                <button id="btn_filtro_miei_servizi" type="button" class="btn-toggle-scadenza">
+                    <span id="voce_ms_dafare" class="toggle-scadenza-voce attivo">Da fare (0)</span>
+                    <span id="voce_ms_completati" class="toggle-scadenza-voce">Completati (0)</span>
+                </button>
+            </div>
+
             <div id="lista_miei_servizi" class="sezione-vetture"></div>
 
             <template id="template_miei_servizi_card">
@@ -40,6 +47,9 @@
                             <div class="bacheca-riga-intestazione">
                                 <div class="bacheca-dati-servizio">
                                     <span class="bacheca-data-evidenziata" data-bind="intestazione_unificata"></span>
+                                </div>
+                                <div class="bacheca-prezzo-sintesi hidden" data-bind-container="badge_ms_container">
+                                    <span class="cal-badge-stato cal-stato-da-assegnare" data-bind="badge_ms_stato"></span>
                                 </div>
                             </div>
                             <div class="calendario-riga-indirizzo">
@@ -152,6 +162,9 @@
                                         <span class="swipe-logout-text" data-bind="swipe_label"></span>
                                         <input type="range" class="swipe-logout-slider" data-bind="swipe_input" min="0" max="100" value="0" data-no-dirty="true">
                                     </div>
+                                </div>
+                                <div class="ms-container-bottone-cartello hidden" data-bind-container="noshow_container">
+                                    <button type="button" data-bind-action="noshow" class="btn btn-compatto">NO-SHOW</button>
                                 </div>
                                 <div class="error-message msg-centrato-spaziato" data-bind="msg_stato_swipe"></div>
                             </div>

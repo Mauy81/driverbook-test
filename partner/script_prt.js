@@ -3830,7 +3830,7 @@ window.addEventListener('focus', azzeraNotifichePWA);
 window.addEventListener('load', azzeraNotifichePWA);
 
 let dataCalendarioAttuale = new Date();
-let filtroCalendarioAnnullati = false;
+let schedaCalendarioAttiva = 'attivi';
 
 function inizializzaCalendario() {
     const parametriUrl = new URLSearchParams(window.location.search);
@@ -3841,8 +3841,8 @@ function inizializzaCalendario() {
         const partiData = dataParam.split('-');
         dataCalendarioAttuale = new Date(parseInt(partiData[0], 10), parseInt(partiData[1], 10) - 1, parseInt(partiData[2], 10));
     }
-    if (tabParam === 'annullati') {
-        filtroCalendarioAnnullati = true;
+    if (tabParam === 'annullati' || tabParam === 'completati') {
+        schedaCalendarioAttiva = tabParam;
     }
 
     aggiornaUISelezioneData();
@@ -3909,29 +3909,53 @@ function aggiornaUISelezioneData() {
 
 function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDisponibili, dataQuery, token, chiaveAnon) {
     const listaTotali = Array.isArray(serviziTotali) ? serviziTotali : [];
-    const serviziAttivi = listaTotali.filter(s => s.stato !== 'ANNULLATO');
+    const serviziAttivi = listaTotali.filter(s => !['COMPLETATO', 'NO_SHOW', 'ANNULLATO'].includes(s.stato));
+    const serviziCompletati = listaTotali.filter(s => ['COMPLETATO', 'NO_SHOW'].includes(s.stato));
     const serviziAnnullati = listaTotali.filter(s => s.stato === 'ANNULLATO');
 
     const boxFiltroCal = document.getElementById('box_filtro_calendario');
-    const btnFiltroCal = document.getElementById('btn_filtro_calendario');
+    const btnCalAttivi = document.getElementById('btn_cal_attivi');
+    const btnCalCompletati = document.getElementById('btn_cal_completati');
+    const btnCalAnnullati = document.getElementById('btn_cal_annullati');
     const voceCalAttivi = document.getElementById('voce_cal_attivi');
+    const voceCalCompletati = document.getElementById('voce_cal_completati');
     const voceCalAnnullati = document.getElementById('voce_cal_annullati');
 
-    if (boxFiltroCal && btnFiltroCal) {
+    if (boxFiltroCal) {
         boxFiltroCal.classList.remove('hidden');
         if (voceCalAttivi) {
             voceCalAttivi.textContent = `Attivi (${serviziAttivi.length})`;
-            voceCalAttivi.classList.toggle('attivo', !filtroCalendarioAnnullati);
+            voceCalAttivi.classList.toggle('attivo', schedaCalendarioAttiva === 'attivi');
+        }
+        if (voceCalCompletati) {
+            voceCalCompletati.textContent = `Completati (${serviziCompletati.length})`;
+            voceCalCompletati.classList.toggle('attivo', schedaCalendarioAttiva === 'completati');
         }
         if (voceCalAnnullati) {
             voceCalAnnullati.textContent = `Annullati (${serviziAnnullati.length})`;
-            voceCalAnnullati.classList.toggle('attivo', filtroCalendarioAnnullati);
+            voceCalAnnullati.classList.toggle('attivo', schedaCalendarioAttiva === 'annullati');
         }
-        btnFiltroCal.onclick = function() {
-            this.blur();
-            filtroCalendarioAnnullati = !filtroCalendarioAnnullati;
-            renderizzaElencoCalendario(contenitore, listaTotali, conducentiDisponibili, dataQuery, token, chiaveAnon);
-        };
+        if (btnCalAttivi) {
+            btnCalAttivi.onclick = function() {
+                this.blur();
+                schedaCalendarioAttiva = 'attivi';
+                renderizzaElencoCalendario(contenitore, listaTotali, conducentiDisponibili, dataQuery, token, chiaveAnon);
+            };
+        }
+        if (btnCalCompletati) {
+            btnCalCompletati.onclick = function() {
+                this.blur();
+                schedaCalendarioAttiva = 'completati';
+                renderizzaElencoCalendario(contenitore, listaTotali, conducentiDisponibili, dataQuery, token, chiaveAnon);
+            };
+        }
+        if (btnCalAnnullati) {
+            btnCalAnnullati.onclick = function() {
+                this.blur();
+                schedaCalendarioAttiva = 'annullati';
+                renderizzaElencoCalendario(contenitore, listaTotali, conducentiDisponibili, dataQuery, token, chiaveAnon);
+            };
+        }
     }
 
     let codiciAperti = [];
@@ -3942,12 +3966,17 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
 
     contenitore.innerHTML = '';
 
-    const servizi = filtroCalendarioAnnullati ? serviziAnnullati : serviziAttivi;
+    let servizi = serviziAttivi;
+    let msgVuotoCal = 'Nessun servizio attivo in questa data.';
+    if (schedaCalendarioAttiva === 'completati') {
+        servizi = serviziCompletati;
+        msgVuotoCal = 'Nessun servizio completato in questa data.';
+    } else if (schedaCalendarioAttiva === 'annullati') {
+        servizi = serviziAnnullati;
+        msgVuotoCal = 'Nessun servizio annullato in questa data.';
+    }
 
     if (servizi.length === 0) {
-        const msgVuotoCal = filtroCalendarioAnnullati
-            ? 'Nessun servizio annullato in questa data.'
-            : 'Nessun servizio in questa data.';
         contenitore.innerHTML = `<div class="msg-caricamento">${msgVuotoCal}</div>`;
         return;
     }
@@ -3960,11 +3989,13 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
         IN_STRADA: 'IN STRADA',
         SUL_POSTO: 'SUL POSTO',
         A_BORDO: 'A BORDO',
-        COMPLETATO: 'COMPLETATO'
+        COMPLETATO: 'COMPLETATO',
+        NO_SHOW: 'NO-SHOW'
     };
 
     servizi.forEach(servizio => {
         const isAnnullato = servizio.stato === 'ANNULLATO';
+        const isNoShow = servizio.stato === 'NO_SHOW';
         const isAssegnato = !!statiOperativiCal[servizio.stato] && !!servizio.codice_autista_assegnato;
         
         const clone = template.content.cloneNode(true);
@@ -3983,7 +4014,7 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
         const spanIntestazione = clone.querySelector('[data-bind="intestazione_unificata"]');
         spanIntestazione.textContent = `${servizio.ora_partenza} - ${tipoServizioStr} - ${vetturaPulita}`;
 
-        if (isAnnullato) {
+        if (isAnnullato || isNoShow) {
             spanIntestazione.classList.remove('bacheca-data-evidenziata');
             spanIntestazione.classList.add('bacheca-data-scadenza');
         }
@@ -3991,6 +4022,9 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
         const badgeStato = clone.querySelector('[data-bind="badge_stato"]');
         if (isAnnullato) {
             badgeStato.textContent = 'ANNULLATO';
+            badgeStato.classList.add('cal-stato-da-assegnare');
+        } else if (isNoShow) {
+            badgeStato.textContent = 'NO-SHOW';
             badgeStato.classList.add('cal-stato-da-assegnare');
         } else if (isAssegnato) {
             badgeStato.textContent = statiOperativiCal[servizio.stato];
@@ -4096,6 +4130,13 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
                 const bloccoAnnullamento = clone.querySelector('[data-bind-container="dettagli_annullamento_block"]');
                 if (bloccoAnnullamento) bloccoAnnullamento.classList.remove('hidden');
 
+                const elMotivoCal = clone.querySelector('[data-bind="motivo_annullamento_cal"]');
+                if (elMotivoCal) {
+                    elMotivoCal.textContent = servizio.motivo_annullamento === 'SCADENZA_AUTOMATICA'
+                        ? 'Scadenza automatica senza presa in carico'
+                        : 'Annullato dal passeggero';
+                }
+
                 let testoDataCanc = '-';
                 if (servizio.data_ora_cancellazione) {
                     const dtCanc = new Date(servizio.data_ora_cancellazione);
@@ -4128,7 +4169,7 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
         const msgAssegnazione = clone.querySelector('[data-bind="msg_assegnazione"]');
 
         if (selectAutista) {
-            if (['ANNULLATO', 'IN_STRADA', 'SUL_POSTO', 'A_BORDO', 'COMPLETATO'].includes(servizio.stato)) {
+            if (['ANNULLATO', 'IN_STRADA', 'SUL_POSTO', 'A_BORDO', 'COMPLETATO', 'NO_SHOW'].includes(servizio.stato)) {
                 selectAutista.disabled = true;
             }
             const optDefault = document.createElement('option');
@@ -5424,6 +5465,7 @@ function inizializzaSoftPromptGpsPartner(campiTarget) {
 }
 
 let dataMieiServiziAttuale = new Date();
+let filtroMieiServiziCompletati = false;
 let statoPermessoGpsMieiServizi = 'checking';
 let listenerPermessoGpsRegistrato = false;
 
@@ -5539,7 +5581,7 @@ async function verificaPermessoGpsMieiServizi(forzaRichiestaNativa = false) {
                     }
                     resolve();
                 },
-                { enableHighAccuracy: false, timeout: 4000, maximumAge: 180000 }
+                { enableHighAccuracy: false, timeout: 4500, maximumAge: 180000 }
             );
         });
         aggiornaBoxPermessoGpsMieiServizi();
@@ -5655,11 +5697,38 @@ function rilevaPosizioneSingolaPerSwipe() {
                     resolve({ lat: null, lng: null, acc: null });
                     return;
                 }
-                leggiPosizione(false, 2200, 180000)
+                leggiPosizione(false, 4500, 180000)
                     .then(datiRete => resolve(datiRete))
                     .catch(() => resolve({ lat: null, lng: null, acc: null }));
             });
     });
+}
+
+function completaCoordinateStepSilenzioso(codicePrenotazione, campoLat, campoLng, campoAcc) {
+    if (!('geolocation' in navigator)) return;
+    navigator.geolocation.getCurrentPosition(
+        async pos => {
+            const token = localStorage.getItem('driverbutler_auth_token');
+            if (!token) return;
+            const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
+            await fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/prenotazioni?codice_prenotazione=eq.${encodeURIComponent(codicePrenotazione)}`, {
+                method: 'PATCH',
+                headers: {
+                    'apikey': chiaveAnon,
+                    'Authorization': 'Bearer ' + token,
+                    'Content-Type': 'application/json',
+                    'Prefer': 'return=minimal'
+                },
+                body: JSON.stringify({
+                    [campoLat]: Number(pos.coords.latitude.toFixed(6)),
+                    [campoLng]: Number(pos.coords.longitude.toFixed(6)),
+                    [campoAcc]: pos.coords.accuracy ? Math.round(pos.coords.accuracy) : null
+                })
+            }).catch(() => {});
+        },
+        () => {},
+        { enableHighAccuracy: false, timeout: 10000, maximumAge: 180000 }
+    );
 }
 
 async function avanzaStatoServizioSwipe(servizio, configStep, sliderEl, trackEl, msgId, dataQuery) {
@@ -5703,11 +5772,14 @@ async function avanzaStatoServizioSwipe(servizio, configStep, sliderEl, trackEl,
             return;
         }
 
+        if (coords.lat === null && statoPermessoGpsMieiServizi === 'granted') {
+            completaCoordinateStepSilenzioso(servizio.codice_prenotazione, configStep.campoLat, configStep.campoLng, configStep.campoAcc);
+        }
+
         const cacheMs = leggiCachePartner(`ms_${dataQuery}`);
         if (cacheMs && Array.isArray(cacheMs.servizi)) {
             const listaAggiornata = cacheMs.servizi
-                .map(s => s.codice_prenotazione === servizio.codice_prenotazione ? { ...s, ...payloadPatch } : s)
-                .filter(s => ['ASSEGNATO', 'IN_STRADA', 'SUL_POSTO', 'A_BORDO'].includes(s.stato));
+                .map(s => s.codice_prenotazione === servizio.codice_prenotazione ? { ...s, ...payloadPatch } : s);
             salvaCachePartner(`ms_${dataQuery}`, { abilitatoGuida: true, servizi: listaAggiornata });
             const contenitore = document.getElementById('lista_miei_servizi');
             if (contenitore) renderizzaElencoMieiServizi(contenitore, listaAggiornata, dataQuery);
@@ -5718,6 +5790,103 @@ async function avanzaStatoServizioSwipe(servizio, configStep, sliderEl, trackEl,
         sliderEl.value = 0;
         sliderEl.disabled = false;
         trackEl.classList.remove('card-dipendente-corrente', 'no-click');
+        mostraMessaggioBottone(msgId, 'Errore di connessione. Riprova.', 'errore');
+    }
+}
+
+function apriModaleConfermaNoShow(servizio, btnNoShow, sliderEl, trackEl, msgId, dataQuery) {
+    let overlay = document.getElementById('modale_conferma_noshow');
+    if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'modale_conferma_noshow';
+        overlay.className = 'modale-overlay';
+        document.body.appendChild(overlay);
+    }
+
+    overlay.innerHTML = `
+        <div class="modale-box">
+            <h3 class="modale-titolo">Conferma No-Show</h3>
+            <p class="modale-testo">Confermi che il passeggero non si è presentato al punto di incontro?</p>
+            <div class="modale-bottoni-container">
+                <button type="button" id="btn_noshow_no" class="btn-modale-bianco">NO</button>
+                <button type="button" id="btn_noshow_si" class="btn-modale-bianco">SI</button>
+            </div>
+        </div>
+    `;
+
+    overlay.classList.remove('hidden');
+
+    document.getElementById('btn_noshow_no').onclick = function() {
+        overlay.classList.add('hidden');
+    };
+
+    document.getElementById('btn_noshow_si').onclick = function() {
+        overlay.classList.add('hidden');
+        eseguiNoShowServizio(servizio, btnNoShow, sliderEl, trackEl, msgId, dataQuery);
+    };
+}
+
+async function eseguiNoShowServizio(servizio, btnNoShow, sliderEl, trackEl, msgId, dataQuery) {
+    if (btnNoShow) btnNoShow.disabled = true;
+    if (sliderEl) sliderEl.disabled = true;
+    if (trackEl) trackEl.classList.add('card-dipendente-corrente', 'no-click');
+    mostraMessaggioBottone(msgId, 'Registrazione No-Show in corso...', 'neutro');
+
+    const token = localStorage.getItem('driverbutler_auth_token');
+    const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
+
+    try {
+        const coords = await rilevaPosizioneSingolaPerSwipe();
+        const adessoIso = new Date().toISOString();
+
+        const payloadPatch = {
+            stato: 'NO_SHOW',
+            ts_no_show: adessoIso,
+            lat_no_show: coords.lat,
+            lng_no_show: coords.lng,
+            acc_no_show: coords.acc,
+            motivo_annullamento: 'NO_SHOW_PASSEGGERO'
+        };
+
+        const res = await fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/prenotazioni?codice_prenotazione=eq.${encodeURIComponent(servizio.codice_prenotazione)}&stato=eq.SUL_POSTO`, {
+            method: 'PATCH',
+            headers: {
+                'apikey': chiaveAnon,
+                'Authorization': 'Bearer ' + token,
+                'Content-Type': 'application/json',
+                'Prefer': 'return=representation'
+            },
+            body: JSON.stringify(payloadPatch)
+        });
+
+        if (!res.ok) throw new Error('Errore registrazione No-Show');
+
+        const righeAggiornate = await res.json();
+        nascondiMessaggioBottone(msgId);
+
+        if (!righeAggiornate || righeAggiornate.length === 0) {
+            caricaMieiServizi(true);
+            return;
+        }
+
+        if (coords.lat === null && statoPermessoGpsMieiServizi === 'granted') {
+            completaCoordinateStepSilenzioso(servizio.codice_prenotazione, 'lat_no_show', 'lng_no_show', 'acc_no_show');
+        }
+
+        const cacheMs = leggiCachePartner(`ms_${dataQuery}`);
+        if (cacheMs && Array.isArray(cacheMs.servizi)) {
+            const listaAggiornata = cacheMs.servizi
+                .map(s => s.codice_prenotazione === servizio.codice_prenotazione ? { ...s, ...payloadPatch } : s);
+            salvaCachePartner(`ms_${dataQuery}`, { abilitatoGuida: true, servizi: listaAggiornata });
+            const contenitore = document.getElementById('lista_miei_servizi');
+            if (contenitore) renderizzaElencoMieiServizi(contenitore, listaAggiornata, dataQuery);
+        } else {
+            caricaMieiServizi(true);
+        }
+    } catch (e) {
+        if (btnNoShow) btnNoShow.disabled = false;
+        if (sliderEl) sliderEl.disabled = false;
+        if (trackEl) trackEl.classList.remove('card-dipendente-corrente', 'no-click');
         mostraMessaggioBottone(msgId, 'Errore di connessione. Riprova.', 'errore');
     }
 }
@@ -6039,7 +6208,30 @@ function apriCartelloBenvenuto(nomePax, cognomePax) {
 
 function renderizzaElencoMieiServizi(contenitore, serviziTotali, dataQuery) {
     const listaTotali = Array.isArray(serviziTotali) ? serviziTotali : [];
-    const servizi = listaTotali.filter(s => ['ASSEGNATO', 'IN_STRADA', 'SUL_POSTO', 'A_BORDO'].includes(s.stato));
+    const serviziDaFare = listaTotali.filter(s => ['ASSEGNATO', 'IN_STRADA', 'SUL_POSTO', 'A_BORDO'].includes(s.stato));
+    const serviziCompletati = listaTotali.filter(s => ['COMPLETATO', 'NO_SHOW'].includes(s.stato));
+
+    const boxFiltroMs = document.getElementById('box_filtro_miei_servizi');
+    const btnFiltroMs = document.getElementById('btn_filtro_miei_servizi');
+    const voceDaFare = document.getElementById('voce_ms_dafare');
+    const voceCompletati = document.getElementById('voce_ms_completati');
+
+    if (boxFiltroMs && btnFiltroMs) {
+        boxFiltroMs.classList.remove('hidden');
+        if (voceDaFare) {
+            voceDaFare.textContent = `Da fare (${serviziDaFare.length})`;
+            voceDaFare.classList.toggle('attivo', !filtroMieiServiziCompletati);
+        }
+        if (voceCompletati) {
+            voceCompletati.textContent = `Completati (${serviziCompletati.length})`;
+            voceCompletati.classList.toggle('attivo', filtroMieiServiziCompletati);
+        }
+        btnFiltroMs.onclick = function() {
+            this.blur();
+            filtroMieiServiziCompletati = !filtroMieiServiziCompletati;
+            renderizzaElencoMieiServizi(contenitore, listaTotali, dataQuery);
+        };
+    }
 
     let codiciAperti = [];
     contenitore.querySelectorAll('.card-bacheca-minimal.aperta').forEach(card => {
@@ -6049,8 +6241,13 @@ function renderizzaElencoMieiServizi(contenitore, serviziTotali, dataQuery) {
 
     contenitore.innerHTML = '';
 
+    const servizi = filtroMieiServiziCompletati ? serviziCompletati : serviziDaFare;
+
     if (servizi.length === 0) {
-        contenitore.innerHTML = '<div class="msg-caricamento">Nessun servizio assegnato in questa data.</div>';
+        const msgVuoto = filtroMieiServiziCompletati
+            ? 'Nessun servizio completato in questa data.'
+            : 'Nessun servizio da fare in questa data.';
+        contenitore.innerHTML = `<div class="msg-caricamento">${msgVuoto}</div>`;
         return;
     }
 
@@ -6069,6 +6266,7 @@ function renderizzaElencoMieiServizi(contenitore, serviziTotali, dataQuery) {
     const permessoGpsAttivo = statoPermessoGpsMieiServizi === 'granted';
 
     servizi.forEach(servizio => {
+        const isChiuso = ['COMPLETATO', 'NO_SHOW'].includes(servizio.stato);
         const clone = template.content.cloneNode(true);
         const card = clone.querySelector('.card-bacheca-minimal');
 
@@ -6084,6 +6282,18 @@ function renderizzaElencoMieiServizi(contenitore, serviziTotali, dataQuery) {
         const vetturaPulita = servizio.vettura_selezionata || '';
         const spanIntestazione = clone.querySelector('[data-bind="intestazione_unificata"]');
         spanIntestazione.textContent = `${servizio.ora_partenza} - ${tipoServizioStr} - ${vetturaPulita}`;
+
+        if (isChiuso) {
+            spanIntestazione.classList.remove('bacheca-data-evidenziata');
+            spanIntestazione.classList.add('bacheca-data-scadenza');
+        }
+
+        const badgeMsContainer = clone.querySelector('[data-bind-container="badge_ms_container"]');
+        const badgeMsStato = clone.querySelector('[data-bind="badge_ms_stato"]');
+        if (servizio.stato === 'NO_SHOW' && badgeMsContainer && badgeMsStato) {
+            badgeMsStato.textContent = 'NO-SHOW';
+            badgeMsContainer.classList.remove('hidden');
+        }
 
         const stringaPartenza = (servizio.partenza_citta && servizio.partenza_via) ? `${servizio.partenza_citta}, ${servizio.partenza_via}` : (servizio.partenza || '-');
         clone.querySelector('[data-bind="partenza_sintesi"]').textContent = stringaPartenza;
@@ -6209,6 +6419,8 @@ function renderizzaElencoMieiServizi(contenitore, serviziTotali, dataQuery) {
         const swipeLabel = clone.querySelector('[data-bind="swipe_label"]');
         const swipeInput = clone.querySelector('[data-bind="swipe_input"]');
         const msgSwipe = clone.querySelector('[data-bind="msg_stato_swipe"]');
+        const noShowContainer = clone.querySelector('[data-bind-container="noshow_container"]');
+        const btnNoShow = clone.querySelector('[data-bind-action="noshow"]');
 
         if (configStep && swipeWrapper && swipeTrack && swipeLabel && swipeInput) {
             const msgId = `msg_swipe_${servizio.codice_prenotazione}`;
@@ -6239,6 +6451,15 @@ function renderizzaElencoMieiServizi(contenitore, serviziTotali, dataQuery) {
                 swipeInput.addEventListener('touchend', resetSlider);
                 swipeInput.addEventListener('mouseup', resetSlider);
             }
+
+            if (servizio.stato === 'SUL_POSTO' && noShowContainer && btnNoShow) {
+                noShowContainer.classList.remove('hidden');
+                btnNoShow.disabled = !comandoAbilitato;
+                btnNoShow.onclick = function(e) {
+                    e.stopPropagation();
+                    apriModaleConfermaNoShow(servizio, btnNoShow, swipeInput, swipeTrack, msgId, dataQuery);
+                };
+            }
         } else if (swipeWrapper) {
             swipeWrapper.classList.add('hidden');
         }
@@ -6251,6 +6472,7 @@ async function caricaMieiServizi(silenzioso = false) {
     const contenitore = document.getElementById('lista_miei_servizi');
     const boxNonAbilitato = document.getElementById('box_non_abilitato_guida');
     const boxGps = document.getElementById('box_permesso_gps_ms');
+    const boxFiltroMs = document.getElementById('box_filtro_miei_servizi');
     const bottomBarMs = document.getElementById('bottom_bar_miei_servizi');
     if (!contenitore) return;
 
@@ -6270,6 +6492,7 @@ async function caricaMieiServizi(silenzioso = false) {
             if (cacheMs.abilitatoGuida === false) {
                 if (boxNonAbilitato) boxNonAbilitato.classList.remove('hidden');
                 if (boxGps) boxGps.classList.add('hidden');
+                if (boxFiltroMs) boxFiltroMs.classList.add('hidden');
                 if (bottomBarMs) bottomBarMs.classList.add('hidden');
                 contenitore.innerHTML = '';
             } else if (Array.isArray(cacheMs.servizi)) {
@@ -6280,6 +6503,7 @@ async function caricaMieiServizi(silenzioso = false) {
             }
         } else {
             if (boxNonAbilitato) boxNonAbilitato.classList.add('hidden');
+            if (boxFiltroMs) boxFiltroMs.classList.add('hidden');
             contenitore.innerHTML = '<div class="msg-caricamento">Caricamento in corso...</div>';
         }
     }
@@ -6302,6 +6526,7 @@ async function caricaMieiServizi(silenzioso = false) {
             salvaCachePartner(`ms_${dataQuery}`, { abilitatoGuida: false, servizi: [] });
             if (boxNonAbilitato) boxNonAbilitato.classList.remove('hidden');
             if (boxGps) boxGps.classList.add('hidden');
+            if (boxFiltroMs) boxFiltroMs.classList.add('hidden');
             if (bottomBarMs) bottomBarMs.classList.add('hidden');
             contenitore.innerHTML = '';
             return;
@@ -6315,7 +6540,7 @@ async function caricaMieiServizi(silenzioso = false) {
             ? contesto.codicePartnerAzienda
             : contesto.dipendente.codice_dipendente;
 
-        const res = await fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/prenotazioni?codice_autista_assegnato=eq.${encodeURIComponent(codiceConducente)}&data_partenza=eq.${dataQuery}&stato=in.(ASSEGNATO,IN_STRADA,SUL_POSTO,A_BORDO)&order=ora_partenza.asc`, {
+        const res = await fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/prenotazioni?codice_autista_assegnato=eq.${encodeURIComponent(codiceConducente)}&data_partenza=eq.${dataQuery}&stato=in.(ASSEGNATO,IN_STRADA,SUL_POSTO,A_BORDO,COMPLETATO,NO_SHOW)&order=ora_partenza.asc`, {
             headers: {
                 "apikey": chiaveAnon,
                 "Authorization": "Bearer " + token

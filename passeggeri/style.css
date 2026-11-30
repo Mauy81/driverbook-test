@@ -1337,6 +1337,10 @@ input:-webkit-autofill:active {
     line-height: 1.4;
 }
 
+.viaggio-data-scadenza {
+    border-left-color: #FF4444;
+}
+
 .viaggio-badge {
     font-size: 0.70rem;
     font-weight: bold;
