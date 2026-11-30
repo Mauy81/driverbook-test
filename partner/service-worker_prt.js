@@ -3,7 +3,9 @@ const urlsToCache = [
     './',
     './index.html',
     './style_prt.css',
-    './script_prt.js'
+    './script_prt.js',
+    '../logo/icona-pwa-prt.png',
+    '../logo/badge-bianco.png'
 ];
 
 self.addEventListener('install', event => {

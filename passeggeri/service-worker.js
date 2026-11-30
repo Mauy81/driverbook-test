@@ -4,7 +4,9 @@ const urlsToCache = [
     './index.html',
     './style.css',
     './script.js',
-    './traduzioni.js'
+    './traduzioni.js',
+    '../logo/icona-pwa.png',
+    '../logo/badge-bianco.png'
 ];
 
 self.addEventListener('install', event => {
