@@ -5485,9 +5485,20 @@ function calcolaDimensioneTestoProporzionale(ctx, testo, maxWidth, maxFont = 340
     return fontSize;
 }
 
-function calcolaMisureBrandCartello(fontRiferimentoPax, maxWidth, ratioLogo = 1, ratioScritta = 7.7) {
-    // Altezza logo DB uguale all'altezza della lettera maiuscola del nominativo (~72% del font-size)
-    let logoH = Math.max(24, Math.round(fontRiferimentoPax * 0.72));
+function misuraAltezzaMaiuscolaReale(ctx, testo, fontSize) {
+    if (!fontSize) return 0;
+    const campione = ((testo || 'M').trim() || 'M').toUpperCase();
+    ctx.font = `700 ${fontSize}px "Segoe UI", Tahoma, Geneva, Verdana, sans-serif`;
+    const metrics = ctx.measureText(campione);
+    if (metrics && typeof metrics.actualBoundingBoxAscent === 'number' && metrics.actualBoundingBoxAscent > 0) {
+        return Math.round(metrics.actualBoundingBoxAscent);
+    }
+    return Math.round(fontSize * 0.72);
+}
+
+function calcolaMisureBrandCartello(altezzaMaiuscolaPx, maxWidth, ratioLogo = 1, ratioScritta = 7.7) {
+    // Altezza logo DB identica all'altezza reale in pixel della lettera maiuscola del Nome
+    let logoH = Math.max(24, Math.round(altezzaMaiuscolaPx));
     // Proporzione fissa tra logo DB e scritta DriverButler (46 : 18 = 0.391)
     let scrittaH = Math.max(10, Math.round(logoH * 0.391));
     let gapBrand = Math.max(8, Math.round(logoH * 0.28));
@@ -5535,9 +5546,9 @@ function aggiornaLayoutCartelloSchermo(nomePax, cognomePax) {
     if (spanNome && fontNome) spanNome.style.fontSize = `${fontNome}px`;
     if (spanCognome && fontCognome) spanCognome.style.fontSize = `${fontCognome}px`;
 
-    const fontRiferimento = (fontNome && fontCognome)
-        ? Math.min(fontNome, fontCognome)
-        : (fontNome || fontCognome || 64);
+    const testoRiferimento = fontNome ? nomePulito : cognomePulito;
+    const fontRiferimento = fontNome || fontCognome || 64;
+    const altezzaMaiuscola = misuraAltezzaMaiuscolaReale(ctx, testoRiferimento, fontRiferimento);
 
     const ratioLogo = (logoIcon && logoIcon.naturalWidth && logoIcon.naturalHeight)
         ? (logoIcon.naturalWidth / logoIcon.naturalHeight)
@@ -5546,7 +5557,7 @@ function aggiornaLayoutCartelloSchermo(nomePax, cognomePax) {
         ? (logoText.naturalWidth / logoText.naturalHeight)
         : 7.7;
 
-    const misureBrand = calcolaMisureBrandCartello(fontRiferimento, maxWidth, ratioLogo, ratioScritta);
+    const misureBrand = calcolaMisureBrandCartello(altezzaMaiuscola, maxWidth, ratioLogo, ratioScritta);
 
     if (logoIcon) logoIcon.style.height = `${misureBrand.logoH}px`;
     if (logoText) logoText.style.height = `${misureBrand.scrittaH}px`;
@@ -5587,9 +5598,9 @@ async function esportaCartelloBenvenutoPNG(nomePax, cognomePax) {
     const fontNome = calcolaDimensioneTestoProporzionale(ctx, nomePulito, maxWidthTesto, 340, 36);
     const fontCognome = calcolaDimensioneTestoProporzionale(ctx, cognomePulito, maxWidthTesto, 340, 36);
 
-    const fontRiferimentoPax = (fontNome && fontCognome)
-        ? Math.min(fontNome, fontCognome)
-        : (fontNome || fontCognome || 140);
+    const testoRiferimentoPax = fontNome ? nomePulito : cognomePulito;
+    const fontRiferimentoPax = fontNome || fontCognome || 140;
+    const altezzaMaiuscolaPax = misuraAltezzaMaiuscolaReale(ctx, testoRiferimentoPax, fontRiferimentoPax);
 
     let logoImg = null;
     let scrittaImg = null;
@@ -5610,7 +5621,7 @@ async function esportaCartelloBenvenutoPNG(nomePax, cognomePax) {
         ? (scrittaImg.naturalWidth / scrittaImg.naturalHeight)
         : 7.7;
 
-    const misureBrand = calcolaMisureBrandCartello(fontRiferimentoPax, maxWidthTesto, ratioLogo, ratioScritta);
+    const misureBrand = calcolaMisureBrandCartello(altezzaMaiuscolaPax, maxWidthTesto, ratioLogo, ratioScritta);
 
     const altezzaBloccoBrand = misureBrand.logoH;
     // Altezza riga 1.28x per includere sempre la gamba inferiore di lettere come g, p, q, y
