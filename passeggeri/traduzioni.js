@@ -363,7 +363,11 @@ const traduzioni = {
         modale_contatto_autista_titolo: "Contatta Autista",
         modale_contatto_autista_testo: "Scegli come vuoi contattare il tuo autista:",
         btn_chiama_autista: "Chiama",
-        btn_whatsapp_autista: "WhatsApp"
+        btn_whatsapp_autista: "WhatsApp",
+        titolo_vota_servizio: "Valuta il tuo servizio",
+        btn_invia_voto: "INVIA",
+        js_voto_invio: "...",
+        js_voto_errore: "Errore invio voto. Riprova."
     },
     en: {
         titolo_pagina: "DriverButler - Chauffeur Service",
@@ -729,6 +733,10 @@ const traduzioni = {
         modale_contatto_autista_titolo: "Contact Driver",
         modale_contatto_autista_testo: "Choose how you would like to contact your driver:",
         btn_chiama_autista: "Call",
-        btn_whatsapp_autista: "WhatsApp"
+        btn_whatsapp_autista: "WhatsApp",
+        titolo_vota_servizio: "Rate your service",
+        btn_invia_voto: "SEND",
+        js_voto_invio: "...",
+        js_voto_errore: "Error sending rating. Try again."
     }
 };

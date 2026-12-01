@@ -1989,3 +1989,94 @@ body.page-miei-servizi .login-wrapper,
     border: 1px solid #333333;
     border-radius: 4px;
 }
+
+.pallino-notifica-menu {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background-color: #FF4444;
+    box-shadow: 0 0 8px #FF4444;
+    display: inline-block;
+    margin-left: auto;
+    flex-shrink: 0;
+}
+
+.valutazione-box-principale {
+    border: 1px solid #333333;
+    border-radius: 6px;
+    padding: 16px;
+    margin-bottom: 24px;
+    background-color: #0b0b0b;
+}
+
+.valutazione-riga-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 6px;
+}
+
+.valutazione-titolo-scheda {
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: #ffffff;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.valutazione-voto-badge {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: #D4AF37;
+    white-space: nowrap;
+}
+
+.valutazione-voto-badge.stato-avviso {
+    color: #FFB300;
+}
+
+.valutazione-voto-badge.stato-blocco {
+    color: #FF4444;
+}
+
+.valutazione-sottotitolo {
+    font-size: 0.8rem;
+    color: #888888;
+}
+
+.box-allerta-valutazione {
+    margin-top: 12px;
+    padding: 12px;
+    border-radius: 4px;
+    font-size: 0.82rem;
+    line-height: 1.45;
+    border: 1px solid #FFB300;
+    background-color: rgba(255, 179, 0, 0.08);
+    color: #FFD54F;
+}
+
+.box-allerta-valutazione.box-allerta-blocco {
+    border-color: #FF4444;
+    background-color: rgba(255, 68, 68, 0.08);
+    color: #FF8A80;
+}
+
+.valutazioni-sezione-label {
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: #aaaaaa;
+    border-left: 3px solid #00e65c;
+    padding-left: 10px;
+    margin-bottom: 14px;
+}
+
+.valutazione-card-conducente {
+    border: 1px solid #222222;
+    border-radius: 6px;
+    padding: 14px;
+    margin-bottom: 12px;
+    background-color: #080808;
+}

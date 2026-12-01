@@ -2168,6 +2168,9 @@ function applicaDatiPasseggeroUI(passeggero) {
     if (document.getElementById('dash_codice_cliente')) {
         document.getElementById('dash_codice_cliente').textContent = passeggero.codice_passeggero;
     }
+    if (document.getElementById('contenitore_voti_pendenti') && passeggero.codice_passeggero) {
+        caricaVotiPendentiDashboard(passeggero.codice_passeggero, passeggero);
+    }
     
     const haBozzaPrenotazione = localStorage.getItem('pax_db_draft_prenotazione.html_nome_passeggero') !== null
         || localStorage.getItem('pax_db_draft_prenotazione.html_cognome_passeggero') !== null
@@ -4609,6 +4612,12 @@ document.addEventListener('visibilitychange', async () => {
             if ((document.getElementById('dash_nome_utente') || document.getElementById('profilo_nome')) && typeof caricaDatiDashboardPasseggero === 'function') {
                 caricaDatiDashboardPasseggero();
             }
+            if (document.getElementById('contenitore_voti_pendenti')) {
+                const cacheProf = leggiCachePax('profilo');
+                if (cacheProf && cacheProf.codice_passeggero) {
+                    caricaVotiPendentiDashboard(cacheProf.codice_passeggero, cacheProf, true);
+                }
+            }
         }
     }
 });
@@ -5658,3 +5667,175 @@ async function caricaStoricoViaggi(silenzioso = false) {
 document.addEventListener("DOMContentLoaded", function() {
     setTimeout(inizializzaRealtimeViaggiPax, 1500);
 });
+
+function renderizzaVotiPendentiDashboard(contenitore, listaCorse, profiloPax) {
+    const linguaAttuale = localStorage.getItem('driverbutler_lang') || 'it';
+    const dict = traduzioni[linguaAttuale] || traduzioni['it'];
+    const livelli = [
+        { val: 1, label: '1★' },
+        { val: 2, label: '2★' },
+        { val: 3, label: '3★' },
+        { val: 4, label: '4★' },
+        { val: 5, label: '5★' },
+        { val: 6, label: '5★L' }
+    ];
+
+    const adessoMs = Date.now();
+    const dodiciOreMs = 12 * 60 * 60 * 1000;
+    const valide = (listaCorse || []).filter(c => {
+        if (!c.ts_completato || c.voto_servizio !== null) return false;
+        const tsMs = new Date(c.ts_completato).getTime();
+        return !isNaN(tsMs) && (adessoMs - tsMs) <= dodiciOreMs;
+    });
+
+    contenitore.innerHTML = '';
+    if (valide.length === 0) {
+        contenitore.classList.add('hidden');
+        return;
+    }
+
+    contenitore.classList.remove('hidden');
+
+    const nomeAccount = `${(profiloPax && profiloPax.nome) || ''} ${(profiloPax && profiloPax.cognome) || ''}`.trim().toLowerCase();
+
+    valide.forEach(corsa => {
+        let dataBreve = corsa.data_partenza || '';
+        const parti = dataBreve.split('-');
+        if (parti.length === 3) dataBreve = `${parti[2]}/${parti[1]}`;
+        const oraBreve = (corsa.ora_partenza || '').slice(0, 5);
+
+        const partSint = corsa.partenza_citta || corsa.partenza || '-';
+        const arrSint = corsa.tipo_servizio === 'TRANSFER'
+            ? (corsa.arrivo_citta || corsa.arrivo || '-')
+            : (linguaAttuale === 'en' ? 'Hourly' : 'Disposizione');
+
+        const nomePaxCorsa = `${corsa.nome_passeggero || ''} ${corsa.cognome_passeggero || ''}`.trim();
+        const mostraNomePax = nomePaxCorsa && (corsa.chk_referente || nomePaxCorsa.toLowerCase() !== nomeAccount);
+        const tagPax = mostraNomePax ? ` (${nomePaxCorsa})` : '';
+
+        const card = document.createElement('div');
+        card.className = 'voto-strip-card';
+        card.id = `voto_strip_${corsa.codice_prenotazione}`;
+
+        const riga1 = document.createElement('div');
+        riga1.className = 'voto-strip-riga-1';
+        riga1.innerHTML = `<strong>${dataBreve} • ${oraBreve}</strong> — ${partSint} → ${arrSint}${tagPax}`;
+
+        const riga2 = document.createElement('div');
+        riga2.className = 'voto-strip-riga-2';
+
+        const gruppoStelle = document.createElement('div');
+        gruppoStelle.className = 'voto-stelle-gruppo';
+
+        let votoSelezionato = 0;
+        const bottoniStelle = [];
+
+        const btnInvia = document.createElement('button');
+        btnInvia.type = 'button';
+        btnInvia.className = 'btn-invia-voto-strip';
+        btnInvia.textContent = dict.btn_invia_voto || 'INVIA';
+        btnInvia.disabled = true;
+
+        const msgErr = document.createElement('div');
+        msgErr.className = 'voto-strip-errore hidden';
+
+        livelli.forEach(liv => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'btn-stella-voto';
+            btn.textContent = liv.label;
+            btn.addEventListener('click', () => {
+                votoSelezionato = liv.val;
+                bottoniStelle.forEach((b, idx) => {
+                    b.classList.toggle('attiva', (idx + 1) <= votoSelezionato);
+                });
+                btnInvia.disabled = false;
+                msgErr.classList.add('hidden');
+            });
+            bottoniStelle.push(btn);
+            gruppoStelle.appendChild(btn);
+        });
+
+        btnInvia.addEventListener('click', async () => {
+            if (!votoSelezionato) return;
+            btnInvia.disabled = true;
+            bottoniStelle.forEach(b => b.disabled = true);
+            const testoOrig = btnInvia.textContent;
+            btnInvia.textContent = dict.js_voto_invio || '...';
+            msgErr.classList.add('hidden');
+
+            const token = localStorage.getItem('driverbutler_auth_token');
+            const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
+
+            try {
+                const res = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/rpc/invia_voto_passeggero", {
+                    method: "POST",
+                    headers: {
+                        "apikey": chiaveAnon,
+                        "Authorization": "Bearer " + token,
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        p_codice_prenotazione: corsa.codice_prenotazione,
+                        p_voto: votoSelezionato
+                    })
+                });
+
+                if (!res.ok) throw new Error("Errore RPC");
+                const ok = await res.json();
+                if (ok !== true) throw new Error("Finestra scaduta");
+
+                card.remove();
+                const cacheVoti = leggiCachePax('voti_pendenti');
+                if (Array.isArray(cacheVoti)) {
+                    salvaCachePax('voti_pendenti', cacheVoti.filter(x => x.codice_prenotazione !== corsa.codice_prenotazione));
+                }
+                if (contenitore.children.length === 0) {
+                    contenitore.classList.add('hidden');
+                }
+            } catch (e) {
+                btnInvia.disabled = false;
+                bottoniStelle.forEach(b => b.disabled = false);
+                btnInvia.textContent = testoOrig;
+                msgErr.textContent = dict.js_voto_errore || 'Errore invio voto. Riprova.';
+                msgErr.classList.remove('hidden');
+            }
+        });
+
+        riga2.appendChild(gruppoStelle);
+        riga2.appendChild(btnInvia);
+        card.appendChild(riga1);
+        card.appendChild(riga2);
+        card.appendChild(msgErr);
+        contenitore.appendChild(card);
+    });
+}
+
+async function caricaVotiPendentiDashboard(codicePasseggero, profiloPax, silenzioso = false) {
+    const contenitore = document.getElementById('contenitore_voti_pendenti');
+    if (!contenitore || !codicePasseggero) return;
+
+    const cacheVoti = leggiCachePax('voti_pendenti');
+    if (!silenzioso && Array.isArray(cacheVoti)) {
+        renderizzaVotiPendentiDashboard(contenitore, cacheVoti, profiloPax);
+    }
+
+    const token = localStorage.getItem('driverbutler_auth_token');
+    const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
+    const limite12hIso = new Date(Date.now() - (12 * 60 * 60 * 1000)).toISOString();
+
+    try {
+        const url = `https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/prenotazioni?codice_passeggero=eq.${encodeURIComponent(codicePasseggero)}&stato=eq.COMPLETATO&voto_servizio=is.null&ts_completato=gte.${encodeURIComponent(limite12hIso)}&select=codice_prenotazione,data_partenza,ora_partenza,tipo_servizio,partenza,partenza_citta,arrivo,arrivo_citta,nome_passeggero,cognome_passeggero,chk_referente,ts_completato,voto_servizio&order=ts_completato.asc`;
+        const res = await fetch(url, {
+            headers: {
+                "apikey": chiaveAnon,
+                "Authorization": "Bearer " + token
+            }
+        });
+
+        if (!res.ok) return;
+        const corse = await res.json();
+        salvaCachePax('voti_pendenti', corse);
+        renderizzaVotiPendentiDashboard(contenitore, corse, profiloPax);
+    } catch (e) {}
+}

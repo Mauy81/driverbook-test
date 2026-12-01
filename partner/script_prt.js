@@ -187,6 +187,11 @@ document.addEventListener("DOMContentLoaded", function() {
     }
     if (localStorage.getItem('driverbutler_auth_token')) {
         verificaBadgeBacheca();
+        verificaBadgeValutazioni();
+    }
+
+    if (document.getElementById('contenitore_valutazioni')) {
+        caricaPaginaValutazioni();
     }
 
     if (document.getElementById('contenitore_bacheca')) {
@@ -2816,7 +2821,7 @@ async function caricaBachecaRichieste(silenzioso = false) {
         if (!contesto) throw new Error("Utente non autorizzato");
         const idPartnerTarget = contesto.idPartnerAzienda;
 
-        const partnerRes = await fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/partner?id_partner=eq.${idPartnerTarget}&select=zona_operativa_lat,zona_operativa_lng,ultimo_accesso_bacheca`, {
+        const partnerRes = await fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/partner?id_partner=eq.${idPartnerTarget}&select=zona_operativa_lat,zona_operativa_lng,ultimo_accesso_bacheca,sospeso_fino_a,bloccato_definitivo,media_voti`, {
             headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
         });
         if (!partnerRes.ok) throw new Error("Errore recupero zona partner");
@@ -2828,6 +2833,30 @@ async function caricaBachecaRichieste(silenzioso = false) {
             if (boxFiltroScadenza) boxFiltroScadenza.classList.add('hidden');
             msgNoZona.classList.remove('hidden');
             return;
+        }
+
+        const msgBachecaSospesa = document.getElementById('msg_bacheca_sospesa');
+        const prtInfo = partnerData[0];
+        const isBloccatoDef = prtInfo.bloccato_definitivo === true;
+        const isSospesoTemp = prtInfo.sospeso_fino_a && new Date(prtInfo.sospeso_fino_a) > new Date();
+
+        if (isBloccatoDef || isSospesoTemp) {
+            msgLoading.classList.add('hidden');
+            listaCard.innerHTML = '';
+            if (boxFiltroScadenza) boxFiltroScadenza.classList.add('hidden');
+            if (msgBachecaSospesa) {
+                if (isBloccatoDef) {
+                    msgBachecaSospesa.innerHTML = '<strong>Bacheca bloccata definitivamente</strong><br>La media qualità della tua azienda è scesa nuovamente sotto 4,0. Non è più possibile acquisire nuovi servizi.';
+                } else {
+                    const dtFine = new Date(prtInfo.sospeso_fino_a);
+                    const strFine = dtFine.toLocaleString('it-IT', { timeZone: 'Europe/Rome', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+                    msgBachecaSospesa.innerHTML = `<strong>Bacheca temporaneamente sospesa</strong><br>La media qualità è scesa sotto 4,0. Potrai tornare ad acquisire nuovi servizi dal <strong>${strFine}</strong>. I servizi già accettati restano regolarmente attivi in Calendario.`;
+                }
+                msgBachecaSospesa.classList.remove('hidden');
+            }
+            return;
+        } else if (msgBachecaSospesa) {
+            msgBachecaSospesa.classList.add('hidden');
         }
 
         const ultimoAccesso = new Date(partnerData[0].ultimo_accesso_bacheca || 0);
@@ -3266,10 +3295,10 @@ async function recuperaConducentiAbilitatiAzienda(token, idPartnerAzienda) {
     const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
 
     const [partnerRes, dipRes] = await Promise.all([
-        fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/partner?id_partner=eq.${idPartnerAzienda}&select=id_partner,codice_partner,nome,cognome,abilitato_guida`, {
+        fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/partner?id_partner=eq.${idPartnerAzienda}&select=id_partner,codice_partner,nome,cognome,abilitato_guida,sospeso_fino_a,bloccato_definitivo`, {
             headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
         }),
-        fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/dipendenti?id_partner=eq.${idPartnerAzienda}&stato_attivo=eq.true&email_verificata=eq.true&select=id_dipendente,codice_dipendente,nome,cognome,ruolo,abilitato_guida`, {
+        fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/dipendenti?id_partner=eq.${idPartnerAzienda}&stato_attivo=eq.true&email_verificata=eq.true&select=id_dipendente,codice_dipendente,nome,cognome,ruolo,abilitato_guida,sospeso_fino_a,bloccato_definitivo`, {
             headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
         })
     ]);
@@ -3278,8 +3307,15 @@ async function recuperaConducentiAbilitatiAzienda(token, idPartnerAzienda) {
     const dipData = dipRes.ok ? await dipRes.json() : [];
     const partner = partnerData.length > 0 ? partnerData[0] : null;
 
+    const isConducenteSospeso = (rec) => {
+        if (!rec) return false;
+        if (rec.bloccato_definitivo === true) return true;
+        if (rec.sospeso_fino_a && new Date(rec.sospeso_fino_a) > new Date()) return true;
+        return false;
+    };
+
     const conducenti = dipData
-        .filter(d => d.ruolo === 'AUTISTA' || (d.ruolo === 'OPERATIVO' && d.abilitato_guida === true))
+        .filter(d => (d.ruolo === 'AUTISTA' || (d.ruolo === 'OPERATIVO' && d.abilitato_guida === true)) && !isConducenteSospeso(d))
         .map(d => ({
             tipo: 'dipendente',
             codice: d.codice_dipendente,
@@ -3289,7 +3325,7 @@ async function recuperaConducentiAbilitatiAzienda(token, idPartnerAzienda) {
             label: `${d.cognome || ''} ${d.nome || ''}`.trim()
         }));
 
-    if (partner && partner.abilitato_guida !== false) {
+    if (partner && partner.abilitato_guida !== false && !isConducenteSospeso(partner)) {
         const labelPrt = `${partner.cognome || ''} ${partner.nome || ''}`.trim();
         conducenti.push({
             tipo: 'partner',
@@ -3721,8 +3757,11 @@ function avviaConnessioneRealtime(token) {
                 caricaDipendenti();
             } else if (document.getElementById('sezione_elenco_veicoli')) {
                 caricaFlotta();
+            } else if (document.getElementById('contenitore_valutazioni')) {
+                caricaPaginaValutazioni(true);
             } else {
                 if (typeof verificaBadgeBacheca === 'function') verificaBadgeBacheca();
+                if (typeof verificaBadgeValutazioni === 'function') verificaBadgeValutazioni();
             }
         }, 400);
     };
@@ -3732,6 +3771,7 @@ function avviaConnessioneRealtime(token) {
         .on('postgres_changes', { event: '*', schema: 'public', table: 'dipendenti' }, aggiornaVistaAttivaPartner)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'partner' }, aggiornaVistaAttivaPartner)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'veicoli_flotta' }, aggiornaVistaAttivaPartner)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'valutazioni_servizi' }, aggiornaVistaAttivaPartner)
         .subscribe();
 }
 
@@ -3819,8 +3859,11 @@ document.addEventListener('visibilitychange', async () => {
                 caricaServiziCalendario(true);
             } else if (document.getElementById('card_miei_servizi')) {
                 caricaMieiServizi(true);
-            } else if (typeof verificaBadgeBacheca === 'function') {
-                verificaBadgeBacheca();
+            } else if (document.getElementById('contenitore_valutazioni')) {
+                caricaPaginaValutazioni(true);
+            } else {
+                if (typeof verificaBadgeBacheca === 'function') verificaBadgeBacheca();
+                if (typeof verificaBadgeValutazioni === 'function') verificaBadgeValutazioni();
             }
         }
     }
@@ -5268,6 +5311,7 @@ function inizializzaMenuPartner() {
                 <a id="link_menu_bacheca" class="menu-item">Bacheca Richieste</a>
                 <a id="link_menu_calendario" class="menu-item">Calendario Servizi</a>
                 <a id="link_menu_dipendenti" class="menu-item">Gestione Dipendenti</a>
+                <a id="link_menu_valutazioni" class="menu-item">Valutazioni</a>
                 <a id="link_menu_miei_servizi" class="menu-item">I Miei Servizi</a>
                 <a id="link_menu_flotta" class="menu-item">Gestione Flotta</a>
                 <a id="link_menu_profilo" class="menu-item">Modifica Profilo</a>
@@ -5297,6 +5341,7 @@ function inizializzaMenuPartner() {
         'link_menu_pub_assist': 'assistenza_prt.html',
         'link_menu_flotta': 'flotta_prt.html',
         'link_menu_dipendenti': 'dipendenti_prt.html',
+        'link_menu_valutazioni': 'valutazioni_prt.html',
         'link_menu_calendario': 'calendario_prt.html'
     };
 
@@ -6583,6 +6628,260 @@ async function caricaMieiServizi(silenzioso = false) {
     } catch (errore) {
         if (!cacheMs) {
             contenitore.innerHTML = '<div class="msg-errore-viaggi">Impossibile caricare i servizi. Riprova.</div>';
+        }
+    }
+}
+
+function aggiornaBadgeValutazioniMenu(attivo) {
+    const linkVal = document.getElementById('link_menu_valutazioni');
+    if (!linkVal) return;
+    if (attivo) {
+        linkVal.innerHTML = '<span>Valutazioni</span> <span class="pallino-notifica-menu"></span>';
+    } else {
+        linkVal.innerHTML = '<span>Valutazioni</span>';
+    }
+}
+
+async function verificaBadgeValutazioni() {
+    const token = localStorage.getItem('driverbutler_auth_token');
+    if (!token) return;
+    const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
+
+    try {
+        const userRes = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/user", {
+            headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
+        });
+        if (!userRes.ok) return;
+        const userData = await userRes.json();
+
+        const contesto = await recuperaContestoUtentePartner(token, userData.id);
+        if (!contesto) return;
+
+        const res = await fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/partner?id_partner=eq.${contesto.idPartnerAzienda}&select=notifica_valutazione_da_leggere`, {
+            headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
+        });
+        if (res.ok) {
+            const rows = await res.json();
+            const hasAlert = rows && rows.length > 0 && rows[0].notifica_valutazione_da_leggere === true;
+            aggiornaBadgeValutazioniMenu(hasAlert);
+        }
+    } catch (e) {}
+}
+
+function formattaDataOraRomaValutazione(isoStr) {
+    if (!isoStr) return '-';
+    const dt = new Date(isoStr);
+    if (isNaN(dt.getTime())) return '-';
+    return dt.toLocaleString('it-IT', {
+        timeZone: 'Europe/Rome',
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+    });
+}
+
+function costruisciMessaggioAllertaQualita(record, sogliaAttiva, isAzienda) {
+    const isBloccoDef = record.bloccato_definitivo === true;
+    const isSospTemp = record.sospeso_fino_a && new Date(record.sospeso_fino_a) > new Date();
+
+    if (isBloccoDef) {
+        return {
+            classe: 'box-allerta-valutazione box-allerta-blocco',
+            statoBadge: 'stato-blocco',
+            html: isAzienda
+                ? '<strong>Sospensione definitiva attiva:</strong> la media aziendale è scesa nuovamente sotto 4,0. La Bacheca è bloccata definitivamente.'
+                : '<strong>Sospensione definitiva attiva:</strong> la media del conducente è scesa nuovamente sotto 4,0. Non è più abilitato alle assegnazioni.'
+        };
+    }
+
+    if (isSospTemp) {
+        const fineStr = formattaDataOraRomaValutazione(record.sospeso_fino_a);
+        return {
+            classe: 'box-allerta-valutazione box-allerta-blocco',
+            statoBadge: 'stato-blocco',
+            html: isAzienda
+                ? `<strong>Bacheca sospesa fino al ${fineStr}:</strong> media scesa sotto 4,0 (episodio ${record.episodi_sospensione || 1}/2). Al termine scatteranno 5 corse di grazia.`
+                : `<strong>Sospeso dalle assegnazioni fino al ${fineStr}:</strong> media scesa sotto 4,0 (episodio ${record.episodi_sospensione || 1}/2). Eventuali corse dal giorno successivo sono state rimesse da assegnare. Al termine scatteranno 5 corse di grazia.`
+        };
+    }
+
+    if (sogliaAttiva && record.avviso_qualita === true) {
+        return {
+            classe: 'box-allerta-valutazione',
+            statoBadge: 'stato-avviso',
+            html: isAzienda
+                ? '<strong>Avviso qualità:</strong> la media aziendale è scesa sotto 4,5. Sotto 4,0 scatterà la sospensione automatica della Bacheca.'
+                : '<strong>Avviso qualità:</strong> la media del conducente è scesa sotto 4,5. Sotto 4,0 scatterà la sospensione automatica dalle assegnazioni.'
+        };
+    }
+
+    return null;
+}
+
+function renderizzaPaginaValutazioni(contenitore, partner, conducentiGuida) {
+    if (!contenitore || !partner) return;
+
+    const numConducenti = conducentiGuida.length;
+    const isSingoloConducente = numConducenti <= 1;
+    const minCorseAz = isSingoloConducente ? 5 : 7;
+    const finestraAz = isSingoloConducente ? 30 : 50;
+
+    const corseAz = partner.totale_corse_valutate || 0;
+    const sogliaAttivaAz = corseAz >= minCorseAz;
+    const mediaAzStr = (partner.media_voti !== null && partner.media_voti !== undefined)
+        ? `${Number(partner.media_voti).toFixed(2).replace('.', ',')} / 6`
+        : 'N/D';
+
+    const sottotitoloAz = sogliaAttivaAz
+        ? `Calcolata sulle ultime ${Math.min(corseAz, finestraAz)} corse valutate (finestra max ${finestraAz})`
+        : `Periodo iniziale: ${corseAz} di ${minCorseAz} corse valutate prima dell'attivazione soglie`;
+
+    const allertaAz = costruisciMessaggioAllertaQualita(partner, sogliaAttivaAz, true);
+    const classeBadgeAz = allertaAz ? allertaAz.statoBadge : '';
+
+    let html = `
+        <div class="valutazione-box-principale">
+            <div class="valutazione-riga-top">
+                <span class="valutazione-titolo-scheda">Media Aziendale</span>
+                <span class="valutazione-voto-badge ${classeBadgeAz}">${mediaAzStr}</span>
+            </div>
+            <div class="valutazione-sottotitolo">${sottotitoloAz}</div>
+            ${allertaAz ? `<div class="${allertaAz.classe}">${allertaAz.html}</div>` : ''}
+        </div>
+
+        <div class="valutazioni-sezione-label">Conducenti Abilitati (${numConducenti})</div>
+    `;
+
+    if (numConducenti === 0) {
+        html += '<div class="msg-lista-info">Nessun conducente abilitato alla guida.</div>';
+        contenitore.innerHTML = html;
+        return;
+    }
+
+    conducentiGuida.forEach(c => {
+        const corseC = c.totale_corse_valutate || 0;
+        const sogliaAttivaC = corseC >= 5;
+        const mediaCStr = (c.media_voti !== null && c.media_voti !== undefined)
+            ? `${Number(c.media_voti).toFixed(2).replace('.', ',')} / 6`
+            : 'N/D';
+
+        const subC = sogliaAttivaC
+            ? `${c.ruoloLabel} • Ultime ${Math.min(corseC, 30)} corse valutate`
+            : `${c.ruoloLabel} • ${corseC} di 5 corse valutate (cuscinetto iniziale)`;
+
+        const allertaC = costruisciMessaggioAllertaQualita(c, sogliaAttivaC, false);
+        const classeBadgeC = allertaC ? allertaC.statoBadge : '';
+
+        html += `
+            <div class="valutazione-card-conducente">
+                <div class="valutazione-riga-top">
+                    <span class="valutazione-titolo-scheda">${c.cognome} ${c.nome}</span>
+                    <span class="valutazione-voto-badge ${classeBadgeC}">${mediaCStr}</span>
+                </div>
+                <div class="valutazione-sottotitolo">${subC}</div>
+                ${allertaC ? `<div class="${allertaC.classe}">${allertaC.html}</div>` : ''}
+            </div>
+        `;
+    });
+
+    contenitore.innerHTML = html;
+}
+
+async function caricaPaginaValutazioni(silenzioso = false) {
+    const contenitore = document.getElementById('contenitore_valutazioni');
+    if (!contenitore) return;
+
+    const cacheVal = leggiCachePartner('valutazioni');
+    if (!silenzioso && cacheVal && cacheVal.partner) {
+        renderizzaPaginaValutazioni(contenitore, cacheVal.partner, cacheVal.conducenti || []);
+    }
+
+    const token = localStorage.getItem('driverbutler_auth_token');
+    const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
+
+    try {
+        const userRes = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/user", {
+            headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
+        });
+        if (!userRes.ok) throw new Error("Sessione non valida");
+        const userData = await userRes.json();
+
+        const contesto = await recuperaContestoUtentePartner(token, userData.id);
+        if (!contesto) throw new Error("Utente non autorizzato");
+        const idPartnerTarget = contesto.idPartnerAzienda;
+
+        const [prtRes, dipRes] = await Promise.all([
+            fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/partner?id_partner=eq.${idPartnerTarget}&select=id_partner,codice_partner,nome,cognome,abilitato_guida,media_voti,totale_corse_valutate,avviso_qualita,episodi_sospensione,sospeso_fino_a,bloccato_definitivo,notifica_valutazione_da_leggere`, {
+                headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
+            }),
+            fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/dipendenti?id_partner=eq.${idPartnerTarget}&stato_attivo=eq.true&select=id_dipendente,codice_dipendente,nome,cognome,ruolo,abilitato_guida,media_voti,totale_corse_valutate,avviso_qualita,episodi_sospensione,sospeso_fino_a,bloccato_definitivo`, {
+                headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
+            })
+        ]);
+
+        if (!prtRes.ok || !dipRes.ok) throw new Error("Errore lettura dati valutazioni");
+
+        const prtData = await prtRes.json();
+        const dipData = await dipRes.json();
+        const partner = prtData[0];
+
+        const conducentiGuida = [];
+        if (partner && partner.abilitato_guida !== false) {
+            conducentiGuida.push({
+                nome: partner.nome || '',
+                cognome: partner.cognome || '',
+                ruoloLabel: 'Titolare',
+                media_voti: partner.media_voti,
+                totale_corse_valutate: partner.totale_corse_valutate,
+                avviso_qualita: partner.avviso_qualita,
+                episodi_sospensione: partner.episodi_sospensione,
+                sospeso_fino_a: partner.sospeso_fino_a,
+                bloccato_definitivo: partner.bloccato_definitivo
+            });
+        }
+
+        (dipData || [])
+            .filter(d => d.ruolo === 'AUTISTA' || (d.ruolo === 'OPERATIVO' && d.abilitato_guida === true))
+            .forEach(d => {
+                conducentiGuida.push({
+                    nome: d.nome || '',
+                    cognome: d.cognome || '',
+                    ruoloLabel: d.ruolo === 'OPERATIVO' ? 'Operativo / Autista' : 'Autista',
+                    media_voti: d.media_voti,
+                    totale_corse_valutate: d.totale_corse_valutate,
+                    avviso_qualita: d.avviso_qualita,
+                    episodi_sospensione: d.episodi_sospensione,
+                    sospeso_fino_a: d.sospeso_fino_a,
+                    bloccato_definitivo: d.bloccato_definitivo
+                });
+            });
+
+        conducentiGuida.sort((a, b) => {
+            const cmp = (a.cognome || '').localeCompare(b.cognome || '', 'it', { sensitivity: 'base' });
+            return cmp !== 0 ? cmp : (a.nome || '').localeCompare(b.nome || '', 'it', { sensitivity: 'base' });
+        });
+
+        salvaCachePartner('valutazioni', { partner: partner, conducenti: conducentiGuida });
+        renderizzaPaginaValutazioni(contenitore, partner, conducentiGuida);
+
+        if (partner && partner.notifica_valutazione_da_leggere === true) {
+            aggiornaBadgeValutazioniMenu(false);
+            fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/partner?id_partner=eq.${idPartnerTarget}`, {
+                method: "PATCH",
+                headers: {
+                    "apikey": chiaveAnon,
+                    "Authorization": "Bearer " + token,
+                    "Content-Type": "application/json",
+                    "Prefer": "return=minimal"
+                },
+                body: JSON.stringify({ notifica_valutazione_da_leggere: false })
+            }).catch(() => {});
+        }
+    } catch (e) {
+        if (!cacheVal) {
+            contenitore.innerHTML = '<div class="msg-lista-errore">Impossibile caricare le valutazioni. Riprova.</div>';
         }
     }
 }
