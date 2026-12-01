@@ -2001,12 +2001,16 @@ body.page-miei-servizi .login-wrapper,
     flex-shrink: 0;
 }
 
-.valutazione-box-principale {
-    border: 1px solid #333333;
-    border-radius: 6px;
-    padding: 16px;
-    margin-bottom: 24px;
-    background-color: #0b0b0b;
+.valutazioni-lista {
+    padding: 0 20px;
+}
+
+.valutazione-riga {
+    margin-bottom: 14px;
+}
+
+.valutazione-riga-partner {
+    margin-bottom: 42px;
 }
 
 .valutazione-riga-top {
@@ -2014,58 +2018,54 @@ body.page-miei-servizi .login-wrapper,
     justify-content: space-between;
     align-items: center;
     gap: 12px;
-    margin-bottom: 6px;
 }
 
-.valutazione-titolo-scheda {
-    font-size: 0.95rem;
-    font-weight: 700;
+.valutazione-nome {
     color: #ffffff;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-}
-
-.valutazione-voto-badge {
-    font-size: 1.1rem;
     font-weight: 700;
-    color: #D4AF37;
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    border-left: 2px solid #00FF66;
+    padding-left: 8px;
+    line-height: 1.3;
+}
+
+.valutazione-nome.allerta {
+    border-left-color: #FF4444;
+}
+
+.valutazione-voto {
+    color: #00FF66;
+    font-weight: 700;
+    font-size: 0.9rem;
     white-space: nowrap;
+    line-height: 1.3;
 }
 
-.valutazione-voto-badge.stato-avviso {
-    color: #FFB300;
+.valutazione-voto.neutro {
+    color: #ffffff;
 }
 
-.valutazione-voto-badge.stato-blocco {
+.valutazione-voto.allerta {
     color: #FF4444;
 }
 
-.valutazione-sottotitolo {
-    font-size: 0.8rem;
-    color: #888888;
+.valutazione-avviso-riga {
+    color: #FF4444;
+    font-size: 0.72rem;
+    line-height: 1.35;
+    padding-left: 10px;
+    margin-top: 3px;
 }
 
-.box-allerta-valutazione {
-    margin-top: 12px;
-    padding: 12px;
-    border-radius: 4px;
-    font-size: 0.82rem;
-    line-height: 1.45;
-    border: 1px solid #FFB300;
-    background-color: rgba(255, 179, 0, 0.08);
-    color: #FFD54F;
-}
-
-.box-allerta-valutazione.box-allerta-blocco {
-    border-color: #FF4444;
-    background-color: rgba(255, 68, 68, 0.08);
-    color: #FF8A80;
-}
-
-.valutazione-card-conducente {
-    border: 1px solid #222222;
-    border-radius: 6px;
-    padding: 14px;
-    margin-bottom: 12px;
-    background-color: #080808;
+@media (max-width: 450px) {
+    .valutazione-nome {
+        font-size: 0.75rem;
+    }
+    .valutazione-voto {
+        font-size: 0.8rem;
+    }
+    .valutazione-avviso-riga {
+        font-size: 0.68rem;
+    }
 }

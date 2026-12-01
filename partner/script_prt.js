@@ -6674,34 +6674,22 @@ function costruisciMessaggioAllertaQualita(record, sogliaAttiva, isAzienda) {
     const isSospTemp = record.sospeso_fino_a && new Date(record.sospeso_fino_a) > new Date();
 
     if (isBloccoDef) {
-        return {
-            classe: 'box-allerta-valutazione box-allerta-blocco',
-            statoBadge: 'stato-blocco',
-            html: isAzienda
-                ? '<strong>Sospensione definitiva attiva:</strong> la media aziendale è scesa nuovamente sotto 4,0. La Bacheca è bloccata definitivamente.'
-                : '<strong>Sospensione definitiva attiva:</strong> la media del conducente è scesa nuovamente sotto 4,0. Non è più abilitato alle assegnazioni.'
-        };
+        return isAzienda
+            ? 'Sospeso definitivamente: la Bacheca è bloccata definitivamente.'
+            : 'Sospeso definitivamente: non più abilitato alle assegnazioni.';
     }
 
     if (isSospTemp) {
         const fineStr = formattaDataOraRomaValutazione(record.sospeso_fino_a);
-        return {
-            classe: 'box-allerta-valutazione box-allerta-blocco',
-            statoBadge: 'stato-blocco',
-            html: isAzienda
-                ? `<strong>Bacheca sospesa fino al ${fineStr}:</strong> media scesa sotto 4,0 (episodio ${record.episodi_sospensione || 1}/2). Al termine scatteranno 5 corse di grazia.`
-                : `<strong>Sospeso dalle assegnazioni fino al ${fineStr}:</strong> media scesa sotto 4,0 (episodio ${record.episodi_sospensione || 1}/2). Eventuali corse dal giorno successivo sono state rimesse da assegnare. Al termine scatteranno 5 corse di grazia.`
-        };
+        return isAzienda
+            ? `Bacheca sospesa fino al ${fineStr}.`
+            : `Sospeso dalle assegnazioni fino al ${fineStr}.`;
     }
 
     if (sogliaAttiva && record.avviso_qualita === true) {
-        return {
-            classe: 'box-allerta-valutazione',
-            statoBadge: 'stato-avviso',
-            html: isAzienda
-                ? '<strong>Avviso qualità:</strong> la media aziendale è scesa sotto 4,5. Sotto 4,0 scatterà la sospensione automatica della Bacheca.'
-                : '<strong>Avviso qualità:</strong> la media del conducente è scesa sotto 4,5. Sotto 4,0 scatterà la sospensione automatica dalle assegnazioni.'
-        };
+        return isAzienda
+            ? "Avviso qualità: media sotto 4,5. Sotto 4,0 l'account aziendale verrà sospeso."
+            : "Avviso qualità: media sotto 4,5. Sotto 4,0 l'account autista verrà sospeso.";
     }
 
     return null;
@@ -6713,36 +6701,30 @@ function renderizzaPaginaValutazioni(contenitore, partner, conducentiGuida) {
     const numConducenti = conducentiGuida.length;
     const isSingoloConducente = numConducenti <= 1;
     const minCorseAz = isSingoloConducente ? 5 : 7;
-    const finestraAz = isSingoloConducente ? 30 : 50;
 
     const corseAz = partner.totale_corse_valutate || 0;
     const sogliaAttivaAz = corseAz >= minCorseAz;
-    const mediaAzStr = (partner.media_voti !== null && partner.media_voti !== undefined)
+    const haMediaAz = partner.media_voti !== null && partner.media_voti !== undefined;
+    const mediaAzStr = haMediaAz
         ? `${Number(partner.media_voti).toFixed(2).replace('.', ',')} / 6`
         : 'N/D';
 
-    const sottotitoloAz = sogliaAttivaAz
-        ? `Calcolata sulle ultime ${Math.min(corseAz, finestraAz)} corse valutate (finestra max ${finestraAz})`
-        : `Periodo iniziale: ${corseAz} di ${minCorseAz} corse valutate prima dell'attivazione soglie`;
-
-    const allertaAz = costruisciMessaggioAllertaQualita(partner, sogliaAttivaAz, true);
-    const classeBadgeAz = allertaAz ? allertaAz.statoBadge : '';
+    const testoAllertaAz = costruisciMessaggioAllertaQualita(partner, sogliaAttivaAz, true);
+    const classeAllertaAz = testoAllertaAz ? 'allerta' : (!haMediaAz ? 'neutro' : '');
 
     let html = `
-        <div class="valutazione-box-principale">
-            <div class="valutazione-riga-top">
-                <span class="valutazione-titolo-scheda">Media Aziendale</span>
-                <span class="valutazione-voto-badge ${classeBadgeAz}">${mediaAzStr}</span>
+        <div class="valutazioni-lista">
+            <div class="valutazione-riga valutazione-riga-partner">
+                <div class="valutazione-riga-top">
+                    <span class="valutazione-nome ${testoAllertaAz ? 'allerta' : ''}">Media Partner</span>
+                    <span class="valutazione-voto ${classeAllertaAz}">${mediaAzStr}</span>
+                </div>
+                ${testoAllertaAz ? `<div class="valutazione-avviso-riga">${testoAllertaAz}</div>` : ''}
             </div>
-            <div class="valutazione-sottotitolo">${sottotitoloAz}</div>
-            ${allertaAz ? `<div class="${allertaAz.classe}">${allertaAz.html}</div>` : ''}
-        </div>
-
-        <div class="bacheca-sezione-titolo">Conducenti Abilitati (${numConducenti})</div>
     `;
 
     if (numConducenti === 0) {
-        html += '<div class="msg-lista-info">Nessun conducente abilitato alla guida.</div>';
+        html += '<div class="msg-lista-info">Nessun conducente abilitato alla guida.</div></div>';
         contenitore.innerHTML = html;
         return;
     }
@@ -6750,29 +6732,26 @@ function renderizzaPaginaValutazioni(contenitore, partner, conducentiGuida) {
     conducentiGuida.forEach(c => {
         const corseC = c.totale_corse_valutate || 0;
         const sogliaAttivaC = corseC >= 5;
-        const mediaCStr = (c.media_voti !== null && c.media_voti !== undefined)
+        const haMediaC = c.media_voti !== null && c.media_voti !== undefined;
+        const mediaCStr = haMediaC
             ? `${Number(c.media_voti).toFixed(2).replace('.', ',')} / 6`
             : 'N/D';
 
-        const subC = sogliaAttivaC
-            ? `${c.ruoloLabel} • Ultime ${Math.min(corseC, 30)} corse valutate`
-            : `${c.ruoloLabel} • ${corseC} di 5 corse valutate (cuscinetto iniziale)`;
-
-        const allertaC = costruisciMessaggioAllertaQualita(c, sogliaAttivaC, false);
-        const classeBadgeC = allertaC ? allertaC.statoBadge : '';
+        const testoAllertaC = costruisciMessaggioAllertaQualita(c, sogliaAttivaC, false);
+        const classeAllertaC = testoAllertaC ? 'allerta' : (!haMediaC ? 'neutro' : '');
 
         html += `
-            <div class="valutazione-card-conducente">
+            <div class="valutazione-riga">
                 <div class="valutazione-riga-top">
-                    <span class="valutazione-titolo-scheda">${c.cognome} ${c.nome}</span>
-                    <span class="valutazione-voto-badge ${classeBadgeC}">${mediaCStr}</span>
+                    <span class="valutazione-nome ${testoAllertaC ? 'allerta' : ''}">${c.cognome} ${c.nome}</span>
+                    <span class="valutazione-voto ${classeAllertaC}">${mediaCStr}</span>
                 </div>
-                <div class="valutazione-sottotitolo">${subC}</div>
-                ${allertaC ? `<div class="${allertaC.classe}">${allertaC.html}</div>` : ''}
+                ${testoAllertaC ? `<div class="valutazione-avviso-riga">${testoAllertaC}</div>` : ''}
             </div>
         `;
     });
 
+    html += '</div>';
     contenitore.innerHTML = html;
 }
 
@@ -6799,11 +6778,14 @@ async function caricaPaginaValutazioni(silenzioso = false) {
         if (!contesto) throw new Error("Utente non autorizzato");
         const idPartnerTarget = contesto.idPartnerAzienda;
 
-        const [prtRes, dipRes] = await Promise.all([
+        const [prtRes, dipRes, valRes] = await Promise.all([
             fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/partner?id_partner=eq.${idPartnerTarget}&select=id_partner,codice_partner,nome,cognome,abilitato_guida,media_voti,totale_corse_valutate,avviso_qualita,episodi_sospensione,sospeso_fino_a,bloccato_definitivo,notifica_valutazione_da_leggere`, {
                 headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
             }),
             fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/dipendenti?id_partner=eq.${idPartnerTarget}&stato_attivo=eq.true&select=id_dipendente,codice_dipendente,nome,cognome,ruolo,abilitato_guida,media_voti,totale_corse_valutate,avviso_qualita,episodi_sospensione,sospeso_fino_a,bloccato_definitivo`, {
+                headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
+            }),
+            fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/valutazioni_servizi?id_partner=eq.${idPartnerTarget}&select=codice_autista,voto,created_at&order=created_at.desc`, {
                 headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
             })
         ]);
@@ -6812,17 +6794,23 @@ async function caricaPaginaValutazioni(silenzioso = false) {
 
         const prtData = await prtRes.json();
         const dipData = await dipRes.json();
+        const valData = valRes.ok ? await valRes.json() : [];
         const partner = prtData[0];
 
         const conducentiGuida = [];
         if (partner && partner.abilitato_guida !== false) {
+            const votiTitolare = valData.filter(v => v.codice_autista === partner.codice_partner).slice(0, 30);
+            const countTit = votiTitolare.length;
+            const mediaTit = countTit > 0
+                ? Number((votiTitolare.reduce((acc, v) => acc + v.voto, 0) / countTit).toFixed(2))
+                : null;
+
             conducentiGuida.push({
                 nome: partner.nome || '',
                 cognome: partner.cognome || '',
-                ruoloLabel: 'Titolare',
-                media_voti: partner.media_voti,
-                totale_corse_valutate: partner.totale_corse_valutate,
-                avviso_qualita: partner.avviso_qualita,
+                media_voti: mediaTit,
+                totale_corse_valutate: countTit,
+                avviso_qualita: mediaTit !== null && countTit >= 5 && mediaTit < 4.5,
                 episodi_sospensione: partner.episodi_sospensione,
                 sospeso_fino_a: partner.sospeso_fino_a,
                 bloccato_definitivo: partner.bloccato_definitivo
@@ -6835,7 +6823,6 @@ async function caricaPaginaValutazioni(silenzioso = false) {
                 conducentiGuida.push({
                     nome: d.nome || '',
                     cognome: d.cognome || '',
-                    ruoloLabel: d.ruolo === 'OPERATIVO' ? 'Operativo / Autista' : 'Autista',
                     media_voti: d.media_voti,
                     totale_corse_valutate: d.totale_corse_valutate,
                     avviso_qualita: d.avviso_qualita,
