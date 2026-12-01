@@ -1713,6 +1713,7 @@ body.page-miei-servizi .login-wrapper,
 }
 
 .link-navigatore {
+    color: #ffffff;
     text-decoration: underline;
     cursor: pointer;
 }
