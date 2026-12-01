@@ -4627,7 +4627,7 @@ window.addEventListener('load', azzeraNotifichePWAPax);
 
 function gestisciModaleNotifichePax() {
     const btnMenu = document.getElementById('btn_attiva_notifiche_sidebar');
-    const btnTest = document.getElementById('btn_test_notifiche_sidebar');
+    const btnTest = document.getElementById('btn_test_notifiche_profilo');
     const linguaAttuale = localStorage.getItem('driverbutler_lang') || 'it';
     const dict = traduzioni[linguaAttuale] || traduzioni['it'];
 
@@ -4649,7 +4649,6 @@ function gestisciModaleNotifichePax() {
     if (btnTest && localStorage.getItem('driverbutler_auth_token')) {
         btnTest.addEventListener('click', (e) => {
             e.preventDefault();
-            chiudiMenuLaterale();
 
             if (!("Notification" in window) || ((isIOS || isMacSafari) && !verificaStandalone())) {
                 mostraPopupInstallazioneApple(isMacSafari);
@@ -4985,19 +4984,12 @@ function inizializzaMenuPasseggeri() {
             <div id="menu_overlay" class="overlay"></div>
             <div id="side_panel" class="side-panel">
                 <div class="sidebar-sticky-header">
-                    <button id="btn_chiudi_menu" class="btn-chiudi-testuale">
-                        <span data-i18n="btn_chiudi_menu_testo">CHIUDI MENU</span>
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <polyline points="9 18 15 12 9 6"></polyline>
-                        </svg>
-                    </button>
                     ${blocchiLogoutHtml}
                 </div>
                 <div class="menu-items scrollable-menu"></div>
             </div>`);
     }
 
-    const btnChiudi = document.getElementById('btn_chiudi_menu');
     const overlay = document.getElementById('menu_overlay');
     const sidePanel = document.getElementById('side_panel');
 
@@ -5034,7 +5026,6 @@ function inizializzaMenuPasseggeri() {
         document.body.style.overflow = '';
     }
 
-    if (btnChiudi) btnChiudi.addEventListener('click', chiudiMenu);
     if (overlay) overlay.addEventListener('click', chiudiMenu);
 
     document.addEventListener('click', function(e) {
@@ -5059,15 +5050,11 @@ function inizializzaMenuPasseggeri() {
                 <a id="link_menu_pub_reg" class="menu-item" data-i18n="menu_pub_reg">Registrazione</a>
                 <a id="link_menu_pub_assist" class="menu-item" data-i18n="menu_pub_assist">Assistenza</a>
             `;
-            if (btnChiudi) {
-                btnChiudi.classList.add('bordo-inferiore-grigio');
-            }
         } else if (localStorage.getItem('driverbutler_auth_token')) {
             contenitoreMenuLaterale.innerHTML = `
                 <a id="link_menu_home" class="menu-item" data-i18n="menu_home">Pannello Utente</a>
                 <a id="link_menu_prenota" class="menu-item" data-i18n="menu_prenota">Prenota Servizio</a>
-                <a id="link_menu_riepilogo" class="menu-item" data-i18n="menu_riepilogo">Riepilogo Richiesta</a>
-                <a id="link_menu_viaggi" class="menu-item" data-i18n="menu_viaggi">Viaggi in Programma</a>
+                <a id="link_menu_viaggi" class="menu-item" data-i18n="menu_viaggi">Viaggi In Programma</a>
                 <a id="link_menu_storico" class="menu-item" data-i18n="menu_storico">Storico Viaggi</a>
                 <a id="link_menu_profilo" class="menu-item" data-i18n="menu_profilo">Modifica Profilo</a>
                 <a id="link_menu_sicurezza" class="menu-item" data-i18n="menu_sicurezza">Cambio Password</a>
@@ -5079,20 +5066,17 @@ function inizializzaMenuPasseggeri() {
             const btnInstallSidebar = `<a id="btn_installa_app_sidebar" class="menu-item menu-item-azione hidden"><span data-i18n="btn_installa_app">Installa App</span> <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg></a>`;
 
             let btnNotificheSidebar = '';
-            let btnTestNotificheSidebar = '';
             if (localStorage.getItem('driverbutler_auth_token')) {
                 btnNotificheSidebar = `<a id="btn_attiva_notifiche_sidebar" class="menu-item menu-item-azione hidden"><span data-i18n="menu_attiva_notifiche">Attiva Notifiche</span> <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg></a>`;
-                btnTestNotificheSidebar = `<a id="btn_test_notifiche_sidebar" class="menu-item" data-i18n="menu_test_notifiche">Invia notifica di controllo</a>`;
             }
 
-            contenitoreMenuLaterale.innerHTML = btnInstallSidebar + btnNotificheSidebar + contenitoreMenuLaterale.innerHTML + btnTestNotificheSidebar;
+            contenitoreMenuLaterale.innerHTML = btnInstallSidebar + btnNotificheSidebar + contenitoreMenuLaterale.innerHTML;
         }
     }
 
     const mappaPagine = {
         'link_menu_home': 'dashboard.html',
         'link_menu_prenota': 'prenotazione.html',
-        'link_menu_riepilogo': 'checkout.html',
         'link_menu_viaggi': 'viaggiprogrammati.html',
         'link_menu_storico': 'viaggistorico.html',
         'link_menu_profilo': 'modprofilo.html',
@@ -5737,7 +5721,7 @@ function renderizzaVotiPendentiDashboard(contenitore, listaCorse, profiloPax) {
         btnInvia.disabled = true;
 
         const msgErr = document.createElement('div');
-        msgErr.className = 'voto-strip-errore hidden';
+        msgErr.className = 'error-message';
 
         livelli.forEach(liv => {
             const btn = document.createElement('button');
@@ -5750,7 +5734,7 @@ function renderizzaVotiPendentiDashboard(contenitore, listaCorse, profiloPax) {
                     b.classList.toggle('attiva', (idx + 1) <= votoSelezionato);
                 });
                 btnInvia.disabled = false;
-                msgErr.classList.add('hidden');
+                msgErr.classList.remove('mostra');
             });
             bottoniStelle.push(btn);
             gruppoStelle.appendChild(btn);
@@ -5762,7 +5746,7 @@ function renderizzaVotiPendentiDashboard(contenitore, listaCorse, profiloPax) {
             bottoniStelle.forEach(b => b.disabled = true);
             const testoOrig = btnInvia.textContent;
             btnInvia.textContent = dict.js_voto_invio || '...';
-            msgErr.classList.add('hidden');
+            msgErr.classList.remove('mostra');
 
             const token = localStorage.getItem('driverbutler_auth_token');
             const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
@@ -5798,7 +5782,7 @@ function renderizzaVotiPendentiDashboard(contenitore, listaCorse, profiloPax) {
                 bottoniStelle.forEach(b => b.disabled = false);
                 btnInvia.textContent = testoOrig;
                 msgErr.textContent = dict.js_voto_errore || 'Errore invio voto. Riprova.';
-                msgErr.classList.remove('hidden');
+                msgErr.classList.add('mostra');
             }
         });
 

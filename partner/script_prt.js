@@ -3429,7 +3429,7 @@ async function accettaCorsa(codice, bottone) {
 
 function gestisciModaleNotifiche() {
     const btnMenu = document.getElementById('btn_attiva_notifiche_sidebar');
-    const btnTest = document.getElementById('btn_test_notifiche_sidebar');
+    const btnTest = document.getElementById('btn_test_notifiche_profilo');
 
     const chiudiMenuLaterale = () => {
         const sidePanel = document.getElementById('side_panel');
@@ -3448,7 +3448,6 @@ function gestisciModaleNotifiche() {
     if (btnTest && localStorage.getItem('driverbutler_auth_token')) {
         btnTest.addEventListener('click', (e) => {
             e.preventDefault();
-            chiudiMenuLaterale();
 
             const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
             if (!("Notification" in window) || ((isIOS || isMacSafari) && !isStandalone)) {
@@ -5231,19 +5230,12 @@ function inizializzaMenuPartner() {
             <div id="menu_overlay" class="overlay"></div>
             <div id="side_panel" class="side-panel">
                 <div class="sidebar-sticky-header">
-                    <button id="btn_chiudi_menu" class="btn-chiudi-testuale">
-                        <span>CHIUDI MENU</span>
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <polyline points="9 18 15 12 9 6"></polyline>
-                        </svg>
-                    </button>
                     ${blocchiLogoutHtml}
                 </div>
                 <div class="menu-items scrollable-menu"></div>
             </div>`);
     }
 
-    const btnChiudi = document.getElementById('btn_chiudi_menu');
     const overlay = document.getElementById('menu_overlay');
     const sidePanel = document.getElementById('side_panel');
 
@@ -5277,7 +5269,6 @@ function inizializzaMenuPartner() {
         document.body.classList.remove('no-scroll');
     }
 
-    if (btnChiudi) btnChiudi.addEventListener('click', chiudiMenu);
     if (overlay) overlay.addEventListener('click', chiudiMenu);
 
     document.addEventListener('click', function(e) {
@@ -5302,18 +5293,15 @@ function inizializzaMenuPartner() {
                 <a id="link_menu_pub_reg" class="menu-item">Registrazione</a>
                 <a id="link_menu_pub_assist" class="menu-item">Assistenza</a>
             `;
-            if (btnChiudi) {
-                btnChiudi.classList.add('bordo-inferiore-grigio');
-            }
         } else if (localStorage.getItem('driverbutler_auth_token')) {
             contenitoreMenuLaterale.innerHTML = `
                 <a id="link_menu_home" class="menu-item">Pannello Utente</a>
                 <a id="link_menu_bacheca" class="menu-item">Bacheca Richieste</a>
                 <a id="link_menu_calendario" class="menu-item">Calendario Servizi</a>
                 <a id="link_menu_dipendenti" class="menu-item">Gestione Dipendenti</a>
+                <a id="link_menu_flotta" class="menu-item">Gestione Flotta</a>
                 <a id="link_menu_valutazioni" class="menu-item">Valutazioni</a>
                 <a id="link_menu_miei_servizi" class="menu-item">I Miei Servizi</a>
-                <a id="link_menu_flotta" class="menu-item">Gestione Flotta</a>
                 <a id="link_menu_profilo" class="menu-item">Modifica Profilo</a>
                 <a id="link_menu_sicurezza" class="menu-item">Cambio Password</a>
                 <a id="link_menu_assistenza" class="menu-item">Assistenza</a>
@@ -5322,15 +5310,18 @@ function inizializzaMenuPartner() {
 
         if (contenitoreMenuLaterale.innerHTML.trim() !== '') {
             const btnInstallSidebar = `<a id="btn_installa_app_sidebar" class="menu-item menu-item-azione hidden"><span>Installa App</span> <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg></a>`;
-            const btnNotificheSidebar = `<a id="btn_attiva_notifiche_sidebar" class="menu-item menu-item-azione hidden"><span>Attiva Notifiche</span> <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg></a>`;
-            const btnTestNotificheSidebar = localStorage.getItem('driverbutler_auth_token') ? `<a id="btn_test_notifiche_sidebar" class="menu-item">Invia notifica di controllo</a>` : '';
-            contenitoreMenuLaterale.innerHTML = btnInstallSidebar + btnNotificheSidebar + contenitoreMenuLaterale.innerHTML + btnTestNotificheSidebar;
+            const btnNotificheSidebar = localStorage.getItem('driverbutler_auth_token') ? `<a id="btn_attiva_notifiche_sidebar" class="menu-item menu-item-azione hidden"><span>Attiva Notifiche</span> <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg></a>` : '';
+            contenitoreMenuLaterale.innerHTML = btnInstallSidebar + btnNotificheSidebar + contenitoreMenuLaterale.innerHTML;
         }
     }
 
     const mappaPagine = {
         'link_menu_home': 'dashboard_prt.html',
         'link_menu_bacheca': 'bacheca_prt.html',
+        'link_menu_calendario': 'calendario_prt.html',
+        'link_menu_dipendenti': 'dipendenti_prt.html',
+        'link_menu_flotta': 'flotta_prt.html',
+        'link_menu_valutazioni': 'valutazioni_prt.html',
         'link_menu_miei_servizi': 'imieiservizi_prt.html',
         'link_menu_profilo': 'modprofilo_prt.html',
         'link_menu_sicurezza': 'pwcambio_prt.html',
@@ -5338,11 +5329,7 @@ function inizializzaMenuPartner() {
         'link_menu_pub_login': 'login_prt.html',
         'link_menu_pub_reset': 'pwreset_prt.html',
         'link_menu_pub_reg': 'registrazione_prt.html',
-        'link_menu_pub_assist': 'assistenza_prt.html',
-        'link_menu_flotta': 'flotta_prt.html',
-        'link_menu_dipendenti': 'dipendenti_prt.html',
-        'link_menu_valutazioni': 'valutazioni_prt.html',
-        'link_menu_calendario': 'calendario_prt.html'
+        'link_menu_pub_assist': 'assistenza_prt.html'
     };
 
     document.querySelectorAll('.menu-item').forEach(link => {
@@ -6751,7 +6738,7 @@ function renderizzaPaginaValutazioni(contenitore, partner, conducentiGuida) {
             ${allertaAz ? `<div class="${allertaAz.classe}">${allertaAz.html}</div>` : ''}
         </div>
 
-        <div class="valutazioni-sezione-label">Conducenti Abilitati (${numConducenti})</div>
+        <div class="bacheca-sezione-titolo">Conducenti Abilitati (${numConducenti})</div>
     `;
 
     if (numConducenti === 0) {

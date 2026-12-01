@@ -703,7 +703,6 @@ textarea.input {
     min-height: 30px;
     flex-shrink: 1;
     padding: 0;
-    border-top: 1px solid #222222;
     border-bottom: 1px solid #222222;
     background-color: #111111;
     transition: background-color 0.3s ease;
@@ -1773,11 +1772,6 @@ input:-webkit-autofill:active {
 .btn-invia-voto-strip:disabled {
     opacity: 0.35;
     cursor: not-allowed;
-}
-
-.voto-strip-errore {
-    color: #FF4444;
-    font-size: 0.72rem;
 }
 
 @media (max-width: 390px) {

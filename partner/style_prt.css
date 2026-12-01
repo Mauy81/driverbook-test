@@ -636,7 +636,6 @@ textarea.input {
     min-height: 30px;
     flex-shrink: 1;
     padding: 0;
-    border-top: 1px solid #222222;
     border-bottom: 1px solid #222222;
     background-color: #111111;
     transition: background-color 0.3s ease;
@@ -2060,17 +2059,6 @@ body.page-miei-servizi .login-wrapper,
     border-color: #FF4444;
     background-color: rgba(255, 68, 68, 0.08);
     color: #FF8A80;
-}
-
-.valutazioni-sezione-label {
-    font-size: 0.8rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-    color: #aaaaaa;
-    border-left: 3px solid #00e65c;
-    padding-left: 10px;
-    margin-bottom: 14px;
 }
 
 .valutazione-card-conducente {
