@@ -3305,6 +3305,9 @@ async function rinnovaSessioneSilenziosa() {
             const nuoviDati = await risposta.json();
             localStorage.setItem('driverbutler_auth_token', nuoviDati.access_token);
             localStorage.setItem('driverbutler_refresh_token', nuoviDati.refresh_token);
+            if (window._clientSupaPaxRealtime) {
+                window._clientSupaPaxRealtime.realtime.setAuth(nuoviDati.access_token);
+            }
             console.log("Sessione rinnovata con successo dietro le quinte.");
         } else {
             console.warn("Impossibile rinnovare la sessione. Disconnessione imminente.");
@@ -5213,7 +5216,7 @@ document.addEventListener('invalid', function(e) {
 let timerDebounceViaggiPax = null;
 
 function inizializzaRealtimeViaggiPax() {
-    if (!document.getElementById('lista_viaggi_attivi_edit') && !document.getElementById('lista_viaggi_passati')) return;
+    if (!document.getElementById('lista_viaggi_attivi_edit') && !document.getElementById('lista_viaggi_passati') && !document.getElementById('contenitore_voti_pendenti')) return;
     const token = localStorage.getItem('driverbutler_auth_token');
     if (!token) return;
 
@@ -5222,6 +5225,8 @@ function inizializzaRealtimeViaggiPax() {
         const clientSupa = supabase.createClient("https://drpgiwjwkfxztjbdyncm.supabase.co", chiaveAnon, {
             global: { headers: { Authorization: `Bearer ${token}` } }
         });
+        clientSupa.realtime.setAuth(token);
+        window._clientSupaPaxRealtime = clientSupa;
 
         const aggiornaViaggiPaxRealtime = () => {
             clearTimeout(timerDebounceViaggiPax);
@@ -5231,6 +5236,12 @@ function inizializzaRealtimeViaggiPax() {
                 }
                 if (document.getElementById('lista_viaggi_passati')) {
                     caricaStoricoViaggi(true);
+                }
+                if (document.getElementById('contenitore_voti_pendenti')) {
+                    const cacheProf = leggiCachePax('profilo');
+                    if (cacheProf && cacheProf.codice_passeggero) {
+                        caricaVotiPendentiDashboard(cacheProf.codice_passeggero, cacheProf, true);
+                    }
                 }
             }, 400);
         };
@@ -5683,15 +5694,10 @@ function renderizzaVotiPendentiDashboard(contenitore, listaCorse, profiloPax) {
     const nomeAccount = `${(profiloPax && profiloPax.nome) || ''} ${(profiloPax && profiloPax.cognome) || ''}`.trim().toLowerCase();
 
     valide.forEach(corsa => {
-        let dataBreve = corsa.data_partenza || '';
-        const parti = dataBreve.split('-');
-        if (parti.length === 3) dataBreve = `${parti[2]}/${parti[1]}`;
+        let dataFormattata = corsa.data_partenza || '';
+        const parti = dataFormattata.split('-');
+        if (parti.length === 3) dataFormattata = `${parti[2]}/${parti[1]}/${parti[0]}`;
         const oraBreve = (corsa.ora_partenza || '').slice(0, 5);
-
-        const partSint = corsa.partenza_citta || corsa.partenza || '-';
-        const arrSint = corsa.tipo_servizio === 'TRANSFER'
-            ? (corsa.arrivo_citta || corsa.arrivo || '-')
-            : (linguaAttuale === 'en' ? 'Hourly' : 'Disposizione');
 
         const nomePaxCorsa = `${corsa.nome_passeggero || ''} ${corsa.cognome_passeggero || ''}`.trim();
         const mostraNomePax = nomePaxCorsa && (corsa.chk_referente || nomePaxCorsa.toLowerCase() !== nomeAccount);
@@ -5702,8 +5708,8 @@ function renderizzaVotiPendentiDashboard(contenitore, listaCorse, profiloPax) {
         card.id = `voto_strip_${corsa.codice_prenotazione}`;
 
         const riga1 = document.createElement('div');
-        riga1.className = 'voto-strip-riga-1';
-        riga1.innerHTML = `<strong>${dataBreve} • ${oraBreve}</strong> — ${partSint} → ${arrSint}${tagPax}`;
+        riga1.className = 'viaggio-data';
+        riga1.textContent = `${dataFormattata} - ${oraBreve}${tagPax}`;
 
         const riga2 = document.createElement('div');
         riga2.className = 'voto-strip-riga-2';
@@ -5730,8 +5736,12 @@ function renderizzaVotiPendentiDashboard(contenitore, listaCorse, profiloPax) {
             btn.textContent = liv.label;
             btn.addEventListener('click', () => {
                 votoSelezionato = liv.val;
+                const isPositivo = votoSelezionato >= 5;
                 bottoniStelle.forEach((b, idx) => {
-                    b.classList.toggle('attiva', (idx + 1) <= votoSelezionato);
+                    b.classList.remove('attiva-rosso', 'attiva-verde');
+                    if ((idx + 1) <= votoSelezionato) {
+                        b.classList.add(isPositivo ? 'attiva-verde' : 'attiva-rosso');
+                    }
                 });
                 btnInvia.disabled = false;
                 msgErr.classList.remove('mostra');
