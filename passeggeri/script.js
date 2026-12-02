@@ -5220,11 +5220,25 @@ function inizializzaRealtimeViaggiPax() {
     const token = localStorage.getItem('driverbutler_auth_token');
     if (!token) return;
 
-    const avviaCanale = () => {
+    const avviaCanale = async () => {
         const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
+        const refreshToken = localStorage.getItem('driverbutler_refresh_token') || '';
+        const memoriaSessione = {};
         const clientSupa = supabase.createClient("https://drpgiwjwkfxztjbdyncm.supabase.co", chiaveAnon, {
-            accessToken: async () => localStorage.getItem('driverbutler_auth_token') || token
+            auth: {
+                persistSession: false,
+                autoRefreshToken: false,
+                detectSessionInUrl: false,
+                storage: {
+                    getItem: (k) => memoriaSessione[k] || null,
+                    setItem: (k, v) => { memoriaSessione[k] = v; },
+                    removeItem: (k) => { delete memoriaSessione[k]; }
+                }
+            }
         });
+        if (token && refreshToken) {
+            await clientSupa.auth.setSession({ access_token: token, refresh_token: refreshToken });
+        }
         clientSupa.realtime.setAuth(token);
         window._clientSupaPaxRealtime = clientSupa;
 
