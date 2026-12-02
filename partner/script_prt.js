@@ -6736,8 +6736,10 @@ function renderizzaPaginaValutazioni(contenitore, partner, conducentiGuida) {
     const corseAz = partner.totale_corse_valutate || 0;
     const sogliaAttivaAz = corseAz >= minCorseAz;
     const testoAllertaAz = costruisciMessaggioAllertaQualita(partner, sogliaAttivaAz, true);
+    const nomeAzienda = (partner.ragione_sociale || '').trim().toUpperCase();
+    const etichettaPartner = nomeAzienda ? `MEDIA ${nomeAzienda}` : 'MEDIA PARTNER';
 
-    let html = costruisciRigaValutazioneHTML('MEDIA PARTNER', partner.media_voti, testoAllertaAz, true);
+    let html = costruisciRigaValutazioneHTML(etichettaPartner, partner.media_voti, testoAllertaAz, true);
 
     if (numConducenti === 0) {
         html += '<div class="msg-lista-info">Nessun conducente abilitato alla guida.</div>';
@@ -6781,7 +6783,7 @@ async function caricaPaginaValutazioni(silenzioso = false) {
         const idPartnerTarget = contesto.idPartnerAzienda;
 
         const [prtRes, dipRes, valRes] = await Promise.all([
-            fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/partner?id_partner=eq.${idPartnerTarget}&select=id_partner,codice_partner,nome,cognome,abilitato_guida,media_voti,totale_corse_valutate,avviso_qualita,episodi_sospensione,sospeso_fino_a,bloccato_definitivo,notifica_valutazione_da_leggere`, {
+            fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/partner?id_partner=eq.${idPartnerTarget}&select=id_partner,codice_partner,nome,cognome,ragione_sociale,abilitato_guida,media_voti,totale_corse_valutate,avviso_qualita,episodi_sospensione,sospeso_fino_a,bloccato_definitivo,notifica_valutazione_da_leggere`, {
                 headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
             }),
             fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/dipendenti?id_partner=eq.${idPartnerTarget}&stato_attivo=eq.true&select=id_dipendente,codice_dipendente,nome,cognome,ruolo,abilitato_guida,media_voti,totale_corse_valutate,avviso_qualita,episodi_sospensione,sospeso_fino_a,bloccato_definitivo`, {
