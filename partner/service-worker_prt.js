@@ -130,6 +130,21 @@ self.addEventListener('push', event => {
                 return;
             }
 
+            if (payloadDati.tipo === 'ALLERTA_VALUTAZIONE') {
+                await self.registration.showNotification(payloadDati.title || "Aggiornamento Valutazioni", {
+                    body: payloadDati.body || "Controlla la sezione Valutazioni nel tuo pannello.",
+                    icon: '../logo/icona-pwa-prt.png',
+                    badge: '../logo/badge-bianco.png',
+                    data: {
+                        url: urlDestinazione
+                    },
+                    tag: 'driverbutler-valutazioni',
+                    renotify: true,
+                    vibrate: [200, 100, 200]
+                });
+                return;
+            }
+
             const notifiche = await self.registration.getNotifications({ tag: 'driverbutler-notifiche' });
             let conteggio = 1;
             
