@@ -6623,7 +6623,7 @@ function aggiornaBadgeValutazioniMenu(attivo) {
     const linkVal = document.getElementById('link_menu_valutazioni');
     if (!linkVal) return;
     if (attivo) {
-        linkVal.innerHTML = '<span>Valutazioni</span> <span class="pallino-notifica-menu"></span>';
+        linkVal.innerHTML = '<span>Valutazioni</span> <span class="badge-menu-nuove">AVVISO</span>';
     } else {
         linkVal.innerHTML = '<span>Valutazioni</span>';
     }
@@ -6695,6 +6695,37 @@ function costruisciMessaggioAllertaQualita(record, sogliaAttiva, isAzienda) {
     return null;
 }
 
+function costruisciRigaValutazioneHTML(etichetta, mediaVoti, testoAllerta, isPartner = false) {
+    const haMedia = mediaVoti !== null && mediaVoti !== undefined;
+    const mediaStr = haMedia
+        ? `${Number(mediaVoti).toFixed(2).replace('.', ',')} / 6`
+        : 'N/D';
+
+    const classeCard = isPartner ? 'card-bacheca-minimal margine-inferiore-25' : 'card-bacheca-minimal';
+    const classeBarra = testoAllerta ? 'bacheca-data-scadenza' : 'bacheca-data-evidenziata';
+    const classeVoto = testoAllerta
+        ? 'cal-badge-stato error-message mostra'
+        : (haMedia ? 'cal-badge-stato cal-stato-assegnato' : 'cal-badge-stato cal-stato-da-assegnare');
+
+    return `
+        <div class="${classeCard}">
+            <div class="bacheca-header-touch no-click">
+                <div class="bacheca-info-sintesi">
+                    <div class="bacheca-riga-intestazione">
+                        <div class="bacheca-dati-servizio">
+                            <span class="${classeBarra}">${etichetta}</span>
+                        </div>
+                        <div class="bacheca-prezzo-sintesi">
+                            <span class="${classeVoto}">${mediaStr}</span>
+                        </div>
+                    </div>
+                    ${testoAllerta ? `<div class="error-message mostra">${testoAllerta}</div>` : ''}
+                </div>
+            </div>
+        </div>
+    `;
+}
+
 function renderizzaPaginaValutazioni(contenitore, partner, conducentiGuida) {
     if (!contenitore || !partner) return;
 
@@ -6704,27 +6735,12 @@ function renderizzaPaginaValutazioni(contenitore, partner, conducentiGuida) {
 
     const corseAz = partner.totale_corse_valutate || 0;
     const sogliaAttivaAz = corseAz >= minCorseAz;
-    const haMediaAz = partner.media_voti !== null && partner.media_voti !== undefined;
-    const mediaAzStr = haMediaAz
-        ? `${Number(partner.media_voti).toFixed(2).replace('.', ',')} / 6`
-        : 'N/D';
-
     const testoAllertaAz = costruisciMessaggioAllertaQualita(partner, sogliaAttivaAz, true);
-    const classeAllertaAz = testoAllertaAz ? 'allerta' : (!haMediaAz ? 'neutro' : '');
 
-    let html = `
-        <div class="valutazioni-lista">
-            <div class="valutazione-riga valutazione-riga-partner">
-                <div class="valutazione-riga-top">
-                    <span class="valutazione-nome ${testoAllertaAz ? 'allerta' : ''}">Media Partner</span>
-                    <span class="valutazione-voto ${classeAllertaAz}">${mediaAzStr}</span>
-                </div>
-                ${testoAllertaAz ? `<div class="valutazione-avviso-riga">${testoAllertaAz}</div>` : ''}
-            </div>
-    `;
+    let html = costruisciRigaValutazioneHTML('MEDIA PARTNER', partner.media_voti, testoAllertaAz, true);
 
     if (numConducenti === 0) {
-        html += '<div class="msg-lista-info">Nessun conducente abilitato alla guida.</div></div>';
+        html += '<div class="msg-lista-info">Nessun conducente abilitato alla guida.</div>';
         contenitore.innerHTML = html;
         return;
     }
@@ -6732,26 +6748,12 @@ function renderizzaPaginaValutazioni(contenitore, partner, conducentiGuida) {
     conducentiGuida.forEach(c => {
         const corseC = c.totale_corse_valutate || 0;
         const sogliaAttivaC = corseC >= 5;
-        const haMediaC = c.media_voti !== null && c.media_voti !== undefined;
-        const mediaCStr = haMediaC
-            ? `${Number(c.media_voti).toFixed(2).replace('.', ',')} / 6`
-            : 'N/D';
-
         const testoAllertaC = costruisciMessaggioAllertaQualita(c, sogliaAttivaC, false);
-        const classeAllertaC = testoAllertaC ? 'allerta' : (!haMediaC ? 'neutro' : '');
+        const nomeCompleto = `${c.cognome || ''} ${c.nome || ''}`.trim().toUpperCase();
 
-        html += `
-            <div class="valutazione-riga">
-                <div class="valutazione-riga-top">
-                    <span class="valutazione-nome ${testoAllertaC ? 'allerta' : ''}">${c.cognome} ${c.nome}</span>
-                    <span class="valutazione-voto ${classeAllertaC}">${mediaCStr}</span>
-                </div>
-                ${testoAllertaC ? `<div class="valutazione-avviso-riga">${testoAllertaC}</div>` : ''}
-            </div>
-        `;
+        html += costruisciRigaValutazioneHTML(nomeCompleto, c.media_voti, testoAllertaC, false);
     });
 
-    html += '</div>';
     contenitore.innerHTML = html;
 }
 
