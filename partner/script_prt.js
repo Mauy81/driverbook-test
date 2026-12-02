@@ -3738,6 +3738,11 @@ function avviaConnessioneRealtime(token) {
     const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
     
     const clientSupa = supabase.createClient("https://drpgiwjwkfxztjbdyncm.supabase.co", chiaveAnon, {
+        auth: {
+            persistSession: false,
+            autoRefreshToken: false,
+            detectSessionInUrl: false
+        },
         global: { headers: { Authorization: `Bearer ${token}` } }
     });
     clientSupa.realtime.setAuth(token);
