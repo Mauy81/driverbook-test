@@ -3748,25 +3748,40 @@ function avviaConnessioneRealtime(token) {
     clientSupa.realtime.setAuth(token);
     window._clientSupaRealtime = clientSupa;
 
+    let timerRetryBadgeBacheca = null;
+
     const aggiornaVistaAttivaPartner = () => {
         clearTimeout(timerDebounceBacheca);
+        clearTimeout(timerRetryBadgeBacheca);
         timerDebounceBacheca = setTimeout(() => {
             if (document.getElementById('contenitore_bacheca')) {
                 caricaBachecaRichieste(true);
-            } else if (document.getElementById('lista_servizi_calendario')) {
-                caricaServiziCalendario(true);
-            } else if (document.getElementById('card_miei_servizi')) {
-                caricaMieiServizi(true);
-            } else if (document.getElementById('lista_dipendenti')) {
-                caricaDipendenti();
-            } else if (document.getElementById('sezione_elenco_veicoli')) {
-                caricaFlotta();
-            } else if (document.getElementById('contenitore_valutazioni')) {
-                caricaPaginaValutazioni(true);
             } else {
                 if (typeof verificaBadgeBacheca === 'function') verificaBadgeBacheca();
-                if (typeof verificaBadgeValutazioni === 'function') verificaBadgeValutazioni();
+                if (document.getElementById('lista_servizi_calendario')) {
+                    caricaServiziCalendario(true);
+                } else if (document.getElementById('card_miei_servizi')) {
+                    caricaMieiServizi(true);
+                } else if (document.getElementById('lista_dipendenti')) {
+                    caricaDipendenti();
+                } else if (document.getElementById('sezione_elenco_veicoli')) {
+                    caricaFlotta();
+                }
             }
+
+            if (document.getElementById('contenitore_valutazioni')) {
+                caricaPaginaValutazioni(true);
+            } else if (typeof verificaBadgeValutazioni === 'function') {
+                verificaBadgeValutazioni();
+            }
+
+            timerRetryBadgeBacheca = setTimeout(() => {
+                if (document.getElementById('contenitore_bacheca')) {
+                    caricaBachecaRichieste(true);
+                } else if (typeof verificaBadgeBacheca === 'function') {
+                    verificaBadgeBacheca();
+                }
+            }, 1500);
         }, 400);
     };
 
