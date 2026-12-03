@@ -1608,7 +1608,8 @@ body.page-miei-servizi .login-wrapper,
     border-color: #ffffff;
 }
 
-#testo_data_selezionata {
+#testo_data_selezionata,
+#testo_ms_data_selezionata {
     font-weight: bold;
     font-size: 0.95rem;
     color: #ffffff;
