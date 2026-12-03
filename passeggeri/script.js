@@ -4055,8 +4055,10 @@ async function caricaViaggiProgrammati(silenzioso = false) {
                 localStorage.setItem('driverbutler_privato_tel', profiloPax.telefono || '');
             }
 
-            const oggi = getOggiItaliaString();
-            const urlFetch = `https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/prenotazioni?codice_passeggero=eq.${codicePasseggero}&data_partenza=gte.${oggi}&stato=in.(IN_ATTESA,CONFERMATO,ASSEGNATO,IN_STRADA,SUL_POSTO,A_BORDO)&order=data_partenza.asc,ora_partenza.asc`;
+            const ieriDate = getAdessoItalia();
+            ieriDate.setDate(ieriDate.getDate() - 1);
+            const ieriStr = `${ieriDate.getFullYear()}-${String(ieriDate.getMonth() + 1).padStart(2, '0')}-${String(ieriDate.getDate()).padStart(2, '0')}`;
+            const urlFetch = `https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/prenotazioni?codice_passeggero=eq.${codicePasseggero}&data_partenza=gte.${ieriStr}&stato=in.(IN_ATTESA,CONFERMATO,ASSEGNATO,IN_STRADA,SUL_POSTO,A_BORDO)&order=data_partenza.asc,ora_partenza.asc`;
             
             const res = await fetch(urlFetch, {
                 headers: {
@@ -5508,9 +5510,18 @@ async function caricaStoricoViaggi(silenzioso = false) {
                     }
                 }
 
-                const testoMotivo = viaggio.motivo_annullamento === 'SCADENZA_AUTOMATICA'
-                    ? (dict.js_motivo_ann_scadenza || 'Annullato per mancata disponibilità di vetture')
-                    : (dict.js_motivo_ann_passeggero || 'Annullato dal passeggero');
+                const motiviAnnullamentoUfficioPax = [
+                    'ANNULLATO_AUTISTA_NON_ASSEGNATO',
+                    'ANNULLATO_SERVIZIO_NON_AVVIATO',
+                    'ANNULLATO_PICKUP_NON_RAGGIUNTO',
+                    'ANNULLATO_SERVIZIO_NON_CONFERMATO_A_BORDO'
+                ];
+                let testoMotivo = dict.js_motivo_ann_passeggero || 'Annullato dal passeggero';
+                if (viaggio.motivo_annullamento === 'SCADENZA_AUTOMATICA') {
+                    testoMotivo = dict.js_motivo_ann_scadenza || 'Annullato per mancata disponibilità di vetture';
+                } else if (motiviAnnullamentoUfficioPax.includes(viaggio.motivo_annullamento)) {
+                    testoMotivo = dict.js_motivo_ann_servizio_non_effettuato || 'Servizio non effettuato — Rimborso integrale emesso';
+                }
 
                 const percPenale = parseInt(viaggio.penale_percentuale, 10) || 0;
                 const impPenale = viaggio.importo_penale ? parseFloat(viaggio.importo_penale) : 0;

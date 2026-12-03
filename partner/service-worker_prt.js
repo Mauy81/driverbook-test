@@ -75,8 +75,24 @@ self.addEventListener('push', event => {
             if (event.data) {
                 try {
                     payloadDati = event.data.json();
-                    if (payloadDati.url) urlDestinazione = payloadDati.url;
+                    if (payloadDati.url_prt) urlDestinazione = payloadDati.url_prt;
+                    else if (payloadDati.url) urlDestinazione = payloadDati.url;
                 } catch (e) {}
+            }
+
+            if (payloadDati.tipo === 'PROMEMORIA_SERVIZIO') {
+                await self.registration.showNotification(payloadDati.title || "Promemoria Servizio", {
+                    body: payloadDati.body || "Controlla lo stato del servizio.",
+                    icon: '../logo/icona-pwa-prt.png',
+                    badge: '../logo/badge-bianco.png',
+                    data: {
+                        url: urlDestinazione
+                    },
+                    tag: 'driverbutler-promemoria-servizio',
+                    renotify: true,
+                    vibrate: [200, 100, 200]
+                });
+                return;
             }
 
             if (payloadDati.tipo === 'SOLLECITO_SCADENZA') {

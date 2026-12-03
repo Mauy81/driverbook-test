@@ -4232,9 +4232,14 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
 
                 const elMotivoCal = clone.querySelector('[data-bind="motivo_annullamento_cal"]');
                 if (elMotivoCal) {
-                    elMotivoCal.textContent = servizio.motivo_annullamento === 'SCADENZA_AUTOMATICA'
-                        ? 'Scadenza automatica senza presa in carico'
-                        : 'Annullato dal passeggero';
+                    const mappaMotiviCal = {
+                        SCADENZA_AUTOMATICA: 'Scadenza automatica senza presa in carico',
+                        ANNULLATO_AUTISTA_NON_ASSEGNATO: 'Annullato per autista non assegnato (rimborso integrale emesso)',
+                        ANNULLATO_SERVIZIO_NON_AVVIATO: 'Annullato per servizio non avviato (rimborso integrale emesso)',
+                        ANNULLATO_PICKUP_NON_RAGGIUNTO: 'Annullato per pickup non raggiunto (rimborso integrale emesso)',
+                        ANNULLATO_SERVIZIO_NON_CONFERMATO_A_BORDO: 'Annullato per servizio non confermato a bordo (rimborso integrale emesso)'
+                    };
+                    elMotivoCal.textContent = mappaMotiviCal[servizio.motivo_annullamento] || 'Annullato dal passeggero';
                 }
 
                 let testoDataCanc = '-';
@@ -6395,10 +6400,20 @@ function apriCartelloBenvenuto(nomePax, cognomePax) {
     }
 }
 
+const MOTIVI_CHIUSURA_UFFICIO_AUTISTA = {
+    ANNULLATO_SERVIZIO_NON_AVVIATO: 'Servizio chiuso d\'ufficio: servizio mai avviato',
+    ANNULLATO_PICKUP_NON_RAGGIUNTO: 'Servizio chiuso d\'ufficio: pickup non raggiunto',
+    ANNULLATO_SERVIZIO_NON_CONFERMATO_A_BORDO: 'Servizio chiuso d\'ufficio: passeggero a bordo non confermato'
+};
+
+function isChiusuraUfficioAutista(servizio) {
+    return servizio && servizio.stato === 'ANNULLATO' && !!MOTIVI_CHIUSURA_UFFICIO_AUTISTA[servizio.motivo_annullamento];
+}
+
 function renderizzaElencoMieiServizi(contenitore, serviziTotali, dataQuery) {
     const listaTotali = Array.isArray(serviziTotali) ? serviziTotali : [];
     const serviziDaFare = listaTotali.filter(s => ['ASSEGNATO', 'IN_STRADA', 'SUL_POSTO', 'A_BORDO'].includes(s.stato));
-    const serviziCompletati = listaTotali.filter(s => ['COMPLETATO', 'NO_SHOW'].includes(s.stato));
+    const serviziCompletati = listaTotali.filter(s => ['COMPLETATO', 'NO_SHOW'].includes(s.stato) || isChiusuraUfficioAutista(s));
 
     const boxFiltroMs = document.getElementById('box_filtro_miei_servizi');
     const btnFiltroMs = document.getElementById('btn_filtro_miei_servizi');
@@ -6457,6 +6472,7 @@ function renderizzaElencoMieiServizi(contenitore, serviziTotali, dataQuery) {
     servizi.forEach(servizio => {
         const isNoShow = servizio.stato === 'NO_SHOW';
         const isCompletato = servizio.stato === 'COMPLETATO';
+        const isChiusoUfficioAut = isChiusuraUfficioAutista(servizio);
         const clone = template.content.cloneNode(true);
         const card = clone.querySelector('.card-bacheca-minimal');
 
@@ -6473,15 +6489,19 @@ function renderizzaElencoMieiServizi(contenitore, serviziTotali, dataQuery) {
         const spanIntestazione = clone.querySelector('[data-bind="intestazione_unificata"]');
         spanIntestazione.textContent = `${servizio.ora_partenza} - ${tipoServizioStr} - ${vetturaPulita}`;
 
-        if (isNoShow) {
+        if (isNoShow || isChiusoUfficioAut) {
             spanIntestazione.classList.remove('bacheca-data-evidenziata');
             spanIntestazione.classList.add('bacheca-data-scadenza');
         }
 
         const badgeMsContainer = clone.querySelector('[data-bind-container="badge_ms_container"]');
         const badgeMsStato = clone.querySelector('[data-bind="badge_ms_stato"]');
-        if ((isCompletato || isNoShow) && badgeMsContainer && badgeMsStato) {
-            badgeMsStato.textContent = isNoShow ? 'NO-SHOW' : 'COMPLETATO';
+        if ((isCompletato || isNoShow || isChiusoUfficioAut) && badgeMsContainer && badgeMsStato) {
+            badgeMsStato.textContent = isNoShow ? 'NO-SHOW' : (isChiusoUfficioAut ? 'NON ESEGUITO' : 'COMPLETATO');
+            if (isNoShow || isChiusoUfficioAut) {
+                badgeMsStato.classList.remove('cal-stato-da-assegnare');
+                badgeMsStato.classList.add('error-message', 'mostra');
+            }
             badgeMsContainer.classList.remove('hidden');
         }
 
@@ -6651,7 +6671,13 @@ function renderizzaElencoMieiServizi(contenitore, serviziTotali, dataQuery) {
                 };
             }
         } else if (swipeWrapper) {
-            swipeWrapper.classList.add('hidden');
+            if (isChiusoUfficioAut && msgSwipe) {
+                msgSwipe.textContent = MOTIVI_CHIUSURA_UFFICIO_AUTISTA[servizio.motivo_annullamento];
+                msgSwipe.classList.add('mostra');
+                if (swipeTrack) swipeTrack.classList.add('hidden');
+            } else {
+                swipeWrapper.classList.add('hidden');
+            }
         }
 
         contenitore.appendChild(clone);
@@ -6730,7 +6756,7 @@ async function caricaMieiServizi(silenzioso = false) {
             ? contesto.codicePartnerAzienda
             : contesto.dipendente.codice_dipendente;
 
-        const res = await fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/prenotazioni?codice_autista_assegnato=eq.${encodeURIComponent(codiceConducente)}&data_partenza=eq.${dataQuery}&stato=in.(ASSEGNATO,IN_STRADA,SUL_POSTO,A_BORDO,COMPLETATO,NO_SHOW)&order=ora_partenza.asc`, {
+        const res = await fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/prenotazioni?codice_autista_assegnato=eq.${encodeURIComponent(codiceConducente)}&data_partenza=eq.${dataQuery}&stato=in.(ASSEGNATO,IN_STRADA,SUL_POSTO,A_BORDO,COMPLETATO,NO_SHOW,ANNULLATO)&order=ora_partenza.asc`, {
             headers: {
                 "apikey": chiaveAnon,
                 "Authorization": "Bearer " + token
