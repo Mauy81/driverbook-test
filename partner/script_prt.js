@@ -953,8 +953,27 @@ async function recuperaContestoUtentePartner(token, userId) {
 
     if (dipData && dipData.length > 0) {
         const dip = dipData[0];
-        if (dip.stato_attivo !== true || dip.ruolo === 'AUTISTA') {
+        if (dip.ruolo === 'AUTISTA') {
             return null;
+        }
+
+        if (dip.stato_attivo !== true) {
+            if (dip.abilitato_guida !== true) {
+                return null;
+            }
+            const checkRes = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/rpc/check_stato_dipendente", {
+                method: "POST",
+                headers: {
+                    "apikey": chiaveAnon,
+                    "Authorization": "Bearer " + token,
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({})
+            });
+            const checkData = checkRes.ok ? await checkRes.json() : [];
+            if (!checkData || checkData.length === 0 || checkData[0].stato_attivo !== true) {
+                return null;
+            }
         }
 
         const partnerAziendaRes = await fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/partner?id_partner=eq.${dip.id_partner}`, {
@@ -3978,7 +3997,7 @@ function aggiornaUISelezioneData() {
     testoData.textContent = dataCalendarioAttuale.toLocaleDateString('it-IT', opzioni);
 }
 
-function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDisponibili, dataQuery, token, chiaveAnon) {
+function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDisponibili, dataQuery, token, chiaveAnon, mappaStoricoConducenti = {}) {
     const listaTotali = Array.isArray(serviziTotali) ? serviziTotali : [];
     const serviziAttivi = listaTotali.filter(s => !['COMPLETATO', 'NO_SHOW', 'ANNULLATO'].includes(s.stato));
     const serviziCompletati = listaTotali.filter(s => ['COMPLETATO', 'NO_SHOW'].includes(s.stato));
@@ -4010,21 +4029,21 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
             btnCalAttivi.onclick = function() {
                 this.blur();
                 schedaCalendarioAttiva = 'attivi';
-                renderizzaElencoCalendario(contenitore, listaTotali, conducentiDisponibili, dataQuery, token, chiaveAnon);
+                renderizzaElencoCalendario(contenitore, listaTotali, conducentiDisponibili, dataQuery, token, chiaveAnon, mappaStoricoConducenti);
             };
         }
         if (btnCalCompletati) {
             btnCalCompletati.onclick = function() {
                 this.blur();
                 schedaCalendarioAttiva = 'completati';
-                renderizzaElencoCalendario(contenitore, listaTotali, conducentiDisponibili, dataQuery, token, chiaveAnon);
+                renderizzaElencoCalendario(contenitore, listaTotali, conducentiDisponibili, dataQuery, token, chiaveAnon, mappaStoricoConducenti);
             };
         }
         if (btnCalAnnullati) {
             btnCalAnnullati.onclick = function() {
                 this.blur();
                 schedaCalendarioAttiva = 'annullati';
-                renderizzaElencoCalendario(contenitore, listaTotali, conducentiDisponibili, dataQuery, token, chiaveAnon);
+                renderizzaElencoCalendario(contenitore, listaTotali, conducentiDisponibili, dataQuery, token, chiaveAnon, mappaStoricoConducenti);
             };
         }
     }
@@ -4287,7 +4306,7 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
             if (servizio.codice_autista_assegnato && !conducentiDisponibili.some(c => c.codice === servizio.codice_autista_assegnato)) {
                 const optStorico = document.createElement('option');
                 optStorico.value = servizio.codice_autista_assegnato;
-                optStorico.textContent = `${servizio.codice_autista_assegnato} (Non attivo)`;
+                optStorico.textContent = mappaStoricoConducenti[servizio.codice_autista_assegnato] || `${servizio.codice_autista_assegnato} (Sospeso)`;
                 optStorico.selected = true;
                 selectAutista.appendChild(optStorico);
             }
@@ -4331,7 +4350,8 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
                     servizio.id_dipendente = conducenteScelto.id_dipendente;
                     salvaCachePartner(`cal_${dataQuery}`, {
                         servizi: servizi,
-                        conducenti: conducentiDisponibili
+                        conducenti: conducentiDisponibili,
+                        storico: mappaStoricoConducenti
                     });
 
                     badgeStato.textContent = 'ASSEGNATO';
@@ -4378,7 +4398,7 @@ async function caricaServiziCalendario(silenzioso = false) {
     const cacheCal = leggiCachePartner(`cal_${dataQuery}`);
     if (!silenzioso) {
         if (cacheCal && Array.isArray(cacheCal.servizi)) {
-            renderizzaElencoCalendario(contenitore, cacheCal.servizi, cacheCal.conducenti || [], dataQuery, token, chiaveAnon);
+            renderizzaElencoCalendario(contenitore, cacheCal.servizi, cacheCal.conducenti || [], dataQuery, token, chiaveAnon, cacheCal.storico || {});
         } else {
             const boxFiltroCal = document.getElementById('box_filtro_calendario');
             if (boxFiltroCal) boxFiltroCal.classList.add('hidden');
@@ -4397,27 +4417,68 @@ async function caricaServiziCalendario(silenzioso = false) {
         if (!contesto) throw new Error("Errore partner");
         const codicePartner = contesto.codicePartnerAzienda;
 
-        const [res, conducentiDisponibili] = await Promise.all([
+        const [res, conducentiDisponibili, tuttiDipRes, prtStoricoRes] = await Promise.all([
             fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/prenotazioni?codice_partner_assegnato=eq.${codicePartner}&data_partenza=eq.${dataQuery}&order=ora_partenza.asc`, {
                 headers: {
                     "apikey": chiaveAnon,
                     "Authorization": "Bearer " + token
                 }
             }),
-            recuperaConducentiAbilitatiAzienda(token, contesto.idPartnerAzienda)
+            recuperaConducentiAbilitatiAzienda(token, contesto.idPartnerAzienda),
+            fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/dipendenti?id_partner=eq.${contesto.idPartnerAzienda}&select=codice_dipendente,nome,cognome,stato_attivo,sospeso_fino_a,bloccato_definitivo`, {
+                headers: {
+                    "apikey": chiaveAnon,
+                    "Authorization": "Bearer " + token
+                }
+            }),
+            fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/partner?id_partner=eq.${contesto.idPartnerAzienda}&select=codice_partner,nome,cognome,sospeso_fino_a,bloccato_definitivo`, {
+                headers: {
+                    "apikey": chiaveAnon,
+                    "Authorization": "Bearer " + token
+                }
+            })
         ]);
         
         if (!res.ok) throw new Error("Errore recupero prenotazioni");
         const servizi = await res.json();
+        const tuttiDip = tuttiDipRes.ok ? await tuttiDipRes.json() : [];
+        const prtStorico = prtStoricoRes.ok ? await prtStoricoRes.json() : [];
+
+        const isStopQualita = (rec) => {
+            if (!rec) return false;
+            if (rec.bloccato_definitivo === true) return true;
+            if (rec.sospeso_fino_a && new Date(rec.sospeso_fino_a) > new Date()) return true;
+            return false;
+        };
+
+        const mappaStoricoConducenti = {};
+        tuttiDip.forEach(d => {
+            const nomeCognome = `${d.cognome || ''} ${d.nome || ''}`.trim() || d.codice_dipendente;
+            if (d.stato_attivo !== true) {
+                mappaStoricoConducenti[d.codice_dipendente] = `${nomeCognome} (Sospeso)`;
+            } else if (isStopQualita(d)) {
+                mappaStoricoConducenti[d.codice_dipendente] = `${nomeCognome} (Stop qualità)`;
+            } else {
+                mappaStoricoConducenti[d.codice_dipendente] = `${nomeCognome} (Sospeso)`;
+            }
+        });
+        if (prtStorico.length > 0) {
+            const p = prtStorico[0];
+            const nomeCognomePrt = `${p.cognome || ''} ${p.nome || ''}`.trim() || p.codice_partner;
+            mappaStoricoConducenti[p.codice_partner] = isStopQualita(p)
+                ? `${nomeCognomePrt} (Stop qualità)`
+                : `${nomeCognomePrt} (Sospeso)`;
+        }
 
         const nuovoPayloadCal = {
             servizi: servizi,
-            conducenti: conducentiDisponibili
+            conducenti: conducentiDisponibili,
+            storico: mappaStoricoConducenti
         };
 
         if (JSON.stringify(nuovoPayloadCal) !== JSON.stringify(cacheCal)) {
             salvaCachePartner(`cal_${dataQuery}`, nuovoPayloadCal);
-            renderizzaElencoCalendario(contenitore, servizi, conducentiDisponibili, dataQuery, token, chiaveAnon);
+            renderizzaElencoCalendario(contenitore, servizi, conducentiDisponibili, dataQuery, token, chiaveAnon, mappaStoricoConducenti);
         }
         
     } catch (errore) {
@@ -5869,6 +5930,25 @@ async function avanzaStatoServizioSwipe(servizio, configStep, sliderEl, trackEl,
         } else {
             caricaMieiServizi(true);
         }
+
+        if (payloadPatch.stato === 'COMPLETATO' || payloadPatch.stato === 'NO_SHOW') {
+            const checkFineTurno = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/rpc/check_stato_dipendente", {
+                method: "POST",
+                headers: {
+                    "apikey": chiaveAnon,
+                    "Authorization": "Bearer " + token,
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({})
+            });
+            if (checkFineTurno.ok) {
+                const datiFineTurno = await checkFineTurno.json();
+                if (Array.isArray(datiFineTurno) && datiFineTurno.length > 0 && datiFineTurno[0].stato_attivo !== true) {
+                    esciAccount();
+                    return;
+                }
+            }
+        }
     } catch (e) {
         sliderEl.value = 0;
         sliderEl.disabled = false;
@@ -5965,6 +6045,25 @@ async function eseguiNoShowServizio(servizio, btnNoShow, sliderEl, trackEl, msgI
             if (contenitore) renderizzaElencoMieiServizi(contenitore, listaAggiornata, dataQuery);
         } else {
             caricaMieiServizi(true);
+        }
+
+        if (payloadPatch.stato === 'COMPLETATO' || payloadPatch.stato === 'NO_SHOW') {
+            const checkFineTurno = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/rpc/check_stato_dipendente", {
+                method: "POST",
+                headers: {
+                    "apikey": chiaveAnon,
+                    "Authorization": "Bearer " + token,
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({})
+            });
+            if (checkFineTurno.ok) {
+                const datiFineTurno = await checkFineTurno.json();
+                if (Array.isArray(datiFineTurno) && datiFineTurno.length > 0 && datiFineTurno[0].stato_attivo !== true) {
+                    esciAccount();
+                    return;
+                }
+            }
         }
     } catch (e) {
         if (btnNoShow) btnNoShow.disabled = false;
