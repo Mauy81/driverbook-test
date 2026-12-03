@@ -6401,9 +6401,9 @@ function apriCartelloBenvenuto(nomePax, cognomePax) {
 }
 
 const MOTIVI_CHIUSURA_UFFICIO_AUTISTA = {
-    ANNULLATO_SERVIZIO_NON_AVVIATO: 'Servizio chiuso d\'ufficio: servizio mai avviato',
-    ANNULLATO_PICKUP_NON_RAGGIUNTO: 'Servizio chiuso d\'ufficio: pickup non raggiunto',
-    ANNULLATO_SERVIZIO_NON_CONFERMATO_A_BORDO: 'Servizio chiuso d\'ufficio: passeggero a bordo non confermato'
+    ANNULLATO_SERVIZIO_NON_AVVIATO: 'Servizio mai avviato',
+    ANNULLATO_PICKUP_NON_RAGGIUNTO: 'Pickup non raggiunto',
+    ANNULLATO_SERVIZIO_NON_CONFERMATO_A_BORDO: 'Passeggero a bordo non confermato'
 };
 
 function isChiusuraUfficioAutista(servizio) {
@@ -6498,11 +6498,14 @@ function renderizzaElencoMieiServizi(contenitore, serviziTotali, dataQuery) {
         const badgeMsStato = clone.querySelector('[data-bind="badge_ms_stato"]');
         if ((isCompletato || isNoShow || isChiusoUfficioAut) && badgeMsContainer && badgeMsStato) {
             badgeMsStato.textContent = isNoShow ? 'NO-SHOW' : (isChiusoUfficioAut ? 'NON ESEGUITO' : 'COMPLETATO');
-            if (isNoShow || isChiusoUfficioAut) {
-                badgeMsStato.classList.remove('cal-stato-da-assegnare');
-                badgeMsStato.classList.add('error-message', 'mostra');
-            }
             badgeMsContainer.classList.remove('hidden');
+        }
+
+        const sezChiusuraUfficio = clone.querySelector('[data-bind-container="sezione_chiusura_ufficio"]');
+        const elMotivoChiusura = clone.querySelector('[data-bind="motivo_chiusura_ufficio"]');
+        if (isChiusoUfficioAut && sezChiusuraUfficio && elMotivoChiusura) {
+            elMotivoChiusura.textContent = MOTIVI_CHIUSURA_UFFICIO_AUTISTA[servizio.motivo_annullamento];
+            sezChiusuraUfficio.classList.remove('hidden');
         }
 
         const stringaPartenza = (servizio.partenza_citta && servizio.partenza_via) ? `${servizio.partenza_citta}, ${servizio.partenza_via}` : (servizio.partenza || '-');
@@ -6671,13 +6674,7 @@ function renderizzaElencoMieiServizi(contenitore, serviziTotali, dataQuery) {
                 };
             }
         } else if (swipeWrapper) {
-            if (isChiusoUfficioAut && msgSwipe) {
-                msgSwipe.textContent = MOTIVI_CHIUSURA_UFFICIO_AUTISTA[servizio.motivo_annullamento];
-                msgSwipe.classList.add('mostra');
-                if (swipeTrack) swipeTrack.classList.add('hidden');
-            } else {
-                swipeWrapper.classList.add('hidden');
-            }
+            swipeWrapper.classList.add('hidden');
         }
 
         contenitore.appendChild(clone);

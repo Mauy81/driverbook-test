@@ -1456,6 +1456,10 @@ body.bacheca-barra-attiva #card_bacheca_richieste {
     text-transform: uppercase;
 }
 
+.bacheca-sezione-titolo-rosso {
+    border-left-color: #FF4444;
+}
+
 .messaggio-stato-bacheca {
     text-align: center;
     color: #888888;
