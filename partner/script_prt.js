@@ -1838,7 +1838,6 @@ function mostraModaleEmailModificata() {
     overlay.classList.remove('hidden');
 }
 
-let disconnessioneForzataInCorso = false;
 const originalFetchPrt = window.fetch.bind(window);
 window.fetch = async function(...args) {
     const response = await originalFetchPrt(...args);
@@ -1847,10 +1846,8 @@ window.fetch = async function(...args) {
     if (
         urlRichiesta.includes('drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/user') &&
         (response.status === 401 || response.status === 403) &&
-        localStorage.getItem('driverbutler_auth_token') &&
-        !disconnessioneForzataInCorso
+        localStorage.getItem('driverbutler_auth_token')
     ) {
-        disconnessioneForzataInCorso = true;
         rinnovaSessioneSilenziosa();
     }
 
@@ -2351,38 +2348,48 @@ function mostraModaleSalvataggio(destinazione) {
     };
 }
 
+let promessaRinnovoSessione = null;
+
 async function rinnovaSessioneSilenziosa() {
+    if (promessaRinnovoSessione) {
+        return promessaRinnovoSessione;
+    }
+
     const refreshToken = localStorage.getItem('driverbutler_refresh_token');
     if (!refreshToken) return;
 
     const urlRinnovo = "https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/token?grant_type=refresh_token";
     const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
 
-    try {
-        const risposta = await fetch(urlRinnovo, {
-            method: "POST",
-            headers: {
-                "apikey": chiaveAnon,
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({ refresh_token: refreshToken })
-        });
+    promessaRinnovoSessione = (async () => {
+        try {
+            const risposta = await fetch(urlRinnovo, {
+                method: "POST",
+                headers: {
+                    "apikey": chiaveAnon,
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ refresh_token: refreshToken })
+            });
 
-        if (risposta.ok) {
-            const nuoviDati = await risposta.json();
-            localStorage.setItem('driverbutler_auth_token', nuoviDati.access_token);
-            localStorage.setItem('driverbutler_refresh_token', nuoviDati.refresh_token);
-            if (window._clientSupaRealtime) {
-                window._clientSupaRealtime.realtime.setAuth(nuoviDati.access_token);
+            if (risposta.ok) {
+                const nuoviDati = await risposta.json();
+                localStorage.setItem('driverbutler_auth_token', nuoviDati.access_token);
+                localStorage.setItem('driverbutler_refresh_token', nuoviDati.refresh_token);
+                if (window._clientSupaRealtime) {
+                    window._clientSupaRealtime.realtime.setAuth(nuoviDati.access_token);
+                }
+            } else {
+                esciAccount(false);
             }
-            console.log("Sessione rinnovata con successo dietro le quinte.");
-        } else {
-            console.warn("Impossibile rinnovare la sessione. Disconnessione imminente.");
-            esciAccount(true);
+        } catch (errore) {
+            console.error("Errore di rete durante il rinnovo:", errore);
+        } finally {
+            promessaRinnovoSessione = null;
         }
-    } catch (errore) {
-        console.error("Errore di rete durante il rinnovo:", errore);
-    }
+    })();
+
+    return promessaRinnovoSessione;
 }
 
 function mostraUiAssistenzaOk(containerId) {
