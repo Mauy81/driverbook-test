@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Modifica Profilo - DriverButler</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/intl-tel-input/17.0.19/css/intlTelInput.css">
+    <link rel="stylesheet" href="style_drv.css">
+    <link rel="manifest" href="manifest_drv.json">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <link rel="apple-touch-icon" href="../logo/icona-pwa-drv.png">
+</head>
+<body>
+    <div id="menu-principale"></div>
+
+    <main class="login-wrapper">
+        <div class="auth-card" id="card_profilo">
+            <div class="auth-header">
+                <h1>Modifica Profilo</h1>
+            </div>
+            <form id="formModificaProfilo">
+                <div class="form-group">
+                    <label class="label" for="profilo_nome">Nome</label>
+                    <input type="text" id="profilo_nome" class="input" placeholder="Mario" required autocomplete="off">
+                </div>
+
+                <div class="form-group">
+                    <label class="label" for="profilo_cognome">Cognome</label>
+                    <input type="text" id="profilo_cognome" class="input" placeholder="Rossi" required autocomplete="off">
+                </div>
+
+                <div class="form-group">
+                    <label class="label" for="profilo_email">Email Accesso</label>
+                    <input type="email" id="profilo_email" class="input" placeholder="mario@example.com" required autocomplete="email">
+                    <div class="label-nota">La modifica dell'email richiederà la conferma tramite un codice di sicurezza inviato al nuovo indirizzo.</div>
+                </div>
+
+                <div class="form-group">
+                    <label class="label" for="profilo_telefono">Telefono Cellulare</label>
+                    <input type="tel" id="profilo_telefono" class="input" required placeholder="333 1234567" autocomplete="off">
+                </div>
+
+                <div class="form-group">
+                    <label class="label" for="profilo_numero_ruolo">Numero Ruolo e Provincia</label>
+                    <input type="text" id="profilo_numero_ruolo" class="input" required placeholder="1234 - Milano" autocomplete="off">
+                </div>
+
+                <div class="form-group margine-inferiore-25">
+                    <div class="checkbox-group">
+                        <input type="checkbox" id="profilo_autocert_patente" class="checkbox-input" required>
+                        <label for="profilo_autocert_patente" class="checkbox-label">Dichiaro di possedere patente B valida e abilitazione CAP/KB (Art. 46-47 DPR 445/2000)</label>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="label">Preferenze Notifiche</label>
+                    <div class="gruppo-dinamico">
+                        <div class="checkbox-group">
+                            <input type="checkbox" id="profilo_notificaPush" class="checkbox-input" checked>
+                            <label for="profilo_notificaPush" class="checkbox-label">
+                                <span>Notifiche Push</span>
+                                <div class="label-nota"><span id="btn_test_notifiche_profilo" class="link-navigatore">Invia notifica di controllo</span></div>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="msg_stato_profilo" class="error-message msg-centrato-spaziato"></div>
+
+                <button type="submit" class="btn" id="btn_salva_profilo">Salva Modifiche Profilo</button>
+            </form>
+
+            <div id="blocco_sicurezza_email_password" class="hidden">
+                <div class="auth-header">
+                    <h2>Conferma Identità</h2>
+                    <p class="testo-descrittivo-auth">Stai per cambiare il tuo indirizzo email. Per autorizzare l'operazione, inserisci la tua password attuale.</p>
+                </div>
+                <form id="form_sicurezza_password_email" autocomplete="off">
+                    <div class="form-group">
+                        <label class="label" for="password_attuale_email">Password Attuale</label>
+                        <div class="pass-box">
+                            <input type="password" id="password_attuale_email" class="input" required placeholder="••••••••" autocomplete="current-password">
+                            <button type="button" class="eye-btn" data-target-input="password_attuale_email">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                            </button>
+                        </div>
+                    </div>
+                    <div id="msg_errore_password_email" class="error-message msg-centrato-spaziato"></div>
+                    <div class="btn-coppia form-bottoni-veicolo">
+                        <button type="button" id="btn_annulla_mod_email" class="btn">ANNULLA</button>
+                        <button type="submit" id="btn_conferma_password_email" class="btn">Procedi</button>
+                    </div>
+                </form>
+            </div>
+
+            <div id="blocco_sicurezza_email_otp" class="hidden">
+                <div class="auth-header">
+                    <h2>Verifica Nuova Email</h2>
+                    <p class="testo-descrittivo-auth">Abbiamo inviato un codice di sicurezza al tuo nuovo indirizzo email. Inseriscilo qui per confermare.</p>
+                </div>
+                <form id="form_sicurezza_otp_email" autocomplete="off">
+                    <div class="form-group">
+                        <label class="label" for="otp_code_nuova_email">Codice di Sicurezza (6 cifre)</label>
+                        <input type="text" id="otp_code_nuova_email" class="input input-otp" maxlength="6" inputmode="numeric" pattern="[0-9]*" required autocomplete="one-time-code">
+                    </div>
+                    <div id="msg_errore_otp_email" class="error-message msg-centrato-spaziato"></div>
+                    <button type="submit" id="btn_verifica_otp_email" class="btn">Verifica Codice</button>
+                    <a href="#" id="link_rinvia_otp_email" class="link link-login">Codice scaduto o non ricevuto? Invia di nuovo</a>
+                </form>
+            </div>
+        </div>
+    </main>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/intl-tel-input/17.0.19/js/intlTelInput.min.js"></script>
+    <script src="script_drv.js"></script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DriverButler - Dashboard Autista</title>
+    <link rel="stylesheet" href="style_drv.css">
+    <link rel="manifest" href="manifest_drv.json">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <link rel="apple-touch-icon" href="../logo/icona-pwa-drv.png">
+</head>
+<body>
+
+    <div id="menu-principale"></div>
+
+    <main class="login-wrapper">
+        <div class="auth-card" id="card_home_azioni">
+            <div class="auth-header">
+                <h1 id="welcome_message"><span>Ciao,</span><br><span id="dash_nome_autista">...</span></h1>
+            </div>
+            
+            <div id="container_codice_cliente">
+                <div class="label">Codice Autista:</div>
+                <div id="dash_codice_autista">...</div>
+            </div>
+
+            <div class="form-group">
+                <div class="label">Azienda:</div>
+                <div id="dash_azienda_autista">...</div>
+            </div>
+
+            <div class="form-group">
+                <div class="label">Codice Partner:</div>
+                <div id="dash_codice_partner_autista">...</div>
+            </div>
+        </div>
+    </main>
+
+    <script src="script_drv.js"></script>
+</body>
+</html>
