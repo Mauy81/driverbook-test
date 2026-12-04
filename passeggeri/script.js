@@ -2282,6 +2282,7 @@ async function caricaDatiDashboardPasseggero() {
                     applicaDatiPasseggeroUI(passeggero);
                 }
             }
+            aggiornaVisibilitaBottoneNotificheSidebarPax();
         } else {
             esciAccount();
         }
@@ -2318,18 +2319,8 @@ async function aggiornaProfilo(event) {
             headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
         });
         const userData = await userRes.json();
-        
-        const nuovaEmail = document.getElementById('profilo_email').value.trim();
-        
-        if (nuovaEmail !== userData.email) {
-            btnSubmit.disabled = false;
-            nascondiMessaggioBottone('msg_stato_profilo');
-            
-            document.getElementById('formModificaProfilo').classList.add('hidden');
-            document.getElementById('blocco_sicurezza_email_password').classList.remove('hidden');
-            return;
-        }
 
+        const nuovaEmail = document.getElementById('profilo_email').value.trim();
         const userId = userData.id;
         let prefissoTel = "+" + itiProfiloPasseggero.getSelectedCountryData().dialCode;
         let numeroDigitato = document.getElementById('profilo_telefono').value.trim();
@@ -2339,6 +2330,7 @@ async function aggiornaProfilo(event) {
         const nomeProf = document.getElementById('profilo_nome').value.trim();
         const cognomeProf = document.getElementById('profilo_cognome').value.trim();
         const nomeCompletoProf = `${nomeProf} ${cognomeProf}`.trim();
+        const pushAttivo = document.getElementById('profilo_notificaPush').checked;
         const urlPatch = `https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/passeggeri?id_passeggero=eq.${userId}`;
         const corpoDati = {
             nome: nomeProf,
@@ -2353,7 +2345,7 @@ async function aggiornaProfilo(event) {
             indirizzo_cap: richiedeFattura ? document.getElementById('profilo_indirizzo_cap').value : null,
             indirizzo_citta: richiedeFattura ? document.getElementById('profilo_indirizzo_citta').value : null,
             indirizzo_provincia: richiedeFattura ? document.getElementById('profilo_indirizzo_provincia').value : null,
-            notifica_push: document.getElementById('profilo_notificaPush').checked,
+            notifica_push: pushAttivo,
             notifica_email: false
         };
 
@@ -2369,6 +2361,24 @@ async function aggiornaProfilo(event) {
         });
 
         if (!dbRes.ok) throw new Error("Errore database");
+
+        await sincronizzaStatoPushDbPax(pushAttivo, token, userId, dict);
+
+        const cacheProf = leggiCachePax('profilo');
+        if (cacheProf) {
+            cacheProf.notifica_push = pushAttivo;
+            salvaCachePax('profilo', cacheProf);
+        }
+        aggiornaVisibilitaBottoneNotificheSidebarPax();
+
+        if (nuovaEmail !== userData.email) {
+            btnSubmit.disabled = false;
+            nascondiMessaggioBottone('msg_stato_profilo');
+
+            document.getElementById('formModificaProfilo').classList.add('hidden');
+            document.getElementById('blocco_sicurezza_email_password').classList.remove('hidden');
+            return;
+        }
 
         await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/user", {
             method: "PUT",
@@ -4662,11 +4672,189 @@ document.addEventListener('visibilitychange', async () => {
 window.addEventListener('focus', azzeraNotifichePWAPax);
 window.addEventListener('load', azzeraNotifichePWAPax);
 
+function isPushAbilitatoProfiloPax() {
+    const cacheProf = leggiCachePax('profilo');
+    if (cacheProf && typeof cacheProf.notifica_push === 'boolean') {
+        return cacheProf.notifica_push !== false;
+    }
+    return true;
+}
+
+function aggiornaVisibilitaBottoneNotificheSidebarPax() {
+    const btnMenu = document.getElementById('btn_attiva_notifiche_sidebar');
+    if (!btnMenu || !localStorage.getItem('driverbutler_auth_token')) return;
+
+    if (!("Notification" in window)) {
+        btnMenu.style.setProperty('display', 'none', 'important');
+        return;
+    }
+
+    const pushAbilitatoProfilo = isPushAbilitatoProfiloPax();
+    if (Notification.permission === "granted" && pushAbilitatoProfilo) {
+        btnMenu.style.setProperty('display', 'none', 'important');
+    } else {
+        btnMenu.classList.remove('hidden');
+        btnMenu.style.setProperty('display', 'flex', 'important');
+    }
+}
+
+async function sincronizzaStatoPushDbPax(attivo, token, userId, dict) {
+    const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
+    if (!attivo) {
+        const deviceId = localStorage.getItem('driverbutler_device_id');
+        const filtroDelete = deviceId
+            ? `user_id=eq.${userId}&device_id=eq.${encodeURIComponent(deviceId)}`
+            : `user_id=eq.${userId}&ruolo=eq.passeggeri`;
+        await fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/abbonamenti_push?${filtroDelete}`, {
+            method: "DELETE",
+            headers: {
+                "apikey": chiaveAnon,
+                "Authorization": "Bearer " + token
+            }
+        }).catch(() => {});
+        return;
+    }
+
+    if ("Notification" in window) {
+        if (Notification.permission === "granted") {
+            await attivaAbbonamentoPushPax();
+        } else if (Notification.permission === "default") {
+            mostraModaleSoftPrompt(dict, document.getElementById('btn_attiva_notifiche_sidebar'));
+        } else if (Notification.permission === "denied") {
+            mostraModaleTecnica(dict);
+        }
+    }
+}
+
+async function riattivaNotifichePushRapidoPax(btnMenu, dict) {
+    const token = localStorage.getItem('driverbutler_auth_token');
+    const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
+    if (!token) return;
+
+    try {
+        const userRes = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/user", {
+            headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
+        });
+        if (!userRes.ok) return;
+        const userData = await userRes.json();
+
+        await fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/passeggeri?id_passeggero=eq.${userData.id}`, {
+            method: "PATCH",
+            headers: {
+                "apikey": chiaveAnon,
+                "Authorization": "Bearer " + token,
+                "Content-Type": "application/json",
+                "Prefer": "return=minimal"
+            },
+            body: JSON.stringify({ notifica_push: true })
+        });
+
+        const cacheProf = leggiCachePax('profilo');
+        if (cacheProf) {
+            cacheProf.notifica_push = true;
+            salvaCachePax('profilo', cacheProf);
+        }
+
+        const chkProfilo = document.getElementById('profilo_notificaPush');
+        if (chkProfilo) chkProfilo.checked = true;
+
+        if (btnMenu) btnMenu.style.setProperty('display', 'none', 'important');
+        await attivaAbbonamentoPushPax();
+        inviaNotificaDiProvaPax(dict);
+        mostraModaleConfermaNotifichePax(dict);
+    } catch (e) {
+        console.error(e);
+    }
+}
+
+function mostraModaleConfermaDisattivazionePushPax(chkPush) {
+    const linguaAttuale = localStorage.getItem('driverbutler_lang') || 'it';
+    const titolo = linguaAttuale === 'en' ? 'Disable Push Notifications?' : 'Disattivare le Notifiche Push?';
+    const testo = linguaAttuale === 'en'
+        ? 'You will no longer receive real-time updates on your trips.'
+        : 'In questo modo non verrai più aggiornato in tempo reale sui viaggi.';
+    const btnNoTxt = 'NO';
+    const btnSiTxt = linguaAttuale === 'en' ? 'YES' : 'SI';
+
+    let overlay = document.getElementById('modale_conferma_disattiva_push');
+    if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'modale_conferma_disattiva_push';
+        overlay.className = 'modale-overlay';
+        document.body.appendChild(overlay);
+    }
+
+    overlay.innerHTML = `
+        <div class="modale-box">
+            <h3 class="modale-titolo">${titolo}</h3>
+            <p class="modale-testo">${testo}</p>
+            <div class="modale-bottoni-container">
+                <button type="button" id="btn_disattiva_push_no" class="btn-modale-bianco">${btnNoTxt}</button>
+                <button type="button" id="btn_disattiva_push_si" class="btn-modale-bianco">${btnSiTxt}</button>
+            </div>
+        </div>
+    `;
+
+    overlay.classList.remove('hidden');
+
+    document.getElementById('btn_disattiva_push_no').onclick = function() {
+        chkPush.checked = true;
+        overlay.classList.add('hidden');
+    };
+
+    document.getElementById('btn_disattiva_push_si').onclick = function() {
+        chkPush.checked = false;
+        overlay.classList.add('hidden');
+    };
+}
+
+function mostraModalePushDisabilitatePax() {
+    const linguaAttuale = localStorage.getItem('driverbutler_lang') || 'it';
+    const titolo = linguaAttuale === 'en' ? 'Notifications Disabled' : 'Notifiche Disabilitate';
+    const testo = linguaAttuale === 'en'
+        ? 'Push notifications are disabled. Enable them above and save your changes.'
+        : 'Le notifiche push sono disabilitate. Attivale qui sopra e salva le modifiche.';
+
+    let overlay = document.getElementById('modale_push_disabilitate');
+    if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'modale_push_disabilitate';
+        overlay.className = 'modale-overlay';
+        document.body.appendChild(overlay);
+    }
+
+    overlay.innerHTML = `
+        <div class="modale-box">
+            <h3 class="modale-titolo">${titolo}</h3>
+            <p class="modale-testo">${testo}</p>
+            <div class="modale-bottoni-container btn-singolo-container">
+                <button type="button" id="btn_ok_push_disabilitate" class="btn-modale-bianco">OK</button>
+            </div>
+        </div>
+    `;
+
+    overlay.classList.remove('hidden');
+
+    document.getElementById('btn_ok_push_disabilitate').onclick = function() {
+        overlay.classList.add('hidden');
+    };
+}
+
 function gestisciModaleNotifichePax() {
     const btnMenu = document.getElementById('btn_attiva_notifiche_sidebar');
     const btnTest = document.getElementById('btn_test_notifiche_profilo');
+    const chkPush = document.getElementById('profilo_notificaPush');
     const linguaAttuale = localStorage.getItem('driverbutler_lang') || 'it';
     const dict = traduzioni[linguaAttuale] || traduzioni['it'];
+
+    if (chkPush && !chkPush.dataset.pushConfirmAttached) {
+        chkPush.dataset.pushConfirmAttached = 'true';
+        chkPush.addEventListener('change', function() {
+            if (!this.checked) {
+                mostraModaleConfermaDisattivazionePushPax(this);
+            }
+        });
+    }
 
     const chiudiMenuLaterale = () => {
         const sidePanel = document.getElementById('side_panel');
@@ -4687,6 +4875,11 @@ function gestisciModaleNotifichePax() {
         btnTest.addEventListener('click', (e) => {
             e.preventDefault();
 
+            if (chkPush && !chkPush.checked) {
+                mostraModalePushDisabilitatePax();
+                return;
+            }
+
             if (!("Notification" in window) || ((isIOS || isMacSafari) && !verificaStandalone())) {
                 mostraPopupInstallazioneApple(isMacSafari);
                 return;
@@ -4706,8 +4899,10 @@ function gestisciModaleNotifichePax() {
 
     if (!("Notification" in window)) return;
     if (!btnMenu) return;
-    
-    if (Notification.permission === "granted") {
+
+    const pushAbilitatoProfilo = isPushAbilitatoProfiloPax();
+
+    if (Notification.permission === "granted" && pushAbilitatoProfilo) {
         btnMenu.style.setProperty('display', 'none', 'important');
         attivaAbbonamentoPushPax();
         return;
@@ -4716,12 +4911,14 @@ function gestisciModaleNotifichePax() {
     if (localStorage.getItem('driverbutler_auth_token')) {
         btnMenu.classList.remove('hidden');
         btnMenu.style.setProperty('display', 'flex', 'important');
-        
-        btnMenu.addEventListener('click', (e) => {
+
+        btnMenu.addEventListener('click', async (e) => {
             e.preventDefault();
             chiudiMenuLaterale();
 
-            if (Notification.permission === "default") {
+            if (Notification.permission === "granted") {
+                await riattivaNotifichePushRapidoPax(btnMenu, dict);
+            } else if (Notification.permission === "default") {
                 mostraModaleSoftPrompt(dict, btnMenu);
             } else if (Notification.permission === "denied") {
                 mostraModaleTecnica(dict);
@@ -4737,10 +4934,10 @@ function mostraModaleSoftPrompt(dict, btnMenu) {
         overlay = document.createElement('div');
         overlay.id = 'modale_soft_prompt_notifiche';
         overlay.className = 'modale-overlay';
-        
+
         let modal = document.createElement('div');
         modal.className = 'modale-box';
-        
+
         modal.innerHTML = `
             <h3 class="modale-titolo" data-i18n="modale_notifiche_titolo">${dict.modale_notifiche_titolo}</h3>
             <p class="modale-testo" data-i18n="modale_notifiche_testo">${dict.modale_notifiche_testo}</p>
@@ -4749,27 +4946,24 @@ function mostraModaleSoftPrompt(dict, btnMenu) {
                 <button id="btn_notifiche_si" class="btn-modale-bianco" data-i18n="modale_notifiche_btn_si">${dict.modale_notifiche_btn_si}</button>
             </div>
         `;
-        
+
         overlay.appendChild(modal);
         document.body.appendChild(overlay);
 
         document.getElementById('btn_notifiche_no').addEventListener('click', function() {
             overlay.classList.add('hidden');
         });
-        
+
         document.getElementById('btn_notifiche_si').addEventListener('click', function() {
             overlay.classList.add('hidden');
-            Notification.requestPermission().then(permission => {
+            Notification.requestPermission().then(async permission => {
                 if (permission === "granted") {
-                    if (btnMenu) btnMenu.style.setProperty('display', 'none', 'important');
-                    if (typeof attivaAbbonamentoPushPax === 'function') attivaAbbonamentoPushPax();
-                    inviaNotificaDiProvaPax(dict);
-                    mostraModaleConfermaNotifichePax(dict);
+                    await riattivaNotifichePushRapidoPax(btnMenu, dict);
                 }
             });
         });
     }
-    
+
     overlay.classList.remove('hidden');
 }
 
