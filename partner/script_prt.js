@@ -1187,7 +1187,6 @@ function applicaDatiContestoUI(contesto, emailAuth) {
 }
 
 async function caricaDatiDashboardPartner() {
-    let token = localStorage.getItem('driverbutler_auth_token');
     const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
 
     const cacheProfilo = leggiCachePartner('profilo');
@@ -1196,6 +1195,9 @@ async function caricaDatiDashboardPartner() {
     }
     
     try {
+        await rinnovaSessioneSilenziosa(false);
+        let token = localStorage.getItem('driverbutler_auth_token');
+
         let userRes = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/user", {
             headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
         });
@@ -2350,9 +2352,28 @@ function mostraModaleSalvataggio(destinazione) {
 
 let promessaRinnovoSessione = null;
 
-async function rinnovaSessioneSilenziosa() {
+function isTokenScadutoOInScadenza(token) {
+    if (!token) return true;
+    try {
+        const parti = token.split('.');
+        if (parti.length !== 3) return true;
+        const base64 = parti[1].replace(/-/g, '+').replace(/_/g, '/');
+        const payload = JSON.parse(atob(base64));
+        if (!payload.exp) return true;
+        return (payload.exp * 1000) - Date.now() < 120000;
+    } catch (e) {
+        return true;
+    }
+}
+
+async function rinnovaSessioneSilenziosa(forza = true) {
     if (promessaRinnovoSessione) {
         return promessaRinnovoSessione;
+    }
+
+    const tokenAttuale = localStorage.getItem('driverbutler_auth_token');
+    if (!forza && !isTokenScadutoOInScadenza(tokenAttuale)) {
+        return;
     }
 
     const refreshToken = localStorage.getItem('driverbutler_refresh_token');
@@ -2622,10 +2643,12 @@ async function caricaFlotta() {
         contenitore.innerHTML = '<div class="msg-lista-info">Caricamento flotta in corso...</div>';
     }
     
-    const token = localStorage.getItem('driverbutler_auth_token');
     const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
     
     try {
+        await rinnovaSessioneSilenziosa(false);
+        const token = localStorage.getItem('driverbutler_auth_token');
+
         const userRes = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/user", {
             headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
         });
@@ -2831,13 +2854,14 @@ async function caricaBachecaRichieste(silenzioso = false) {
             if (modaleFlotta) modaleFlotta.classList.add('hidden');
             listaCard.innerHTML = '';
         }
-        await rinnovaSessioneSilenziosa();
     }
     
-    const token = localStorage.getItem('driverbutler_auth_token');
     const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
 
     try {
+        await rinnovaSessioneSilenziosa(false);
+        const token = localStorage.getItem('driverbutler_auth_token');
+
         const userRes = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/user", {
             headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
         });
@@ -3744,7 +3768,9 @@ function innescaNotificaNativa() {
     }
 }
 
-function inizializzaSupabaseRealtimeGlobale() {
+async function inizializzaSupabaseRealtimeGlobale() {
+    if (!localStorage.getItem('driverbutler_auth_token')) return;
+    await rinnovaSessioneSilenziosa(false);
     const token = localStorage.getItem('driverbutler_auth_token');
     if (!token) return;
 
@@ -3834,11 +3860,13 @@ document.addEventListener("DOMContentLoaded", function() {
 });
 
 async function verificaBadgeBacheca() {
-    const token = localStorage.getItem('driverbutler_auth_token');
-    if (!token) return;
+    if (!localStorage.getItem('driverbutler_auth_token')) return;
     const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
 
     try {
+        await rinnovaSessioneSilenziosa(false);
+        const token = localStorage.getItem('driverbutler_auth_token');
+
         const userRes = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/user", {
             headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
         });
@@ -4399,7 +4427,6 @@ async function caricaServiziCalendario(silenzioso = false) {
     const contenitore = document.getElementById('lista_servizi_calendario');
     if (!contenitore) return;
 
-    const token = localStorage.getItem('driverbutler_auth_token');
     const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
 
     const anno = dataCalendarioAttuale.getFullYear();
@@ -4410,7 +4437,7 @@ async function caricaServiziCalendario(silenzioso = false) {
     const cacheCal = leggiCachePartner(`cal_${dataQuery}`);
     if (!silenzioso) {
         if (cacheCal && Array.isArray(cacheCal.servizi)) {
-            renderizzaElencoCalendario(contenitore, cacheCal.servizi, cacheCal.conducenti || [], dataQuery, token, chiaveAnon, cacheCal.storico || {});
+            renderizzaElencoCalendario(contenitore, cacheCal.servizi, cacheCal.conducenti || [], dataQuery, localStorage.getItem('driverbutler_auth_token'), chiaveAnon, cacheCal.storico || {});
         } else {
             const boxFiltroCal = document.getElementById('box_filtro_calendario');
             if (boxFiltroCal) boxFiltroCal.classList.add('hidden');
@@ -4419,6 +4446,9 @@ async function caricaServiziCalendario(silenzioso = false) {
     }
     
     try {
+        await rinnovaSessioneSilenziosa(false);
+        const token = localStorage.getItem('driverbutler_auth_token');
+
         const userRes = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/user", {
             headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
         });
@@ -5036,10 +5066,12 @@ async function caricaDipendenti() {
         contenitore.innerHTML = '<div class="msg-lista-info">Caricamento dipendenti...</div>';
     }
 
-    const token = localStorage.getItem('driverbutler_auth_token');
     const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
 
     try {
+        await rinnovaSessioneSilenziosa(false);
+        const token = localStorage.getItem('driverbutler_auth_token');
+
         let currentUserId = localStorage.getItem('driverbutler_last_user') || null;
         const [userRes, res] = await Promise.all([
             fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/user", {
@@ -6691,7 +6723,6 @@ async function caricaMieiServizi(silenzioso = false) {
 
     await verificaPermessoGpsMieiServizi(false);
 
-    const token = localStorage.getItem('driverbutler_auth_token');
     const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
 
     const anno = dataMieiServiziAttuale.getFullYear();
@@ -6722,6 +6753,9 @@ async function caricaMieiServizi(silenzioso = false) {
     }
 
     try {
+        await rinnovaSessioneSilenziosa(false);
+        const token = localStorage.getItem('driverbutler_auth_token');
+
         const userRes = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/user", {
             headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
         });
@@ -6788,11 +6822,13 @@ function aggiornaBadgeValutazioniMenu(attivo) {
 }
 
 async function verificaBadgeValutazioni() {
-    const token = localStorage.getItem('driverbutler_auth_token');
-    if (!token) return;
+    if (!localStorage.getItem('driverbutler_auth_token')) return;
     const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
 
     try {
+        await rinnovaSessioneSilenziosa(false);
+        const token = localStorage.getItem('driverbutler_auth_token');
+
         const userRes = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/user", {
             headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
         });
@@ -6926,10 +6962,12 @@ async function caricaPaginaValutazioni(silenzioso = false) {
         renderizzaPaginaValutazioni(contenitore, cacheVal.partner, cacheVal.conducenti || []);
     }
 
-    const token = localStorage.getItem('driverbutler_auth_token');
     const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
 
     try {
+        await rinnovaSessioneSilenziosa(false);
+        const token = localStorage.getItem('driverbutler_auth_token');
+
         const userRes = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/user", {
             headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
         });

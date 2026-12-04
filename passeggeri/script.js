@@ -1642,6 +1642,7 @@ async function confermaPrenotazione() {
 
     const urlCompleto = "https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/prenotazioni";
     const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
+    await rinnovaSessioneSilenziosa(false);
     const token = localStorage.getItem('driverbutler_auth_token');
 
     let emailUtente = null;
@@ -2238,7 +2239,6 @@ function applicaDatiPasseggeroUI(passeggero) {
 }
 
 async function caricaDatiDashboardPasseggero() {
-    let token = localStorage.getItem('driverbutler_auth_token');
     const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
 
     const cacheProfilo = leggiCachePax('profilo');
@@ -2247,6 +2247,9 @@ async function caricaDatiDashboardPasseggero() {
     }
     
     try {
+        await rinnovaSessioneSilenziosa(false);
+        let token = localStorage.getItem('driverbutler_auth_token');
+
         let userRes = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/user", {
             headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
         });
@@ -3284,38 +3287,67 @@ function mostraModaleSalvataggio(destinazione) {
     };
 }
 
-async function rinnovaSessioneSilenziosa() {
+let promessaRinnovoSessionePax = null;
+
+function isTokenScadutoOInScadenzaPax(token) {
+    if (!token) return true;
+    try {
+        const parti = token.split('.');
+        if (parti.length !== 3) return true;
+        const base64 = parti[1].replace(/-/g, '+').replace(/_/g, '/');
+        const payload = JSON.parse(atob(base64));
+        if (!payload.exp) return true;
+        return (payload.exp * 1000) - Date.now() < 120000;
+    } catch (e) {
+        return true;
+    }
+}
+
+async function rinnovaSessioneSilenziosa(forza = true) {
+    if (promessaRinnovoSessionePax) {
+        return promessaRinnovoSessionePax;
+    }
+
+    const tokenAttuale = localStorage.getItem('driverbutler_auth_token');
+    if (!forza && !isTokenScadutoOInScadenzaPax(tokenAttuale)) {
+        return;
+    }
+
     const refreshToken = localStorage.getItem('driverbutler_refresh_token');
     if (!refreshToken) return;
 
     const urlRinnovo = "https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/token?grant_type=refresh_token";
     const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
 
-    try {
-        const risposta = await fetch(urlRinnovo, {
-            method: "POST",
-            headers: {
-                "apikey": chiaveAnon,
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({ refresh_token: refreshToken })
-        });
+    promessaRinnovoSessionePax = (async () => {
+        try {
+            const risposta = await fetch(urlRinnovo, {
+                method: "POST",
+                headers: {
+                    "apikey": chiaveAnon,
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ refresh_token: refreshToken })
+            });
 
-        if (risposta.ok) {
-            const nuoviDati = await risposta.json();
-            localStorage.setItem('driverbutler_auth_token', nuoviDati.access_token);
-            localStorage.setItem('driverbutler_refresh_token', nuoviDati.refresh_token);
-            if (window._clientSupaPaxRealtime) {
-                window._clientSupaPaxRealtime.realtime.setAuth(nuoviDati.access_token);
+            if (risposta.ok) {
+                const nuoviDati = await risposta.json();
+                localStorage.setItem('driverbutler_auth_token', nuoviDati.access_token);
+                localStorage.setItem('driverbutler_refresh_token', nuoviDati.refresh_token);
+                if (window._clientSupaPaxRealtime) {
+                    window._clientSupaPaxRealtime.realtime.setAuth(nuoviDati.access_token);
+                }
+            } else {
+                esciAccount();
             }
-            console.log("Sessione rinnovata con successo dietro le quinte.");
-        } else {
-            console.warn("Impossibile rinnovare la sessione. Disconnessione imminente.");
-            esciAccount();
+        } catch (errore) {
+            console.error("Errore di rete durante il rinnovo:", errore);
+        } finally {
+            promessaRinnovoSessionePax = null;
         }
-    } catch (errore) {
-        console.error("Errore di rete durante il rinnovo:", errore);
-    }
+    })();
+
+    return promessaRinnovoSessionePax;
 }
 
 function calcolaDistanzaAria(lat1, lon1, lat2, lon2) {
@@ -4027,8 +4059,8 @@ async function caricaViaggiProgrammati(silenzioso = false) {
         } else {
             if (!silenzioso) {
                 contenitore.innerHTML = '<div class="msg-caricamento">Caricamento in corso...</div>';
-                await rinnovaSessioneSilenziosa();
             }
+            await rinnovaSessioneSilenziosa(false);
             
             const token = localStorage.getItem('driverbutler_auth_token');
             const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
@@ -5217,8 +5249,10 @@ document.addEventListener('invalid', function(e) {
 
 let timerDebounceViaggiPax = null;
 
-function inizializzaRealtimeViaggiPax() {
+async function inizializzaRealtimeViaggiPax() {
     if (!document.getElementById('lista_viaggi_attivi_edit') && !document.getElementById('lista_viaggi_passati') && !document.getElementById('contenitore_voti_pendenti')) return;
+    if (!localStorage.getItem('driverbutler_auth_token')) return;
+    await rinnovaSessioneSilenziosa(false);
     const token = localStorage.getItem('driverbutler_auth_token');
     if (!token) return;
 
@@ -5364,8 +5398,8 @@ async function caricaStoricoViaggi(silenzioso = false) {
         } else {
             if (!silenzioso) {
                 contenitore.innerHTML = '<div class="msg-caricamento">Caricamento in corso...</div>';
-                await rinnovaSessioneSilenziosa();
             }
+            await rinnovaSessioneSilenziosa(false);
 
             const token = localStorage.getItem('driverbutler_auth_token');
             const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
@@ -5839,11 +5873,12 @@ async function caricaVotiPendentiDashboard(codicePasseggero, profiloPax, silenzi
         renderizzaVotiPendentiDashboard(contenitore, cacheVoti, profiloPax);
     }
 
-    const token = localStorage.getItem('driverbutler_auth_token');
     const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
     const limite12hIso = new Date(Date.now() - (12 * 60 * 60 * 1000)).toISOString();
 
     try {
+        await rinnovaSessioneSilenziosa(false);
+        const token = localStorage.getItem('driverbutler_auth_token');
         const url = `https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/prenotazioni?codice_passeggero=eq.${encodeURIComponent(codicePasseggero)}&stato=eq.COMPLETATO&voto_servizio=is.null&ts_completato=gte.${encodeURIComponent(limite12hIso)}&select=codice_prenotazione,data_partenza,ora_partenza,tipo_servizio,partenza,partenza_citta,arrivo,arrivo_citta,nome_passeggero,cognome_passeggero,chk_referente,ts_completato,voto_servizio&order=ts_completato.asc`;
         const res = await fetch(url, {
             headers: {
