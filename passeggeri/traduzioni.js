@@ -368,7 +368,12 @@ const traduzioni = {
         titolo_vota_servizio: "Valuta il tuo servizio",
         btn_invia_voto: "INVIA",
         js_voto_invio: "...",
-        js_voto_errore: "Errore invio voto. Riprova."
+        js_voto_errore: "Errore invio voto. Riprova.",
+        modale_disattiva_push_titolo: "Disattivare le Notifiche Push?",
+        modale_disattiva_push_testo: "In questo modo non verrai più aggiornato in tempo reale sui viaggi.",
+        modale_push_disabilitate_titolo: "Notifiche Disabilitate",
+        modale_push_disabilitate_testo: "Le notifiche push sono disabilitate. Attivale qui sopra e salva le modifiche.",
+        btn_ok_generico: "OK"
     },
     en: {
         titolo_pagina: "DriverButler - Chauffeur Service",
@@ -739,6 +744,11 @@ const traduzioni = {
         titolo_vota_servizio: "Rate your service",
         btn_invia_voto: "SEND",
         js_voto_invio: "...",
-        js_voto_errore: "Error sending rating. Try again."
+        js_voto_errore: "Error sending rating. Try again.",
+        modale_disattiva_push_titolo: "Disable Push Notifications?",
+        modale_disattiva_push_testo: "You will no longer receive real-time updates on your trips.",
+        modale_push_disabilitate_titolo: "Notifications Disabled",
+        modale_push_disabilitate_testo: "Push notifications are disabled. Enable them above and save your changes.",
+        btn_ok_generico: "OK"
     }
 };

@@ -4769,12 +4769,7 @@ async function riattivaNotifichePushRapidoPax(btnMenu, dict) {
 
 function mostraModaleConfermaDisattivazionePushPax(chkPush) {
     const linguaAttuale = localStorage.getItem('driverbutler_lang') || 'it';
-    const titolo = linguaAttuale === 'en' ? 'Disable Push Notifications?' : 'Disattivare le Notifiche Push?';
-    const testo = linguaAttuale === 'en'
-        ? 'You will no longer receive real-time updates on your trips.'
-        : 'In questo modo non verrai più aggiornato in tempo reale sui viaggi.';
-    const btnNoTxt = 'NO';
-    const btnSiTxt = linguaAttuale === 'en' ? 'YES' : 'SI';
+    const dict = traduzioni[linguaAttuale] || traduzioni['it'];
 
     let overlay = document.getElementById('modale_conferma_disattiva_push');
     if (!overlay) {
@@ -4786,11 +4781,11 @@ function mostraModaleConfermaDisattivazionePushPax(chkPush) {
 
     overlay.innerHTML = `
         <div class="modale-box">
-            <h3 class="modale-titolo">${titolo}</h3>
-            <p class="modale-testo">${testo}</p>
+            <h3 class="modale-titolo" data-i18n="modale_disattiva_push_titolo">${dict.modale_disattiva_push_titolo}</h3>
+            <p class="modale-testo" data-i18n="modale_disattiva_push_testo">${dict.modale_disattiva_push_testo}</p>
             <div class="modale-bottoni-container">
-                <button type="button" id="btn_disattiva_push_no" class="btn-modale-bianco">${btnNoTxt}</button>
-                <button type="button" id="btn_disattiva_push_si" class="btn-modale-bianco">${btnSiTxt}</button>
+                <button type="button" id="btn_disattiva_push_no" class="btn-modale-bianco" data-i18n="js_btn_no">${dict.js_btn_no}</button>
+                <button type="button" id="btn_disattiva_push_si" class="btn-modale-bianco" data-i18n="js_btn_si">${dict.js_btn_si}</button>
             </div>
         </div>
     `;
@@ -4810,10 +4805,7 @@ function mostraModaleConfermaDisattivazionePushPax(chkPush) {
 
 function mostraModalePushDisabilitatePax() {
     const linguaAttuale = localStorage.getItem('driverbutler_lang') || 'it';
-    const titolo = linguaAttuale === 'en' ? 'Notifications Disabled' : 'Notifiche Disabilitate';
-    const testo = linguaAttuale === 'en'
-        ? 'Push notifications are disabled. Enable them above and save your changes.'
-        : 'Le notifiche push sono disabilitate. Attivale qui sopra e salva le modifiche.';
+    const dict = traduzioni[linguaAttuale] || traduzioni['it'];
 
     let overlay = document.getElementById('modale_push_disabilitate');
     if (!overlay) {
@@ -4825,10 +4817,10 @@ function mostraModalePushDisabilitatePax() {
 
     overlay.innerHTML = `
         <div class="modale-box">
-            <h3 class="modale-titolo">${titolo}</h3>
-            <p class="modale-testo">${testo}</p>
+            <h3 class="modale-titolo" data-i18n="modale_push_disabilitate_titolo">${dict.modale_push_disabilitate_titolo}</h3>
+            <p class="modale-testo" data-i18n="modale_push_disabilitate_testo">${dict.modale_push_disabilitate_testo}</p>
             <div class="modale-bottoni-container btn-singolo-container">
-                <button type="button" id="btn_ok_push_disabilitate" class="btn-modale-bianco">OK</button>
+                <button type="button" id="btn_ok_push_disabilitate" class="btn-modale-bianco" data-i18n="btn_ok_generico">${dict.btn_ok_generico}</button>
             </div>
         </div>
     `;
