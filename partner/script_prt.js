@@ -5071,6 +5071,7 @@ document.addEventListener("DOMContentLoaded", function() {
                     password: passwordDip,
                     data: {
                         is_dipendente: true,
+                        ruolo: ruoloScelto,
                         nome_cognome: nomeDip + ' ' + cognomeDip,
                         display_name: cognomeDip + ' ' + nomeDip
                     }
