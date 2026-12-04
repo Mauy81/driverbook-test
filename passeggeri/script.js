@@ -137,9 +137,7 @@ document.addEventListener("DOMContentLoaded", function() {
         'login.html',
         'registrazione.html',
         'pwreset.html',
-        'pwreimposta.html',
-        'assistenza.html',
-        'preview-schermate.html'
+        'assistenza.html'
     ];
 
     if (!blacklistPubblicaAccesso.includes(paginaCorrenteSicurezza)) {
@@ -3373,13 +3371,16 @@ function applicaTraduzioni() {
     if (!window.location.pathname.toLowerCase().includes('/passeggeri/')) return;
     const linguaAttuale = localStorage.getItem('driverbutler_lang') || 'it';
     
+    const annoCorrente = new Date().getFullYear();
+
     document.querySelectorAll('[data-i18n]').forEach(elemento => {
         const chiave = elemento.getAttribute('data-i18n');
         if (traduzioni[linguaAttuale] && traduzioni[linguaAttuale][chiave]) {
+            const testoTradotto = traduzioni[linguaAttuale][chiave].replace('{ANNO}', annoCorrente);
             if (elemento.tagName === 'TITLE') {
-                document.title = traduzioni[linguaAttuale][chiave];
+                document.title = testoTradotto;
             } else {
-                elemento.innerHTML = traduzioni[linguaAttuale][chiave];
+                elemento.innerHTML = testoTradotto;
             }
         }
     });
@@ -3544,7 +3545,7 @@ function mostraSchermataFeedback(tipo, containerId, htmlTitolo, htmlMessaggio, h
 }
 
 window.applicaBozze = function() {
-    const blacklistPagineAutosave = ['login.html', 'pwreset.html', 'pwreimposta.html', 'index.html'];
+    const blacklistPagineAutosave = ['login.html', 'pwreset.html', 'index.html'];
     const paginaAutosave = (window.location.pathname.split('/').pop() || 'index.html').split('?')[0].split('#')[0];
     const prefix = 'pax_';
 
@@ -3582,7 +3583,7 @@ window.applicaBozze = function() {
 };
 
 document.addEventListener("DOMContentLoaded", function() {
-    const blacklistPagineAutosave = ['login.html', 'pwreset.html', 'pwreimposta.html', 'index.html'];
+    const blacklistPagineAutosave = ['login.html', 'pwreset.html', 'index.html'];
     const paginaAutosave = (window.location.pathname.split('/').pop() || 'index.html').split('?')[0].split('#')[0];
     const prefix = 'pax_';
 
@@ -5132,25 +5133,22 @@ function inizializzaMenuPasseggeri() {
     menuPasseggeriInizializzato = true;
 
     const isIndex = window.location.pathname.endsWith('index.html') || window.location.pathname.endsWith('/');
-    const isResetPassword = window.location.pathname.endsWith('pwreimposta.html');
 
     let linkLogo = "index.html";
-    if (isResetPassword) {
-        linkLogo = "javascript:void(0)";
-    } else if (localStorage.getItem('driverbutler_auth_token') && !isIndex) {
+    if (localStorage.getItem('driverbutler_auth_token') && !isIndex) {
         linkLogo = "dashboard.html";
     }
 
     const paginaCorrente = (window.location.pathname.split('/').pop() || 'index.html').split('?')[0].split('#')[0];
-    const bloccaClickLogo = (linkLogo === paginaCorrente) || isResetPassword;
+    const bloccaClickLogo = (linkLogo === paginaCorrente);
 
-    const iconaUtente = !isResetPassword ? `
+    const iconaUtente = `
         <button id="btn_apri_menu" class="user-icon-btn">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
                 <circle cx="12" cy="7" r="4"></circle>
             </svg>
-        </button>` : '';
+        </button>`;
 
     const utenteLoggato = localStorage.getItem('driverbutler_auth_token') !== null;
 
@@ -5170,9 +5168,10 @@ function inizializzaMenuPasseggeri() {
             ${testoEnglish}
         </button>` : '';
 
+    const annoCorrenteMenu = new Date().getFullYear();
     const footerHTML = !utenteLoggato ? `
         <footer class="footer" data-i18n="footer_rights">
-            &copy; 2026-2027 DriverButler. Tutti i diritti riservati.
+            &copy; 2026-${annoCorrenteMenu} DriverButler. Tutti i diritti riservati.
         </footer>` : '';
 
     contenitoreMenu.innerHTML = `
@@ -5191,7 +5190,7 @@ function inizializzaMenuPasseggeri() {
         document.body.insertAdjacentHTML('beforeend', footerHTML);
     }
 
-    const blacklistPubblica = ['login.html', 'registrazione.html', 'pwreset.html', 'pwreimposta.html', 'assistenza.html'];
+    const blacklistPubblica = ['login.html', 'registrazione.html', 'pwreset.html', 'assistenza.html'];
     const isPaginaPubblica = blacklistPubblica.includes(paginaCorrente) || paginaCorrente === 'index.html' || paginaCorrente === '';
 
     if (!document.getElementById('side_panel')) {

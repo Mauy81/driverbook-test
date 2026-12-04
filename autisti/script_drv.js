@@ -7,9 +7,10 @@
         const isPaginaPubblica = ['index.html', 'pwreset_drv.html'].includes(percorsoCorrenteMenu) || percorsoCorrenteMenu === '';
 
         if (isPaginaPubblica) {
+            const annoCorrente = new Date().getFullYear();
             const footerHtml = document.createElement('footer');
             footerHtml.className = 'footer';
-            footerHtml.innerHTML = '&copy; 2026-2027 DriverButler. Tutti i diritti riservati.';
+            footerHtml.innerHTML = `&copy; 2026-${annoCorrente} DriverButler. Tutti i diritti riservati.`;
             document.body.appendChild(footerHtml);
         }
     });

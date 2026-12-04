@@ -7,9 +7,10 @@
         const isPaginaPubblica = ['login_prt.html', 'registrazione_prt.html', 'pwreset_prt.html', 'assistenza_prt.html'].includes(percorsoCorrenteMenu) || percorsoCorrenteMenu === 'index.html' || percorsoCorrenteMenu === '';
 
         if (isPaginaPubblica) {
+            const annoCorrente = new Date().getFullYear();
             const footerHtml = document.createElement('footer');
             footerHtml.className = 'footer';
-            footerHtml.innerHTML = '&copy; 2026-2027 DriverButler. Tutti i diritti riservati.';
+            footerHtml.innerHTML = `&copy; 2026-${annoCorrente} DriverButler. Tutti i diritti riservati.`;
             document.body.appendChild(footerHtml);
         }
     });
@@ -93,8 +94,7 @@ document.addEventListener("DOMContentLoaded", function() {
         'login_prt.html',
         'registrazione_prt.html',
         'pwreset_prt.html',
-        'assistenza_prt.html',
-        'preview-schermate.html'
+        'assistenza_prt.html'
     ];
 
     if (!blacklistPubblicaAccesso.includes(paginaCorrenteSicurezza)) {
