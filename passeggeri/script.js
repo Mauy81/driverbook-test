@@ -4275,7 +4275,13 @@ async function caricaViaggiProgrammati(silenzioso = false) {
                 const infoAutista = mappaAutisti[viaggio.codice_prenotazione] || {};
                 const nomeAutista = infoAutista.nome_cognome || "-";
                 const telAutista = infoAutista.telefono || "";
-                const veicoloAutista = infoAutista.veicolo_targa || "-";
+                let veicoloAutista = infoAutista.veicolo_targa || "-";
+                if (veicoloAutista !== "-") {
+                    veicoloAutista = veicoloAutista
+                        .replace(/^CLASSE E\b/i, dict.modello_classe_e || "CLASSE E")
+                        .replace(/^CLASSE S\b/i, dict.modello_classe_s || "CLASSE S")
+                        .replace(/^CLASSE V\b/i, dict.modello_classe_v || "CLASSE V");
+                }
                 const telAutistaHtml = telAutista
                     ? `<span data-action="contatta_autista" data-tel="${telAutista}" class="link-navigatore">${telAutista}</span>`
                     : "-";
