@@ -4838,7 +4838,7 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
                 return true;
             });
 
-            const popolaOpzioniVeicolo = (soloTurnazione = false) => {
+            const popolaOpzioniVeicolo = () => {
                 const valCorrente = selectVeicolo.value;
                 selectVeicolo.innerHTML = '';
                 const optDefV = document.createElement('option');
@@ -4849,7 +4849,6 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
                 selectVeicolo.appendChild(optDefV);
 
                 veicoliCompatibili.forEach(v => {
-                    if (soloTurnazione && v.codice_conducente_fisso) return;
                     const opt = document.createElement('option');
                     opt.value = v.targa;
                     const condFisso = v.codice_conducente_fisso ? conducentiDisponibili.find(c => c.codice === v.codice_conducente_fisso) : null;
@@ -4869,7 +4868,7 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
                 }
             };
 
-            const popolaOpzioniAutista = (soloTurnazione = false) => {
+            const popolaOpzioniAutista = () => {
                 const valCorrente = selectAutista.value;
                 selectAutista.innerHTML = '';
                 const optDefA = document.createElement('option');
@@ -4880,7 +4879,6 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
                 selectAutista.appendChild(optDefA);
 
                 conducentiCompatibili.forEach(c => {
-                    if (soloTurnazione && mappaVeicoloPerAutistaFisso[c.codice]) return;
                     const opt = document.createElement('option');
                     opt.value = c.codice;
                     opt.textContent = c.label;
@@ -4897,18 +4895,14 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
                 }
             };
 
-            const veicoloIniziale = servizio.targa_assegnata ? listaVeicoli.find(v => v.targa === servizio.targa_assegnata) : null;
-            const autistaInizialeHaFisso = !!(servizio.codice_autista_assegnato && mappaVeicoloPerAutistaFisso[servizio.codice_autista_assegnato]);
-            const veicoloInizialeHaFisso = !!(veicoloIniziale && veicoloIniziale.codice_conducente_fisso);
-
-            popolaOpzioniVeicolo(!!(servizio.codice_autista_assegnato && !autistaInizialeHaFisso));
-            popolaOpzioniAutista(!!(servizio.targa_assegnata && !veicoloInizialeHaFisso));
+            popolaOpzioniVeicolo();
+            popolaOpzioniAutista();
 
             if (servizio.targa_assegnata) selectVeicolo.value = servizio.targa_assegnata;
             if (servizio.codice_autista_assegnato) selectAutista.value = servizio.codice_autista_assegnato;
 
-            selectVeicolo.disabled = servizioBloccato || autistaInizialeHaFisso;
-            selectAutista.disabled = servizioBloccato || veicoloInizialeHaFisso;
+            selectVeicolo.disabled = servizioBloccato;
+            selectAutista.disabled = servizioBloccato;
 
             let prevTarga = servizio.targa_assegnata || '';
             let prevAutista = servizio.codice_autista_assegnato || '';
@@ -4941,7 +4935,9 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
                     badgeStato.classList.toggle('cal-stato-assegnare', completo);
                     badgeStato.classList.toggle('cal-stato-da-assegnare', !completo);
                     if (msgAssegnazione) {
-                        msgAssegnazione.textContent = completo ? 'Servizio assegnato!' : 'Veicolo impostato, seleziona autista.';
+                        msgAssegnazione.textContent = completo
+                            ? 'Servizio assegnato!'
+                            : (nuovaTarga ? 'Veicolo impostato, seleziona autista.' : 'Autista impostato, seleziona veicolo.');
                         msgAssegnazione.classList.add('messaggio-neutro', 'mostra');
                         setTimeout(() => { msgAssegnazione.classList.remove('mostra', 'messaggio-neutro'); msgAssegnazione.textContent = ''; }, 3000);
                     }
@@ -4954,9 +4950,8 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
                         msgAssegnazione.classList.add('mostra');
                     }
                 } finally {
-                    const vAttuale = listaVeicoli.find(v => v.targa === selectVeicolo.value);
-                    selectAutista.disabled = !!(vAttuale && vAttuale.codice_conducente_fisso);
-                    selectVeicolo.disabled = !!(selectAutista.value && mappaVeicoloPerAutistaFisso[selectAutista.value]);
+                    selectVeicolo.disabled = servizioBloccato;
+                    selectAutista.disabled = servizioBloccato;
                 }
             };
 
@@ -4966,11 +4961,9 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
                 if (veicoloScelto.codice_conducente_fisso) {
                     const condFisso = conducentiDisponibili.find(c => c.codice === veicoloScelto.codice_conducente_fisso);
                     if (!condFisso) return;
-                    popolaOpzioniAutista(false);
                     selectAutista.value = condFisso.codice;
                     await salvaAssegnazioneCalendario(veicoloScelto.targa, veicoloScelto.modello, condFisso.codice, condFisso.id_dipendente);
                 } else {
-                    popolaOpzioniAutista(true);
                     const autistaAttuale = conducentiDisponibili.find(c => c.codice === selectAutista.value && !mappaVeicoloPerAutistaFisso[c.codice]);
                     if (!autistaAttuale) selectAutista.value = '';
                     await salvaAssegnazioneCalendario(veicoloScelto.targa, veicoloScelto.modello, autistaAttuale ? autistaAttuale.codice : null, autistaAttuale ? autistaAttuale.id_dipendente : null);
@@ -4982,11 +4975,9 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
                 if (!conducenteScelto) return;
                 const veicoloFisso = mappaVeicoloPerAutistaFisso[conducenteScelto.codice];
                 if (veicoloFisso) {
-                    popolaOpzioniVeicolo(false);
                     selectVeicolo.value = veicoloFisso.targa;
                     await salvaAssegnazioneCalendario(veicoloFisso.targa, veicoloFisso.modello, conducenteScelto.codice, conducenteScelto.id_dipendente);
                 } else {
-                    popolaOpzioniVeicolo(true);
                     const veicoloAttuale = veicoliCompatibili.find(v => v.targa === selectVeicolo.value && !v.codice_conducente_fisso);
                     if (!veicoloAttuale) selectVeicolo.value = '';
                     await salvaAssegnazioneCalendario(veicoloAttuale ? veicoloAttuale.targa : null, veicoloAttuale ? veicoloAttuale.modello : null, conducenteScelto.codice, conducenteScelto.id_dipendente);
