@@ -2625,14 +2625,58 @@ document.addEventListener("DOMContentLoaded", function() {
     }
 });
 
-function renderizzaElencoFlotta(contenitore, veicoli) {
+let elencoVeicoliFlottaCorrente = [];
+let elencoConducentiFlottaCorrente = [];
+
+function mostraModaleConfermaFlotta(testo, onConferma) {
+    let overlay = document.getElementById('modale_conferma_flotta');
+    if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'modale_conferma_flotta';
+        overlay.className = 'modale-overlay';
+        overlay.innerHTML = `
+            <div class="modale-box">
+                <h3 class="modale-titolo">Attenzione</h3>
+                <p class="modale-testo" id="testo_conferma_flotta"></p>
+                <div class="modale-bottoni-container">
+                    <button type="button" id="btn_flotta_conf_no" class="btn-modale-bianco">NO</button>
+                    <button type="button" id="btn_flotta_conf_si" class="btn-modale-bianco">SI</button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(overlay);
+    }
+
+    document.getElementById('testo_conferma_flotta').textContent = testo;
+    overlay.classList.remove('hidden');
+
+    document.getElementById('btn_flotta_conf_no').onclick = function() {
+        overlay.classList.add('hidden');
+    };
+
+    document.getElementById('btn_flotta_conf_si').onclick = function() {
+        overlay.classList.add('hidden');
+        if (typeof onConferma === 'function') onConferma();
+    };
+}
+
+function renderizzaElencoFlotta(contenitore, veicoli, conducenti = elencoConducentiFlottaCorrente) {
+    elencoVeicoliFlottaCorrente = Array.isArray(veicoli) ? veicoli : [];
+    elencoConducentiFlottaCorrente = Array.isArray(conducenti) ? conducenti : [];
+
+    const targheAperte = new Set();
+    contenitore.querySelectorAll('.card-bacheca-minimal.aperta').forEach(el => {
+        const t = el.getAttribute('data-targa');
+        if (t) targheAperte.add(t);
+    });
+
     contenitore.innerHTML = '';
-    if (!veicoli || veicoli.length === 0) {
+    if (elencoVeicoliFlottaCorrente.length === 0) {
         contenitore.innerHTML = '<div class="msg-lista-info">Nessun veicolo presente nella flotta.</div>';
         return;
     }
 
-    const ordinati = [...veicoli].sort((a, b) => {
+    const ordinati = [...elencoVeicoliFlottaCorrente].sort((a, b) => {
         const ordineModello = { 'CLASSE V': 1, 'CLASSE E': 2, 'CLASSE S': 3 };
         if (ordineModello[a.modello] !== ordineModello[b.modello]) {
             return ordineModello[a.modello] - ordineModello[b.modello];
@@ -2644,7 +2688,15 @@ function renderizzaElencoFlotta(contenitore, veicoli) {
     });
 
     ordinati.forEach(v => {
-        generaCardVeicolo(v.modello, v.posti, v.targa);
+        const codiciOccupatiAltrove = new Set(
+            elencoVeicoliFlottaCorrente
+                .filter(altro => altro.targa !== v.targa && altro.codice_conducente_fisso)
+                .map(altro => altro.codice_conducente_fisso)
+        );
+        const conducentiDisponibiliPerVeicolo = elencoConducentiFlottaCorrente.filter(
+            c => c.codice === v.codice_conducente_fisso || !codiciOccupatiAltrove.has(c.codice)
+        );
+        generaCardVeicolo(v, conducentiDisponibiliPerVeicolo, targheAperte.has(v.targa));
     });
 }
 
@@ -2654,7 +2706,11 @@ async function caricaFlotta() {
 
     const cacheFlotta = leggiCachePartner('flotta');
     if (cacheFlotta !== null) {
-        renderizzaElencoFlotta(contenitore, cacheFlotta);
+        if (Array.isArray(cacheFlotta)) {
+            renderizzaElencoFlotta(contenitore, cacheFlotta, []);
+        } else if (Array.isArray(cacheFlotta.veicoli)) {
+            renderizzaElencoFlotta(contenitore, cacheFlotta.veicoli, cacheFlotta.conducenti || []);
+        }
     } else {
         contenitore.innerHTML = '<div class="msg-lista-info">Caricamento flotta in corso...</div>';
     }
@@ -2672,19 +2728,23 @@ async function caricaFlotta() {
         const contesto = await recuperaContestoUtentePartner(token, userData.id);
         const idPartnerTarget = contesto ? contesto.idPartnerAzienda : userData.id;
 
-        const res = await fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/veicoli_flotta?id_partner=eq.${idPartnerTarget}`, {
-            headers: {
-                "apikey": chiaveAnon,
-                "Authorization": "Bearer " + token
-            }
-        });
+        const [res, conducenti] = await Promise.all([
+            fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/veicoli_flotta?id_partner=eq.${idPartnerTarget}`, {
+                headers: {
+                    "apikey": chiaveAnon,
+                    "Authorization": "Bearer " + token
+                }
+            }),
+            recuperaConducentiAbilitatiAzienda(token, idPartnerTarget)
+        ]);
         
         if (!res.ok) throw new Error("Errore lettura flotta");
         
         const veicoli = await res.json();
-        if (JSON.stringify(veicoli) !== JSON.stringify(cacheFlotta)) {
-            salvaCachePartner('flotta', veicoli);
-            renderizzaElencoFlotta(contenitore, veicoli);
+        const nuovoPayloadFlotta = { veicoli, conducenti };
+        if (JSON.stringify(nuovoPayloadFlotta) !== JSON.stringify(cacheFlotta)) {
+            salvaCachePartner('flotta', nuovoPayloadFlotta);
+            renderizzaElencoFlotta(contenitore, veicoli, conducenti);
         }
         
     } catch (errore) {
@@ -2694,9 +2754,94 @@ async function caricaFlotta() {
     }
 }
 
-async function eliminaVeicoloFlotta(targa, card, btnConferma) {
-    btnConferma.disabled = true;
-    btnConferma.textContent = "...";
+async function aggiornaConducenteFissoVeicolo(targa, conducenteScelto, selectEl) {
+    const token = localStorage.getItem('driverbutler_auth_token');
+    const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
+    selectEl.disabled = true;
+
+    const codiceFisso = conducenteScelto ? conducenteScelto.codice : null;
+    const idFisso = conducenteScelto ? conducenteScelto.id_dipendente : null;
+
+    try {
+        const res = await fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/veicoli_flotta?targa=eq.${encodeURIComponent(targa)}`, {
+            method: "PATCH",
+            headers: {
+                "apikey": chiaveAnon,
+                "Authorization": "Bearer " + token,
+                "Content-Type": "application/json",
+                "Prefer": "return=minimal"
+            },
+            body: JSON.stringify({
+                codice_conducente_fisso: codiceFisso,
+                id_conducente_fisso: idFisso
+            })
+        });
+
+        if (!res.ok) throw new Error("Errore aggiornamento conducente fisso");
+
+        const veicoliAggiornati = elencoVeicoliFlottaCorrente.map(v =>
+            v.targa === targa
+                ? { ...v, codice_conducente_fisso: codiceFisso, id_conducente_fisso: idFisso }
+                : v
+        );
+        salvaCachePartner('flotta', { veicoli: veicoliAggiornati, conducenti: elencoConducentiFlottaCorrente });
+        const contenitore = document.getElementById('sezione_elenco_veicoli');
+        if (contenitore) {
+            renderizzaElencoFlotta(contenitore, veicoliAggiornati, elencoConducentiFlottaCorrente);
+        }
+    } catch (err) {
+        console.error(err);
+        const contenitore = document.getElementById('sezione_elenco_veicoli');
+        if (contenitore) {
+            renderizzaElencoFlotta(contenitore, elencoVeicoliFlottaCorrente, elencoConducentiFlottaCorrente);
+        }
+    }
+}
+
+async function aggiornaDisponibilitaVeicolo(targa, nuovoStatoDisponibile, btnDisp) {
+    const token = localStorage.getItem('driverbutler_auth_token');
+    const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
+    btnDisp.disabled = true;
+    btnDisp.textContent = "...";
+
+    const payloadPatch = nuovoStatoDisponibile
+        ? { disponibile: true }
+        : { disponibile: false, codice_conducente_fisso: null, id_conducente_fisso: null };
+
+    try {
+        const res = await fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/veicoli_flotta?targa=eq.${encodeURIComponent(targa)}`, {
+            method: "PATCH",
+            headers: {
+                "apikey": chiaveAnon,
+                "Authorization": "Bearer " + token,
+                "Content-Type": "application/json",
+                "Prefer": "return=minimal"
+            },
+            body: JSON.stringify(payloadPatch)
+        });
+
+        if (!res.ok) throw new Error("Errore aggiornamento disponibilità");
+
+        const veicoliAggiornati = elencoVeicoliFlottaCorrente.map(v =>
+            v.targa === targa ? { ...v, ...payloadPatch } : v
+        );
+        salvaCachePartner('flotta', { veicoli: veicoliAggiornati, conducenti: elencoConducentiFlottaCorrente });
+        const contenitore = document.getElementById('sezione_elenco_veicoli');
+        if (contenitore) {
+            renderizzaElencoFlotta(contenitore, veicoliAggiornati, elencoConducentiFlottaCorrente);
+        }
+    } catch (err) {
+        console.error(err);
+        btnDisp.disabled = false;
+        btnDisp.textContent = nuovoStatoDisponibile ? "ATTIVA" : "FUORI SERVIZIO";
+    }
+}
+
+async function eliminaVeicoloFlotta(targa, btnElimina) {
+    if (btnElimina) {
+        btnElimina.disabled = true;
+        btnElimina.textContent = "...";
+    }
 
     const token = localStorage.getItem('driverbutler_auth_token');
     const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
@@ -2711,14 +2856,11 @@ async function eliminaVeicoloFlotta(targa, card, btnConferma) {
         });
 
         if (res.ok) {
-            card.remove();
-            const cacheAttuale = leggiCachePartner('flotta');
-            if (Array.isArray(cacheAttuale)) {
-                salvaCachePartner('flotta', cacheAttuale.filter(v => v.targa !== targa));
-            }
+            const veicoliAggiornati = elencoVeicoliFlottaCorrente.filter(v => v.targa !== targa);
+            salvaCachePartner('flotta', { veicoli: veicoliAggiornati, conducenti: elencoConducentiFlottaCorrente });
             const contenitore = document.getElementById('sezione_elenco_veicoli');
-            if (contenitore && contenitore.children.length === 0) {
-                contenitore.innerHTML = '<div class="msg-lista-info">Nessun veicolo presente nella flotta.</div>';
+            if (contenitore) {
+                renderizzaElencoFlotta(contenitore, veicoliAggiornati, elencoConducentiFlottaCorrente);
             }
             return;
         }
@@ -2726,20 +2868,34 @@ async function eliminaVeicoloFlotta(targa, card, btnConferma) {
         console.error(err);
     }
 
-    btnConferma.disabled = false;
-    btnConferma.textContent = "SI";
+    if (btnElimina) {
+        btnElimina.disabled = false;
+        btnElimina.textContent = "ELIMINA VEICOLO";
+    }
 }
 
-function generaCardVeicolo(modello, posti, targa) {
+function generaCardVeicolo(veicolo, conducentiDisponibili, isAperta = false) {
     const contenitore = document.getElementById('sezione_elenco_veicoli');
     const template = document.getElementById('template_card_veicolo');
     if (!contenitore || !template) return;
 
+    const { modello, posti, targa } = veicolo;
+    const isDisponibile = veicolo.disponibile !== false;
+    const codiceFisso = veicolo.codice_conducente_fisso || '';
+
     const clone = template.content.cloneNode(true);
     const card = clone.querySelector('.card-bacheca-minimal');
-    
+    if (isAperta) card.classList.add('aperta');
+
     card.setAttribute('data-targa', targa);
-    clone.querySelector('[data-bind="modello"]').textContent = modello;
+
+    const spanModello = clone.querySelector('[data-bind="modello"]');
+    spanModello.textContent = modello;
+    if (!isDisponibile) {
+        spanModello.classList.remove('bacheca-data-evidenziata');
+        spanModello.classList.add('bacheca-data-scadenza');
+    }
+
     clone.querySelector('[data-bind="targa"]').textContent = targa;
 
     const spanPosti = clone.querySelector('[data-bind="posti"]');
@@ -2748,14 +2904,83 @@ function generaCardVeicolo(modello, posti, targa) {
         spanPosti.classList.remove('hidden');
     }
 
+    const badgeStato = clone.querySelector('[data-bind="badge_stato_veicolo"]');
+    if (badgeStato) {
+        badgeStato.textContent = isDisponibile ? 'DISPONIBILE' : 'NON DISPONIBILE';
+    }
+
+    const conducenteTrovato = codiceFisso
+        ? elencoConducentiFlottaCorrente.find(c => c.codice === codiceFisso)
+        : null;
+    const testoConducente = codiceFisso
+        ? `FISSO (${(conducenteTrovato ? conducenteTrovato.label : codiceFisso).toUpperCase()})`
+        : 'LIBERO (TURNAZIONE)';
+
+    const spanConducenteSintesi = clone.querySelector('[data-bind="conducente_sintesi"]');
+    if (spanConducenteSintesi) {
+        spanConducenteSintesi.textContent = testoConducente;
+    }
+
     clone.querySelector('[data-bind-action="toggle"]').onclick = function() {
         card.classList.toggle('aperta');
     };
 
-    const btnConferma = clone.querySelector('[data-bind-action="conferma_elimina"]');
-    btnConferma.onclick = function() {
-        eliminaVeicoloFlotta(targa, card, btnConferma);
-    };
+    const selectConducente = clone.querySelector('[data-bind="select_conducente"]');
+    if (selectConducente) {
+        const optLibero = document.createElement('option');
+        optLibero.value = '';
+        optLibero.textContent = 'Libero (Turnazione)';
+        if (!codiceFisso) optLibero.selected = true;
+        selectConducente.appendChild(optLibero);
+
+        conducentiDisponibili.forEach(c => {
+            const opt = document.createElement('option');
+            opt.value = c.codice;
+            opt.textContent = `Fisso (${c.label})`;
+            if (codiceFisso === c.codice) opt.selected = true;
+            selectConducente.appendChild(opt);
+        });
+
+        if (codiceFisso && !conducentiDisponibili.some(c => c.codice === codiceFisso)) {
+            const optExtra = document.createElement('option');
+            optExtra.value = codiceFisso;
+            optExtra.textContent = `Fisso (${conducenteTrovato ? conducenteTrovato.label : codiceFisso})`;
+            optExtra.selected = true;
+            selectConducente.appendChild(optExtra);
+        }
+
+        selectConducente.disabled = !isDisponibile;
+
+        selectConducente.addEventListener('change', function() {
+            const codiceScelto = this.value;
+            const conducenteObj = codiceScelto
+                ? elencoConducentiFlottaCorrente.find(c => c.codice === codiceScelto) || null
+                : null;
+            aggiornaConducenteFissoVeicolo(targa, conducenteObj, selectConducente);
+        });
+    }
+
+    const btnDisp = clone.querySelector('[data-bind-action="toggle_disponibilita"]');
+    if (btnDisp) {
+        btnDisp.textContent = isDisponibile ? 'FUORI SERVIZIO' : 'ATTIVA';
+        btnDisp.onclick = function() {
+            const messaggio = isDisponibile
+                ? 'Vuoi davvero mettere fuori servizio questo veicolo?'
+                : 'Vuoi davvero riattivare questo veicolo?';
+            mostraModaleConfermaFlotta(messaggio, () => {
+                aggiornaDisponibilitaVeicolo(targa, !isDisponibile, btnDisp);
+            });
+        };
+    }
+
+    const btnElimina = clone.querySelector('[data-bind-action="elimina_veicolo"]');
+    if (btnElimina) {
+        btnElimina.onclick = function() {
+            mostraModaleConfermaFlotta('Vuoi davvero eliminare questo veicolo dalla flotta?', () => {
+                eliminaVeicoloFlotta(targa, btnElimina);
+            });
+        };
+    }
 
     contenitore.appendChild(clone);
 }
@@ -3434,19 +3659,57 @@ async function accettaCorsa(codice, bottone) {
         const codicePartner = contesto.codicePartnerAzienda;
         const idPartnerTarget = contesto.idPartnerAzienda;
 
-        const conducentiAbilitati = await recuperaConducentiAbilitatiAzienda(token, idPartnerTarget);
-        const payloadAccettazione = conducentiAbilitati.length === 1
+        const [conducentiAbilitati, flottaRes, corsaRes] = await Promise.all([
+            recuperaConducentiAbilitatiAzienda(token, idPartnerTarget),
+            fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/veicoli_flotta?id_partner=eq.${idPartnerTarget}`, {
+                headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
+            }),
+            fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/prenotazioni?codice_prenotazione=eq.${encodeURIComponent(codice)}&select=vettura_selezionata,passeggeri`, {
+                headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
+            })
+        ]);
+
+        const tuttiVeicoli = flottaRes.ok ? await flottaRes.json() : [];
+        const corsaInfoArr = corsaRes.ok ? await corsaRes.json() : [];
+        const corsaInfo = corsaInfoArr.length > 0 ? corsaInfoArr[0] : null;
+
+        const veicoliCompatibili = corsaInfo
+            ? tuttiVeicoli.filter(v => isVeicoloCompatibileServizio(v, corsaInfo))
+            : [];
+
+        let veicoloAuto = null;
+        let conducenteAuto = null;
+
+        if (veicoliCompatibili.length === 1) {
+            const vUnico = veicoliCompatibili[0];
+            if (vUnico.codice_conducente_fisso) {
+                const condFisso = conducentiAbilitati.find(c => c.codice === vUnico.codice_conducente_fisso);
+                if (condFisso) {
+                    veicoloAuto = vUnico;
+                    conducenteAuto = condFisso;
+                }
+            } else if (conducentiAbilitati.length === 1) {
+                veicoloAuto = vUnico;
+                conducenteAuto = conducentiAbilitati[0];
+            }
+        }
+
+        const payloadAccettazione = (veicoloAuto && conducenteAuto)
             ? {
                 stato: "ASSEGNATO",
                 codice_partner_assegnato: codicePartner,
                 id_partner: idPartnerTarget,
-                codice_autista_assegnato: conducentiAbilitati[0].codice,
-                id_dipendente: conducentiAbilitati[0].id_dipendente
+                targa_assegnata: veicoloAuto.targa,
+                modello_veicolo_assegnato: veicoloAuto.modello,
+                codice_autista_assegnato: conducenteAuto.codice,
+                id_dipendente: conducenteAuto.id_dipendente
             }
             : {
                 stato: "CONFERMATO",
                 codice_partner_assegnato: codicePartner,
                 id_partner: idPartnerTarget,
+                targa_assegnata: null,
+                modello_veicolo_assegnato: null,
                 codice_autista_assegnato: null,
                 id_dipendente: null
             };
@@ -4230,8 +4493,18 @@ function aggiornaUISelezioneData() {
     testoData.textContent = dataCalendarioAttuale.toLocaleDateString('it-IT', opzioni);
 }
 
-function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDisponibili, dataQuery, token, chiaveAnon, mappaStoricoConducenti = {}) {
+function isVeicoloCompatibileServizio(veicolo, servizio) {
+    if (!veicolo || veicolo.disponibile === false) return false;
+    if (veicolo.modello !== servizio.vettura_selezionata) return false;
+    if (veicolo.modello === 'CLASSE V' && (veicolo.posti || 0) < (servizio.passeggeri || 1)) {
+        return false;
+    }
+    return true;
+}
+
+function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDisponibili, dataQuery, token, chiaveAnon, mappaStoricoConducenti = {}, veicoliFlotta = []) {
     const listaTotali = Array.isArray(serviziTotali) ? serviziTotali : [];
+    const listaVeicoli = Array.isArray(veicoliFlotta) ? veicoliFlotta : [];
     const serviziAttivi = listaTotali.filter(s => !['COMPLETATO', 'NO_SHOW', 'ANNULLATO'].includes(s.stato));
     const serviziCompletati = listaTotali.filter(s => ['COMPLETATO', 'NO_SHOW'].includes(s.stato));
     const serviziAnnullati = listaTotali.filter(s => s.stato === 'ANNULLATO');
@@ -4262,21 +4535,21 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
             btnCalAttivi.onclick = function() {
                 this.blur();
                 schedaCalendarioAttiva = 'attivi';
-                renderizzaElencoCalendario(contenitore, listaTotali, conducentiDisponibili, dataQuery, token, chiaveAnon, mappaStoricoConducenti);
+                renderizzaElencoCalendario(contenitore, listaTotali, conducentiDisponibili, dataQuery, token, chiaveAnon, mappaStoricoConducenti, listaVeicoli);
             };
         }
         if (btnCalCompletati) {
             btnCalCompletati.onclick = function() {
                 this.blur();
                 schedaCalendarioAttiva = 'completati';
-                renderizzaElencoCalendario(contenitore, listaTotali, conducentiDisponibili, dataQuery, token, chiaveAnon, mappaStoricoConducenti);
+                renderizzaElencoCalendario(contenitore, listaTotali, conducentiDisponibili, dataQuery, token, chiaveAnon, mappaStoricoConducenti, listaVeicoli);
             };
         }
         if (btnCalAnnullati) {
             btnCalAnnullati.onclick = function() {
                 this.blur();
                 schedaCalendarioAttiva = 'annullati';
-                renderizzaElencoCalendario(contenitore, listaTotali, conducentiDisponibili, dataQuery, token, chiaveAnon, mappaStoricoConducenti);
+                renderizzaElencoCalendario(contenitore, listaTotali, conducentiDisponibili, dataQuery, token, chiaveAnon, mappaStoricoConducenti, listaVeicoli);
             };
         }
     }
@@ -4307,6 +4580,24 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
     const template = document.getElementById('template_calendario_card');
     if (!template) return;
 
+    const oggiItalia = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' });
+    const targheImpegnateDaSospesiOggi = new Set();
+    if (dataQuery === oggiItalia) {
+        const codiciAttiviSet = new Set(conducentiDisponibili.map(c => c.codice));
+        serviziAttivi.forEach(s => {
+            if (s.targa_assegnata && s.codice_autista_assegnato && !codiciAttiviSet.has(s.codice_autista_assegnato)) {
+                targheImpegnateDaSospesiOggi.add(s.targa_assegnata);
+            }
+        });
+    }
+
+    const mappaVeicoloPerAutistaFisso = {};
+    listaVeicoli.forEach(v => {
+        if (v.codice_conducente_fisso) {
+            mappaVeicoloPerAutistaFisso[v.codice_conducente_fisso] = v;
+        }
+    });
+
     const statiOperativiCal = {
         ASSEGNATO: 'ASSEGNATO',
         IN_STRADA: 'IN STRADA',
@@ -4319,7 +4610,7 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
     servizi.forEach(servizio => {
         const isAnnullato = servizio.stato === 'ANNULLATO';
         const isNoShow = servizio.stato === 'NO_SHOW';
-        const isAssegnato = !!statiOperativiCal[servizio.stato] && !!servizio.codice_autista_assegnato;
+        const isAssegnato = !!statiOperativiCal[servizio.stato] && !!servizio.codice_autista_assegnato && !!servizio.targa_assegnata;
         
         const clone = template.content.cloneNode(true);
         const card = clone.querySelector('.card-bacheca-minimal');
@@ -4515,104 +4806,179 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
                 clone.querySelector('[data-bind="prezzo_dettaglio"]').textContent = `${importoFormattato} €`;
             }
 
+        const selectVeicolo = clone.querySelector('[data-bind="select_veicolo"]');
         const selectAutista = clone.querySelector('[data-bind="select_autista"]');
         const msgAssegnazione = clone.querySelector('[data-bind="msg_assegnazione"]');
 
-        if (selectAutista) {
-            if (['ANNULLATO', 'IN_STRADA', 'SUL_POSTO', 'A_BORDO', 'COMPLETATO', 'NO_SHOW'].includes(servizio.stato)) {
-                selectAutista.disabled = true;
-            }
-            const optDefault = document.createElement('option');
-            optDefault.value = '';
-            optDefault.disabled = true;
-            optDefault.textContent = 'Seleziona autista...';
-            if (!servizio.codice_autista_assegnato) {
-                optDefault.selected = true;
-            }
-            selectAutista.appendChild(optDefault);
+        if (selectVeicolo && selectAutista) {
+            const servizioBloccato = ['ANNULLATO', 'IN_STRADA', 'SUL_POSTO', 'A_BORDO', 'COMPLETATO', 'NO_SHOW'].includes(servizio.stato);
 
-            conducentiDisponibili.forEach(c => {
-                const opt = document.createElement('option');
-                opt.value = c.codice;
-                opt.textContent = c.label;
-                if (servizio.codice_autista_assegnato === c.codice) {
-                    opt.selected = true;
-                }
-                selectAutista.appendChild(opt);
+            const veicoliCompatibili = listaVeicoli.filter(v => {
+                if (!isVeicoloCompatibileServizio(v, servizio)) return false;
+                if (targheImpegnateDaSospesiOggi.has(v.targa) && servizio.targa_assegnata !== v.targa) return false;
+                return true;
             });
 
-            if (servizio.codice_autista_assegnato && !conducentiDisponibili.some(c => c.codice === servizio.codice_autista_assegnato)) {
-                const optStorico = document.createElement('option');
-                optStorico.value = servizio.codice_autista_assegnato;
-                optStorico.textContent = mappaStoricoConducenti[servizio.codice_autista_assegnato] || `${servizio.codice_autista_assegnato} (Sospeso)`;
-                optStorico.selected = true;
-                selectAutista.appendChild(optStorico);
-            }
+            const conducentiCompatibili = conducentiDisponibili.filter(c => {
+                const vFisso = mappaVeicoloPerAutistaFisso[c.codice];
+                if (!vFisso) return true;
+                if (!isVeicoloCompatibileServizio(vFisso, servizio)) return false;
+                if (targheImpegnateDaSospesiOggi.has(vFisso.targa) && servizio.targa_assegnata !== vFisso.targa) return false;
+                return true;
+            });
 
-            let valorePrecedenteAutista = servizio.codice_autista_assegnato || '';
+            const popolaOpzioniVeicolo = (soloTurnazione = false) => {
+                const valCorrente = selectVeicolo.value;
+                selectVeicolo.innerHTML = '';
+                const optDefV = document.createElement('option');
+                optDefV.value = '';
+                optDefV.disabled = true;
+                optDefV.textContent = 'Seleziona veicolo...';
+                if (!valCorrente) optDefV.selected = true;
+                selectVeicolo.appendChild(optDefV);
 
-            selectAutista.addEventListener('change', async function() {
-                const codiceScelto = this.value;
-                if (!codiceScelto) return;
+                veicoliCompatibili.forEach(v => {
+                    if (soloTurnazione && v.codice_conducente_fisso) return;
+                    const opt = document.createElement('option');
+                    opt.value = v.targa;
+                    const condFisso = v.codice_conducente_fisso ? conducentiDisponibili.find(c => c.codice === v.codice_conducente_fisso) : null;
+                    const suffisso = v.codice_conducente_fisso ? `Fisso: ${condFisso ? condFisso.label : v.codice_conducente_fisso}` : 'Turnazione';
+                    opt.textContent = `${v.modello} - ${v.targa} (${suffisso})`;
+                    if (valCorrente === v.targa) opt.selected = true;
+                    selectVeicolo.appendChild(opt);
+                });
 
-                const conducenteScelto = conducentiDisponibili.find(c => c.codice === codiceScelto);
-                if (!conducenteScelto) return;
+                if (valCorrente && !Array.from(selectVeicolo.options).some(o => o.value === valCorrente)) {
+                    const vStorico = listaVeicoli.find(v => v.targa === valCorrente);
+                    const optStor = document.createElement('option');
+                    optStor.value = valCorrente;
+                    optStor.textContent = vStorico ? `${vStorico.modello} - ${vStorico.targa}` : `${servizio.modello_veicolo_assegnato || servizio.vettura_selezionata || ''} - ${valCorrente}`.trim();
+                    optStor.selected = true;
+                    selectVeicolo.appendChild(optStor);
+                }
+            };
 
+            const popolaOpzioniAutista = (soloTurnazione = false) => {
+                const valCorrente = selectAutista.value;
+                selectAutista.innerHTML = '';
+                const optDefA = document.createElement('option');
+                optDefA.value = '';
+                optDefA.disabled = true;
+                optDefA.textContent = 'Seleziona autista...';
+                if (!valCorrente) optDefA.selected = true;
+                selectAutista.appendChild(optDefA);
+
+                conducentiCompatibili.forEach(c => {
+                    if (soloTurnazione && mappaVeicoloPerAutistaFisso[c.codice]) return;
+                    const opt = document.createElement('option');
+                    opt.value = c.codice;
+                    opt.textContent = c.label;
+                    if (valCorrente === c.codice) opt.selected = true;
+                    selectAutista.appendChild(opt);
+                });
+
+                if (valCorrente && !Array.from(selectAutista.options).some(o => o.value === valCorrente)) {
+                    const optStorA = document.createElement('option');
+                    optStorA.value = valCorrente;
+                    optStorA.textContent = mappaStoricoConducenti[valCorrente] || `${valCorrente} (Sospeso)`;
+                    optStorA.selected = true;
+                    selectAutista.appendChild(optStorA);
+                }
+            };
+
+            const veicoloIniziale = servizio.targa_assegnata ? listaVeicoli.find(v => v.targa === servizio.targa_assegnata) : null;
+            const autistaInizialeHaFisso = !!(servizio.codice_autista_assegnato && mappaVeicoloPerAutistaFisso[servizio.codice_autista_assegnato]);
+            const veicoloInizialeHaFisso = !!(veicoloIniziale && veicoloIniziale.codice_conducente_fisso);
+
+            popolaOpzioniVeicolo(!!(servizio.codice_autista_assegnato && !autistaInizialeHaFisso));
+            popolaOpzioniAutista(!!(servizio.targa_assegnata && !veicoloInizialeHaFisso));
+
+            if (servizio.targa_assegnata) selectVeicolo.value = servizio.targa_assegnata;
+            if (servizio.codice_autista_assegnato) selectAutista.value = servizio.codice_autista_assegnato;
+
+            selectVeicolo.disabled = servizioBloccato || autistaInizialeHaFisso;
+            selectAutista.disabled = servizioBloccato || veicoloInizialeHaFisso;
+
+            let prevTarga = servizio.targa_assegnata || '';
+            let prevAutista = servizio.codice_autista_assegnato || '';
+
+            const salvaAssegnazioneCalendario = async (nuovaTarga, nuovoModello, nuovoCodiceAutista, nuovoIdDipendente) => {
+                const completo = !!(nuovaTarga && nuovoCodiceAutista);
+                const nuovoStato = completo ? 'ASSEGNATO' : 'CONFERMATO';
+                selectVeicolo.disabled = true;
                 selectAutista.disabled = true;
                 if (msgAssegnazione) {
-                    msgAssegnazione.textContent = 'Assegnazione in corso...';
+                    msgAssegnazione.textContent = 'Aggiornamento in corso...';
                     msgAssegnazione.classList.add('messaggio-neutro', 'mostra');
                 }
-
                 try {
                     const patchRes = await fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/prenotazioni?codice_prenotazione=eq.${encodeURIComponent(servizio.codice_prenotazione)}`, {
                         method: 'PATCH',
-                        headers: {
-                            'apikey': chiaveAnon,
-                            'Authorization': 'Bearer ' + token,
-                            'Content-Type': 'application/json',
-                            'Prefer': 'return=minimal'
-                        },
-                        body: JSON.stringify({
-                            stato: 'ASSEGNATO',
-                            codice_autista_assegnato: conducenteScelto.codice,
-                            id_dipendente: conducenteScelto.id_dipendente
-                        })
+                        headers: { 'apikey': chiaveAnon, 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json', 'Prefer': 'return=minimal' },
+                        body: JSON.stringify({ stato: nuovoStato, targa_assegnata: nuovaTarga || null, modello_veicolo_assegnato: nuovoModello || null, codice_autista_assegnato: nuovoCodiceAutista || null, id_dipendente: nuovoIdDipendente || null })
                     });
-
                     if (!patchRes.ok) throw new Error('Errore assegnazione');
-
-                    valorePrecedenteAutista = conducenteScelto.codice;
-                    servizio.stato = 'ASSEGNATO';
-                    servizio.codice_autista_assegnato = conducenteScelto.codice;
-                    servizio.id_dipendente = conducenteScelto.id_dipendente;
-                    salvaCachePartner(`cal_${dataQuery}`, {
-                        servizi: servizi,
-                        conducenti: conducentiDisponibili,
-                        storico: mappaStoricoConducenti
-                    });
-
-                    badgeStato.textContent = 'ASSEGNATO';
-                    badgeStato.classList.remove('cal-stato-da-assegnare');
-                    badgeStato.classList.add('cal-stato-assegnato');
-
+                    prevTarga = nuovaTarga || '';
+                    prevAutista = nuovoCodiceAutista || '';
+                    servizio.stato = nuovoStato;
+                    servizio.targa_assegnata = nuovaTarga || null;
+                    servizio.modello_veicolo_assegnato = nuovoModello || null;
+                    servizio.codice_autista_assegnato = nuovoCodiceAutista || null;
+                    servizio.id_dipendente = nuovoIdDipendente || null;
+                    salvaCachePartner(`cal_${dataQuery}`, { servizi: listaTotali, conducenti: conducentiDisponibili, storico: mappaStoricoConducenti, veicoli: listaVeicoli });
+                    badgeStato.textContent = completo ? 'ASSEGNATO' : 'DA ASSEGNARE';
+                    badgeStato.classList.toggle('cal-stato-assegnare', completo);
+                    badgeStato.classList.toggle('cal-stato-da-assegnare', !completo);
                     if (msgAssegnazione) {
-                        msgAssegnazione.textContent = 'Autista assegnato!';
+                        msgAssegnazione.textContent = completo ? 'Servizio assegnato!' : 'Veicolo impostato, seleziona autista.';
                         msgAssegnazione.classList.add('messaggio-neutro', 'mostra');
-                        setTimeout(() => {
-                            msgAssegnazione.classList.remove('mostra', 'messaggio-neutro');
-                            msgAssegnazione.textContent = '';
-                        }, 3000);
+                        setTimeout(() => { msgAssegnazione.classList.remove('mostra', 'messaggio-neutro'); msgAssegnazione.textContent = ''; }, 3000);
                     }
                 } catch (err) {
-                    selectAutista.value = valorePrecedenteAutista;
+                    selectVeicolo.value = prevTarga;
+                    selectAutista.value = prevAutista;
                     if (msgAssegnazione) {
                         msgAssegnazione.classList.remove('messaggio-neutro');
                         msgAssegnazione.textContent = "Errore durante l'assegnazione. Riprova.";
                         msgAssegnazione.classList.add('mostra');
                     }
                 } finally {
-                    selectAutista.disabled = false;
+                    const vAttuale = listaVeicoli.find(v => v.targa === selectVeicolo.value);
+                    selectAutista.disabled = !!(vAttuale && vAttuale.codice_conducente_fisso);
+                    selectVeicolo.disabled = !!(selectAutista.value && mappaVeicoloPerAutistaFisso[selectAutista.value]);
+                }
+            };
+
+            selectVeicolo.addEventListener('change', async function() {
+                const veicoloScelto = listaVeicoli.find(v => v.targa === this.value);
+                if (!veicoloScelto) return;
+                if (veicoloScelto.codice_conducente_fisso) {
+                    const condFisso = conducentiDisponibili.find(c => c.codice === veicoloScelto.codice_conducente_fisso);
+                    if (!condFisso) return;
+                    popolaOpzioniAutista(false);
+                    selectAutista.value = condFisso.codice;
+                    await salvaAssegnazioneCalendario(veicoloScelto.targa, veicoloScelto.modello, condFisso.codice, condFisso.id_dipendente);
+                } else {
+                    popolaOpzioniAutista(true);
+                    const autistaAttuale = conducentiDisponibili.find(c => c.codice === selectAutista.value && !mappaVeicoloPerAutistaFisso[c.codice]);
+                    if (!autistaAttuale) selectAutista.value = '';
+                    await salvaAssegnazioneCalendario(veicoloScelto.targa, veicoloScelto.modello, autistaAttuale ? autistaAttuale.codice : null, autistaAttuale ? autistaAttuale.id_dipendente : null);
+                }
+            });
+
+            selectAutista.addEventListener('change', async function() {
+                const conducenteScelto = conducentiDisponibili.find(c => c.codice === this.value);
+                if (!conducenteScelto) return;
+                const veicoloFisso = mappaVeicoloPerAutistaFisso[conducenteScelto.codice];
+                if (veicoloFisso) {
+                    popolaOpzioniVeicolo(false);
+                    selectVeicolo.value = veicoloFisso.targa;
+                    await salvaAssegnazioneCalendario(veicoloFisso.targa, veicoloFisso.modello, conducenteScelto.codice, conducenteScelto.id_dipendente);
+                } else {
+                    popolaOpzioniVeicolo(true);
+                    const veicoloAttuale = veicoliCompatibili.find(v => v.targa === selectVeicolo.value && !v.codice_conducente_fisso);
+                    if (!veicoloAttuale) selectVeicolo.value = '';
+                    await salvaAssegnazioneCalendario(veicoloAttuale ? veicoloAttuale.targa : null, veicoloAttuale ? veicoloAttuale.modello : null, conducenteScelto.codice, conducenteScelto.id_dipendente);
                 }
             });
         }
@@ -4635,7 +5001,7 @@ async function caricaServiziCalendario(silenzioso = false) {
     const cacheCal = leggiCachePartner(`cal_${dataQuery}`);
     if (!silenzioso) {
         if (cacheCal && Array.isArray(cacheCal.servizi)) {
-            renderizzaElencoCalendario(contenitore, cacheCal.servizi, cacheCal.conducenti || [], dataQuery, localStorage.getItem('driverbutler_auth_token'), chiaveAnon, cacheCal.storico || {});
+            renderizzaElencoCalendario(contenitore, cacheCal.servizi, cacheCal.conducenti || [], dataQuery, localStorage.getItem('driverbutler_auth_token'), chiaveAnon, cacheCal.storico || {}, cacheCal.veicoli || []);
         } else {
             const boxFiltroCal = document.getElementById('box_filtro_calendario');
             if (boxFiltroCal) boxFiltroCal.classList.add('hidden');
@@ -4657,7 +5023,7 @@ async function caricaServiziCalendario(silenzioso = false) {
         if (!contesto) throw new Error("Errore partner");
         const codicePartner = contesto.codicePartnerAzienda;
 
-        const [res, conducentiDisponibili, tuttiDipRes, prtStoricoRes] = await Promise.all([
+        const [res, conducentiDisponibili, tuttiDipRes, prtStoricoRes, flottaRes] = await Promise.all([
             fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/prenotazioni?codice_partner_assegnato=eq.${codicePartner}&data_partenza=eq.${dataQuery}&order=ora_partenza.asc`, {
                 headers: {
                     "apikey": chiaveAnon,
@@ -4676,6 +5042,12 @@ async function caricaServiziCalendario(silenzioso = false) {
                     "apikey": chiaveAnon,
                     "Authorization": "Bearer " + token
                 }
+            }),
+            fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/veicoli_flotta?id_partner=eq.${contesto.idPartnerAzienda}`, {
+                headers: {
+                    "apikey": chiaveAnon,
+                    "Authorization": "Bearer " + token
+                }
             })
         ]);
         
@@ -4683,6 +5055,7 @@ async function caricaServiziCalendario(silenzioso = false) {
         const servizi = await res.json();
         const tuttiDip = tuttiDipRes.ok ? await tuttiDipRes.json() : [];
         const prtStorico = prtStoricoRes.ok ? await prtStoricoRes.json() : [];
+        const veicoliFlotta = flottaRes.ok ? await flottaRes.json() : [];
 
         const isStopQualita = (rec) => {
             if (!rec) return false;
@@ -4713,12 +5086,13 @@ async function caricaServiziCalendario(silenzioso = false) {
         const nuovoPayloadCal = {
             servizi: servizi,
             conducenti: conducentiDisponibili,
-            storico: mappaStoricoConducenti
+            storico: mappaStoricoConducenti,
+            veicoli: veicoliFlotta
         };
 
         if (JSON.stringify(nuovoPayloadCal) !== JSON.stringify(cacheCal)) {
             salvaCachePartner(`cal_${dataQuery}`, nuovoPayloadCal);
-            renderizzaElencoCalendario(contenitore, servizi, conducentiDisponibili, dataQuery, token, chiaveAnon, mappaStoricoConducenti);
+            renderizzaElencoCalendario(contenitore, servizi, conducentiDisponibili, dataQuery, token, chiaveAnon, mappaStoricoConducenti, veicoliFlotta);
         }
         
     } catch (errore) {
@@ -6795,6 +7169,14 @@ function renderizzaElencoMieiServizi(contenitore, serviziTotali, dataQuery) {
             clone.querySelector('[data-bind="durata"]').textContent = servizio.ore ? `${servizio.ore} Ore` : '-';
         }
         clone.querySelector('[data-bind="vettura_full"]').textContent = vetturaPulita;
+
+        const blockVeicoloAss = clone.querySelector('[data-bind-container="veicolo_assegnato_block"]');
+        const spanVeicoloAss = clone.querySelector('[data-bind="veicolo_assegnato_full"]');
+        if (servizio.targa_assegnata && blockVeicoloAss && spanVeicoloAss) {
+            const modAss = servizio.modello_veicolo_assegnato || vetturaPulita;
+            spanVeicoloAss.textContent = modAss ? `${modAss} - ${servizio.targa_assegnata}` : servizio.targa_assegnata;
+            blockVeicoloAss.classList.remove('hidden');
+        }
 
         let dataEstesa = dataQuery;
         if (servizio.data_partenza) {

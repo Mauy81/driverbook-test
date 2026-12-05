@@ -99,6 +99,13 @@
                             <span data-bind="targa"></span>
                             <span data-bind="posti" class="hidden"></span>
                         </div>
+                        <div class="bacheca-prezzo-sintesi">
+                            <span class="cal-badge-stato cal-stato-da-assegnare" data-bind="badge_stato_veicolo"></span>
+                        </div>
+                    </div>
+                    <div class="calendario-riga-indirizzo">
+                        <span class="bacheca-label-indirizzo">CONDUCENTE:</span>
+                        <span class="bacheca-valore-indirizzo" data-bind="conducente_sintesi"></span>
                     </div>
                 </div>
                 <svg class="icona-tendina-mini" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
@@ -106,10 +113,15 @@
 
             <div class="bacheca-body-dettaglio">
                 <div class="checkout-style-block margine-bacheca-dettaglio">
-                    <div class="checkout-style-value">Vuoi eliminare questo veicolo dalla flotta?</div>
-                    <div class="margine-bottoni-dettaglio">
-                        <button type="button" data-bind-action="conferma_elimina" class="btn btn-compatto testo-piccolo">SI</button>
+                    <div class="bacheca-sezione-titolo">CONDUCENTE</div>
+                    <div class="checkout-style-row">
+                        <select class="input" data-bind="select_conducente" data-no-dirty="true"></select>
                     </div>
+                </div>
+
+                <div class="btn-coppia-compatta">
+                    <button type="button" data-bind-action="toggle_disponibilita" class="btn btn-compatto testo-piccolo"></button>
+                    <button type="button" data-bind-action="elimina_veicolo" class="btn btn-compatto testo-piccolo">ELIMINA VEICOLO</button>
                 </div>
             </div>
         </div>

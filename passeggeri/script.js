@@ -4114,7 +4114,7 @@ async function caricaViaggiProgrammati(silenzioso = false) {
             if (!res.ok) throw new Error("Errore lettura viaggi");
             viaggi = await res.json();
 
-            if (viaggi.some(v => ['ASSEGNATO', 'IN_STRADA', 'SUL_POSTO', 'A_BORDO'].includes(v.stato))) {
+            if (viaggi.some(v => ['ASSEGNATO', 'IN_STRADA', 'SUL_POSTO', 'A_BORDO'].includes(v.stato) || v.notifica_autista_inviata === true)) {
                 try {
                     const autistiRes = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/rpc/get_dati_autista_prenotazione", {
                         method: "POST",
@@ -4154,13 +4154,14 @@ async function caricaViaggiProgrammati(silenzioso = false) {
         viaggi.forEach(viaggio => {
             mappaViaggiProgrammati[viaggio.codice_prenotazione] = viaggio;
 
+            const isAssegnatoVisibile = ['ASSEGNATO', 'IN_STRADA', 'SUL_POSTO', 'A_BORDO'].includes(viaggio.stato) || viaggio.notifica_autista_inviata === true;
             let classeBadge = 'badge-attesa';
             let testoStato = dict.js_stato_in_attesa || 'IN ATTESA DI ASSEGNAZIONE';
             
-            if (viaggio.stato === 'CONFERMATO') {
+            if (viaggio.stato === 'CONFERMATO' && !viaggio.notifica_autista_inviata) {
                 classeBadge = 'badge-confermato';
                 testoStato = dict.js_stato_confermato || 'VIAGGIO CONFERMATO';
-            } else if (viaggio.stato === 'ASSEGNATO') {
+            } else if (viaggio.stato === 'ASSEGNATO' || (viaggio.stato === 'CONFERMATO' && viaggio.notifica_autista_inviata)) {
                 classeBadge = 'badge-assegnato';
                 testoStato = dict.js_stato_assegnato || 'AUTISTA ASSEGNATO';
             } else if (viaggio.stato === 'IN_STRADA') {
@@ -4174,7 +4175,7 @@ async function caricaViaggiProgrammati(silenzioso = false) {
                 testoStato = dict.js_stato_a_bordo || 'VIAGGIO IN CORSO';
             }
 
-            const htmlLimbo = (viaggio.stato === 'IN_ATTESA' || viaggio.stato === 'CONFERMATO') ? `
+            const htmlLimbo = !isAssegnatoVisibile ? `
                 <div class="viaggio-limbo-box">
                     ${dict.js_limbo_info || 'Nei servizi NCC, le assegnazioni definitive per i viaggi programmati avvengono solitamente nei giorni precedenti la partenza, in base alla pianificazione logistica dei turni. Riceverai una notifica immediata non appena il tuo autista prenderà in carico la corsa.'}
                 </div>
@@ -4270,10 +4271,11 @@ async function caricaViaggiProgrammati(silenzioso = false) {
             let noteServizio = (viaggio.note_servizio && viaggio.note_servizio.trim() !== '') ? viaggio.note_servizio : (dict.js_nessuna_nota || "Nessuna nota o richiesta particolare inserita.");
 
             let bloccoAutistaHtml = "";
-            if (['ASSEGNATO', 'IN_STRADA', 'SUL_POSTO', 'A_BORDO'].includes(viaggio.stato)) {
+            if (isAssegnatoVisibile) {
                 const infoAutista = mappaAutisti[viaggio.codice_prenotazione] || {};
                 const nomeAutista = infoAutista.nome_cognome || "-";
                 const telAutista = infoAutista.telefono || "";
+                const veicoloAutista = infoAutista.veicolo_targa || "-";
                 const telAutistaHtml = telAutista
                     ? `<span data-action="contatta_autista" data-tel="${telAutista}" class="link-navigatore">${telAutista}</span>`
                     : "-";
@@ -4288,6 +4290,10 @@ async function caricaViaggiProgrammati(silenzioso = false) {
                         <div class="checkout-style-row">
                             <span class="checkout-style-label">${dict.lbl_tel_autista || 'Telefono Autista'}</span>
                             <span class="checkout-style-value">${telAutistaHtml}</span>
+                        </div>
+                        <div class="checkout-style-row">
+                            <span class="checkout-style-label">${dict.lbl_veicolo_assegnato || 'Veicolo Assegnato'}</span>
+                            <span class="checkout-style-value">${veicoloAutista}</span>
                         </div>
                     </div>
                 `;

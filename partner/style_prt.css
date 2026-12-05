@@ -170,6 +170,31 @@ body {
     white-space: nowrap;
 }
 
+.btn-coppia-compatta {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    width: 100%;
+    margin-top: 20px;
+}
+
+.btn-coppia-compatta .btn {
+    flex: 1;
+    max-width: 180px;
+    width: auto;
+    margin: 0 !important;
+    padding: 10px 5px;
+    white-space: nowrap;
+}
+
+@media (max-width: 450px) {
+    .btn-coppia-compatta .btn {
+        font-size: 0.68rem;
+        letter-spacing: 0.5px;
+        padding: 10px 4px;
+    }
+}
+
 .login-wrapper {
     flex-grow: 1;
     display: flex;
@@ -1678,26 +1703,30 @@ body.page-miei-servizi .login-wrapper,
     font-size: 0.70rem;
 }
 
-.page-dipendenti .bacheca-label-indirizzo {
+.page-dipendenti .bacheca-label-indirizzo,
+.page-flotta .bacheca-label-indirizzo {
     color: #aaaaaa;
     font-size: 0.70rem;
     font-weight: bold;
 }
 
-.page-dipendenti .bacheca-valore-indirizzo {
+.page-dipendenti .bacheca-valore-indirizzo,
+.page-flotta .bacheca-valore-indirizzo {
     color: #ffffff;
     font-size: 0.70rem;
     font-weight: bold;
 }
 
-.page-dipendenti .calendario-riga-indirizzo {
+.page-dipendenti .calendario-riga-indirizzo,
+.page-flotta .calendario-riga-indirizzo {
     grid-template-columns: auto 1fr;
     gap: 3px;
     align-items: center;
 }
 
 @media (max-width: 450px) {
-    .page-dipendenti .calendario-riga-indirizzo {
+    .page-dipendenti .calendario-riga-indirizzo,
+    .page-flotta .calendario-riga-indirizzo {
         grid-template-columns: auto 1fr;
     }
 }

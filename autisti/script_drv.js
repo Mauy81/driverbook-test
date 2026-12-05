@@ -3580,6 +3580,14 @@ function renderizzaElencoMieiServizi(contenitore, serviziTotali, dataQuery) {
         }
         clone.querySelector('[data-bind="vettura_full"]').textContent = vetturaPulita;
 
+        const blockVeicoloAss = clone.querySelector('[data-bind-container="veicolo_assegnato_block"]');
+        const spanVeicoloAss = clone.querySelector('[data-bind="veicolo_assegnato_full"]');
+        if (servizio.targa_assegnata && blockVeicoloAss && spanVeicoloAss) {
+            const modAss = servizio.modello_veicolo_assegnato || vetturaPulita;
+            spanVeicoloAss.textContent = modAss ? `${modAss} - ${servizio.targa_assegnata}` : servizio.targa_assegnata;
+            blockVeicoloAss.classList.remove('hidden');
+        }
+
         let dataEstesa = dataQuery;
         if (servizio.data_partenza) {
             const parti = servizio.data_partenza.split('-');
