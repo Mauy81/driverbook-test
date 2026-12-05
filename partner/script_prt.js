@@ -2284,7 +2284,8 @@ document.addEventListener("DOMContentLoaded", function() {
         }
     });
 
-    document.body.addEventListener('submit', function() {
+    document.body.addEventListener('submit', function(e) {
+        if (e.target && e.target.id === 'formRegistrazione') return;
         moduloSporco = false;
     });
 
