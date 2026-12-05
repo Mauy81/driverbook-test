@@ -3740,6 +3740,14 @@ async function accettaCorsa(codice, bottone) {
             return;
         }
 
+        if (window._canaleBachecaRealtime) {
+            window._canaleBachecaRealtime.send({
+                type: 'broadcast',
+                event: 'corsa_acquisita',
+                payload: { codice: codice }
+            }).catch(() => {});
+        }
+
         mostraModaleEsito("Servizio acquisito", "Ti è stato assegnato con successo, lo trovi nel calendario servizi.");
         
         if (document.getElementById('contenitore_bacheca')) {
@@ -4307,13 +4315,16 @@ async function avviaConnessioneRealtime(token) {
         }, 400);
     };
 
-    clientSupa.channel('bacheca-globale')
+    const canaleBacheca = clientSupa.channel('bacheca-globale')
+        .on('broadcast', { event: 'corsa_acquisita' }, aggiornaVistaAttivaPartner)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'prenotazioni' }, aggiornaVistaAttivaPartner)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'dipendenti' }, aggiornaVistaAttivaPartner)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'partner' }, aggiornaVistaAttivaPartner)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'veicoli_flotta' }, aggiornaVistaAttivaPartner)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'valutazioni_servizi' }, aggiornaVistaAttivaPartner)
         .subscribe();
+
+    window._canaleBachecaRealtime = canaleBacheca;
 }
 
 document.addEventListener("DOMContentLoaded", function() {
