@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Planning Giornaliero - DriverButler</title>
+    <link rel="stylesheet" href="style_prt.css">
+    <link rel="manifest" href="manifest_prt.json">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <link rel="apple-touch-icon" href="../logo/icona-pwa-prt.png">
+</head>
+<body class="page-planning">
+    <div id="menu-principale"></div>
+
+    <main class="login-wrapper">
+        <div class="auth-card" id="card_planning">
+            <div class="planning-header-row-top" id="header_planning_normale">
+                <h1>Planning Giornaliero</h1>
+                <button type="button" id="btn_apri_fullscreen_planning" class="btn-mini-azione">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
+                    Schermo Intero
+                </button>
+            </div>
+
+            <div class="fullscreen-toolbar">
+                <div class="fullscreen-data-titolo" id="testo_data_planning_fullscreen"></div>
+                <div class="fullscreen-azioni">
+                    <button type="button" id="btn_stampa_planning" class="btn-mini-azione">Stampa / PDF</button>
+                    <button type="button" id="btn_chiudi_fullscreen_planning" class="btn-mini-azione">Chiudi</button>
+                </div>
+            </div>
+
+            <div class="planning-legenda">
+                <span class="legenda-item"><span class="legenda-tacca-verde"></span> Assegnato / In corso</span>
+                <span class="legenda-item"><span class="legenda-tacca-rossa"></span> Completato</span>
+                <span class="legenda-item"><span class="legenda-cuscinetto"></span> +30 min cuscinetto</span>
+            </div>
+
+            <div class="planning-wrapper" id="planning_scroll_container">
+                <div class="planning-grid" id="planning_grid_content"></div>
+            </div>
+        </div>
+    </main>
+
+    <div id="bottom_bar_planning" class="bottom-bar">
+        <div class="bottom-bar-inner">
+            <div class="calendario-nav-container">
+                <button type="button" class="btn-freccia-calendario" id="btn_plan_giorno_prec">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                </button>
+                <div class="data-selezionata-container">
+                    <span id="testo_plan_data_selezionata"></span>
+                    <input type="date" id="input_data_planning" class="input-data-nascosto">
+                </div>
+                <button type="button" class="btn-freccia-calendario" id="btn_plan_giorno_succ">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                </button>
+            </div>
+            <div class="bottom-switch-row">
+                <button type="button" class="btn-bottom-view" id="btn_plan_vai_calendario">Calendario</button>
+                <button type="button" class="btn-bottom-view" id="btn_plan_vai_bacheca">
+                    <span>Bacheca</span>
+                    <span id="badge_plan_bacheca_data" class="badge-bollino-bacheca hidden">0</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script src="script_prt.js"></script>
+</body>
+</html>

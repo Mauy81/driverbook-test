@@ -43,10 +43,11 @@
                 <div id="msg_bacheca_sospesa" class="box-allerta-valutazione box-allerta-blocco hidden"></div>
 
                 <div id="box_filtro_scadenza" class="bacheca-filtro-scadenza-box hidden">
-                    <button id="btn_filtro_scadenza" type="button" class="btn-toggle-scadenza">
+                    <div id="btn_filtro_scadenza" class="btn-toggle-scadenza">
                         <span id="voce_tutte" class="toggle-scadenza-voce attivo">Tutte (0)</span>
                         <span id="voce_scadenza" class="toggle-scadenza-voce">In scadenza (0)</span>
-                    </button>
+                        <span id="voce_per_data" class="toggle-scadenza-voce">Per data (0)</span>
+                    </div>
                 </div>
 
                 <div id="lista_card_bacheca"></div>
@@ -176,7 +177,25 @@
     </main>
 
     <div id="bottom_bar_bacheca" class="bottom-bar hidden">
-        <button id="btn_segna_lette" class="btn">SEGNA TUTTE COME VISTE</button>
+        <div class="bottom-bar-inner">
+            <button id="btn_segna_lette" class="btn hidden">SEGNA TUTTE COME VISTE</button>
+            <div id="nav_data_bacheca_container" class="calendario-nav-container hidden">
+                <button type="button" class="btn-freccia-calendario" id="btn_bac_giorno_prec">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                </button>
+                <div class="data-selezionata-container">
+                    <span id="testo_bac_data_selezionata"></span>
+                    <input type="date" id="input_data_bacheca" class="input-data-nascosto">
+                </div>
+                <button type="button" class="btn-freccia-calendario" id="btn_bac_giorno_succ">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                </button>
+            </div>
+            <div id="switch_viste_bacheca_container" class="bottom-switch-row hidden">
+                <button type="button" class="btn-bottom-view" id="btn_bac_vai_calendario">Calendario</button>
+                <button type="button" class="btn-bottom-view" id="btn_bac_vai_planning">Planning</button>
+            </div>
+        </div>
     </div>
 
     <div id="modale_flotta_vuota" class="modale-overlay hidden">

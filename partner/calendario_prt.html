@@ -143,6 +143,19 @@
                         </div>
 
                         <div class="checkout-style-block">
+                            <div class="bacheca-sezione-titolo">FINESTRA IMPEGNO OPERATIVO</div>
+                            <div class="checkout-style-row">
+                                <label class="checkout-style-label">Fine Stimata (rettifica rapida)</label>
+                                <div class="fine-stimata-controlli">
+                                    <button type="button" class="btn-step-minuti" data-bind-action="fine_meno_15">-15m</button>
+                                    <input type="time" class="input-ora-fine" data-bind="input_ora_fine" data-no-dirty="true">
+                                    <button type="button" class="btn-step-minuti" data-bind-action="fine_piu_15">+15m</button>
+                                </div>
+                                <div class="nota-cuscinetto-info" data-bind="nota_cuscinetto"></div>
+                            </div>
+                        </div>
+
+                        <div class="checkout-style-block">
                             <div class="bacheca-sezione-titolo">ASSEGNAZIONE SERVIZIO</div>
                             <div class="checkout-style-row">
                                 <label class="checkout-style-label">Veicolo Assegnato</label>
@@ -204,17 +217,26 @@
     </main>
 
     <div id="bottom_bar_calendario" class="bottom-bar">
-        <div class="calendario-nav-container">
-            <button type="button" class="btn-freccia-calendario" id="btn_giorno_prec">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
-            </button>
-            <div class="data-selezionata-container">
-                <span id="testo_data_selezionata"></span>
-                <input type="date" id="input_data_calendario" class="input-data-nascosto">
+        <div class="bottom-bar-inner">
+            <div class="calendario-nav-container">
+                <button type="button" class="btn-freccia-calendario" id="btn_giorno_prec">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                </button>
+                <div class="data-selezionata-container">
+                    <span id="testo_data_selezionata"></span>
+                    <input type="date" id="input_data_calendario" class="input-data-nascosto">
+                </div>
+                <button type="button" class="btn-freccia-calendario" id="btn_giorno_succ">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                </button>
             </div>
-            <button type="button" class="btn-freccia-calendario" id="btn_giorno_succ">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
-            </button>
+            <div class="bottom-switch-row">
+                <button type="button" class="btn-bottom-view" id="btn_cal_vai_planning">Planning</button>
+                <button type="button" class="btn-bottom-view" id="btn_cal_vai_bacheca">
+                    <span>Bacheca</span>
+                    <span id="badge_cal_bacheca_data" class="badge-bollino-bacheca hidden">0</span>
+                </button>
+            </div>
         </div>
     </div>
 

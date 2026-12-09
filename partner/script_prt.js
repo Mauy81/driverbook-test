@@ -202,6 +202,10 @@ document.addEventListener("DOMContentLoaded", function() {
         inizializzaCalendario();
     }
 
+    if (document.getElementById('card_planning')) {
+        inizializzaPlanning();
+    }
+
     if (document.getElementById('card_miei_servizi')) {
         inizializzaMieiServizi();
     }
@@ -3057,9 +3061,73 @@ window.svuotaBozze = function() {
     }
 };
 
-let filtroSoloInScadenza = false;
+let modoFiltroBacheca = 'tutte';
+let dataBachecaAttuale = new Date();
 let ultimoSnapshotBacheca = null;
 let timerDebounceBacheca = null;
+
+function inizializzaControlliDataBacheca() {
+    const params = new URLSearchParams(window.location.search);
+    const tabParam = params.get('tab');
+    const dataParam = params.get('data');
+    if (tabParam === 'data') {
+        modoFiltroBacheca = 'data';
+    }
+    if (dataParam && /^\d{4}-\d{2}-\d{2}$/.test(dataParam)) {
+        const parti = dataParam.split('-');
+        dataBachecaAttuale = new Date(parseInt(parti[0], 10), parseInt(parti[1], 10) - 1, parseInt(parti[2], 10));
+    }
+
+    const btnPrec = document.getElementById('btn_bac_giorno_prec');
+    const btnSucc = document.getElementById('btn_bac_giorno_succ');
+    const inputData = document.getElementById('input_data_bacheca');
+    const btnCal = document.getElementById('btn_bac_vai_calendario');
+    const btnPlan = document.getElementById('btn_bac_vai_planning');
+
+    if (btnPrec && !btnPrec.dataset.bound) {
+        btnPrec.dataset.bound = 'true';
+        btnPrec.addEventListener('click', () => {
+            dataBachecaAttuale.setDate(dataBachecaAttuale.getDate() - 1);
+            caricaBachecaRichieste(true);
+        });
+    }
+    if (btnSucc && !btnSucc.dataset.bound) {
+        btnSucc.dataset.bound = 'true';
+        btnSucc.addEventListener('click', () => {
+            dataBachecaAttuale.setDate(dataBachecaAttuale.getDate() + 1);
+            caricaBachecaRichieste(true);
+        });
+    }
+    if (inputData && !inputData.dataset.bound) {
+        inputData.dataset.bound = 'true';
+        inputData.addEventListener('change', (e) => {
+            if (e.target.value) {
+                const parti = e.target.value.split('-');
+                dataBachecaAttuale = new Date(parseInt(parti[0], 10), parseInt(parti[1], 10) - 1, parseInt(parti[2], 10));
+                caricaBachecaRichieste(true);
+            }
+        });
+        const boxData = inputData.closest('.data-selezionata-container');
+        if (boxData) {
+            boxData.addEventListener('click', () => {
+                if (typeof inputData.showPicker === 'function') inputData.showPicker();
+                else inputData.click();
+            });
+        }
+    }
+    if (btnCal && !btnCal.dataset.bound) {
+        btnCal.dataset.bound = 'true';
+        btnCal.addEventListener('click', () => {
+            window.location.href = `calendario_prt.html?data=${encodeURIComponent(formattaDataIsoLocale(dataBachecaAttuale))}`;
+        });
+    }
+    if (btnPlan && !btnPlan.dataset.bound) {
+        btnPlan.dataset.bound = 'true';
+        btnPlan.addEventListener('click', () => {
+            window.location.href = `planning_prt.html?data=${encodeURIComponent(formattaDataIsoLocale(dataBachecaAttuale))}`;
+        });
+    }
+}
 
 async function caricaBachecaRichieste(silenzioso = false) {
     const contenitore = document.getElementById('contenitore_bacheca');
@@ -3222,11 +3290,17 @@ function popolaUIBacheca(richiesteFiltrate, ultimoAccessoMs, verificaSnapshot = 
     const msgVuota = document.getElementById('msg_bacheca_vuota');
     const msgErroreRete = document.getElementById('msg_bacheca_errore_rete');
     const boxFiltroScadenza = document.getElementById('box_filtro_scadenza');
-    const btnFiltroScadenza = document.getElementById('btn_filtro_scadenza');
     const voceTutte = document.getElementById('voce_tutte');
     const voceScadenza = document.getElementById('voce_scadenza');
+    const vocePerData = document.getElementById('voce_per_data');
     if (!listaCard) return;
 
+    if (!window._bachecaControlliInit) {
+        window._bachecaControlliInit = true;
+        inizializzaControlliDataBacheca();
+    }
+
+    const dataBachecaIso = formattaDataIsoLocale(dataBachecaAttuale);
     const ultimoAccesso = new Date(ultimoAccessoMs || 0);
     const adessoMs = Date.now();
     const isCorsaInScadenza = (v) => {
@@ -3235,9 +3309,11 @@ function popolaUIBacheca(richiesteFiltrate, ultimoAccessoMs, verificaSnapshot = 
     };
 
     const richiesteUrgenti = richiesteFiltrate.filter(isCorsaInScadenza);
+    const richiesteDelGiorno = richiesteFiltrate.filter(v => v.data_partenza === dataBachecaIso);
 
     const snapshotCorrente = JSON.stringify({
-        filtro: filtroSoloInScadenza,
+        filtro: modoFiltroBacheca,
+        dataGiorno: dataBachecaIso,
         accesso: ultimoAccesso.getTime(),
         corse: richiesteFiltrate.map(v => ({
             c: v.codice_prenotazione,
@@ -3271,42 +3347,36 @@ function popolaUIBacheca(richiesteFiltrate, ultimoAccessoMs, verificaSnapshot = 
     msgErroreRete.classList.add('hidden');
     listaCard.innerHTML = '';
 
-    if (boxFiltroScadenza && btnFiltroScadenza) {
+    if (boxFiltroScadenza) {
         boxFiltroScadenza.classList.remove('hidden');
         if (voceTutte) {
             voceTutte.textContent = `Tutte (${richiesteFiltrate.length})`;
-            voceTutte.classList.toggle('attivo', !filtroSoloInScadenza);
+            voceTutte.classList.toggle('attivo', modoFiltroBacheca === 'tutte');
+            voceTutte.onclick = function() {
+                modoFiltroBacheca = 'tutte';
+                popolaUIBacheca(richiesteFiltrate, ultimoAccessoMs, false);
+            };
         }
         if (voceScadenza) {
             voceScadenza.textContent = `In scadenza (${richiesteUrgenti.length})`;
-            voceScadenza.classList.toggle('attivo', filtroSoloInScadenza);
+            voceScadenza.classList.toggle('attivo', modoFiltroBacheca === 'scadenza');
+            voceScadenza.onclick = function() {
+                modoFiltroBacheca = 'scadenza';
+                popolaUIBacheca(richiesteFiltrate, ultimoAccessoMs, false);
+            };
         }
-        btnFiltroScadenza.onclick = function() {
-            this.blur();
-            filtroSoloInScadenza = !filtroSoloInScadenza;
-            popolaUIBacheca(richiesteFiltrate, ultimoAccessoMs, false);
-        };
+        if (vocePerData) {
+            vocePerData.textContent = `Per data (${richiesteDelGiorno.length})`;
+            vocePerData.classList.toggle('attivo', modoFiltroBacheca === 'data');
+            vocePerData.onclick = function() {
+                modoFiltroBacheca = 'data';
+                popolaUIBacheca(richiesteFiltrate, ultimoAccessoMs, false);
+            };
+        }
     }
-
-    if (richiesteFiltrate.length === 0) {
-        if (filtroSoloInScadenza) {
-            listaCard.innerHTML = '<div class="messaggio-stato-bacheca">Nessuna richiesta in scadenza.</div>';
-        } else {
-            msgVuota.classList.remove('hidden');
-        }
-        aggiornaBadgeMenu(0);
-        if (typeof segnaBachecaComeLetta === 'function') {
-            segnaBachecaComeLetta(true);
-        }
-        return;
-    }
-
-    const template = document.getElementById('template_bacheca_card');
-    if (!template) return;
 
     let richiesteNuove = [];
     let richiesteVecchie = [];
-
     richiesteFiltrate.forEach(p => {
         if (p.created_at && new Date(p.created_at) > ultimoAccesso) {
             richiesteNuove.push(p);
@@ -3319,16 +3389,50 @@ function popolaUIBacheca(richiesteFiltrate, ultimoAccessoMs, verificaSnapshot = 
 
     const barraLette = document.getElementById('bottom_bar_bacheca');
     const btnLette = document.getElementById('btn_segna_lette');
-    if (barraLette && btnLette) {
-        if (richiesteNuove.length > 0) {
+    const navDataBac = document.getElementById('nav_data_bacheca_container');
+    const switchVisteBac = document.getElementById('switch_viste_bacheca_container');
+    const testoDataBac = document.getElementById('testo_bac_data_selezionata');
+    const inputDataBac = document.getElementById('input_data_bacheca');
+
+    if (testoDataBac && inputDataBac) {
+        inputDataBac.value = dataBachecaIso;
+        testoDataBac.textContent = dataBachecaAttuale.toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
+    }
+
+    if (barraLette) {
+        const mostraBtnLette = richiesteNuove.length > 0 && modoFiltroBacheca !== 'data';
+        const mostraNavData = modoFiltroBacheca === 'data';
+
+        if (btnLette) {
+            btnLette.classList.toggle('hidden', !mostraBtnLette);
+            if (mostraBtnLette) btnLette.onclick = () => segnaBachecaComeLetta(false);
+        }
+        if (navDataBac) navDataBac.classList.toggle('hidden', !mostraNavData);
+        if (switchVisteBac) switchVisteBac.classList.toggle('hidden', !mostraNavData);
+
+        if (mostraBtnLette || mostraNavData) {
             barraLette.classList.remove('hidden');
             document.body.classList.add('bacheca-barra-attiva');
-            btnLette.onclick = () => segnaBachecaComeLetta(false);
         } else {
             barraLette.classList.add('hidden');
             document.body.classList.remove('bacheca-barra-attiva');
         }
     }
+
+    if (richiesteFiltrate.length === 0 && modoFiltroBacheca !== 'data') {
+        if (modoFiltroBacheca === 'scadenza') {
+            listaCard.innerHTML = '<div class="messaggio-stato-bacheca">Nessuna richiesta in scadenza.</div>';
+        } else {
+            msgVuota.classList.remove('hidden');
+        }
+        if (typeof segnaBachecaComeLetta === 'function') {
+            segnaBachecaComeLetta(true);
+        }
+        return;
+    }
+
+    const template = document.getElementById('template_bacheca_card');
+    if (!template) return;
 
     const renderizzaCard = (viaggio, isNuova) => {
         let dataCompatta = viaggio.data_partenza;
@@ -3361,7 +3465,14 @@ function popolaUIBacheca(richiesteFiltrate, ultimoAccessoMs, verificaSnapshot = 
         };
 
         const spanDataOra = clone.querySelector('[data-bind="data_ora"]');
-        spanDataOra.textContent = `${dataCompatta} - ${viaggio.ora_partenza}`;
+        spanDataOra.innerHTML = `<span class="link-data-planning" title="Apri Planning di questa data">${dataCompatta}</span> - ${viaggio.ora_partenza}`;
+        const linkDataPlan = spanDataOra.querySelector('.link-data-planning');
+        if (linkDataPlan && viaggio.data_partenza) {
+            linkDataPlan.onclick = function(e) {
+                e.stopPropagation();
+                window.location.href = `planning_prt.html?data=${encodeURIComponent(viaggio.data_partenza)}`;
+            };
+        }
         if (isCorsaInScadenza(viaggio)) {
             spanDataOra.classList.remove('bacheca-data-evidenziata');
             spanDataOra.classList.add('bacheca-data-scadenza');
@@ -3474,7 +3585,7 @@ function popolaUIBacheca(richiesteFiltrate, ultimoAccessoMs, verificaSnapshot = 
         listaCard.appendChild(clone);
     };
 
-    if (filtroSoloInScadenza) {
+    if (modoFiltroBacheca === 'scadenza') {
         if (richiesteUrgenti.length === 0) {
             listaCard.innerHTML = '<div class="messaggio-stato-bacheca">Nessuna richiesta in scadenza.</div>';
             return;
@@ -3485,6 +3596,18 @@ function popolaUIBacheca(richiesteFiltrate, ultimoAccessoMs, verificaSnapshot = 
             return scadA - scadB;
         });
         urgentiOrdinate.forEach(v => {
+            const isNuova = !!(v.created_at && new Date(v.created_at) > ultimoAccesso);
+            renderizzaCard(v, isNuova);
+        });
+        return;
+    }
+
+    if (modoFiltroBacheca === 'data') {
+        if (richiesteDelGiorno.length === 0) {
+            listaCard.innerHTML = '<div class="messaggio-stato-bacheca">Nessuna richiesta aperta per questa data.</div>';
+            return;
+        }
+        richiesteDelGiorno.forEach(v => {
             const isNuova = !!(v.created_at && new Date(v.created_at) > ultimoAccesso);
             renderizzaCard(v, isNuova);
         });
@@ -4290,6 +4413,8 @@ async function avviaConnessioneRealtime(token) {
                 if (typeof verificaBadgeBacheca === 'function') verificaBadgeBacheca();
                 if (document.getElementById('lista_servizi_calendario')) {
                     caricaServiziCalendario(true);
+                } else if (document.getElementById('card_planning')) {
+                    caricaDatiPlanning(true);
                 } else if (document.getElementById('card_miei_servizi')) {
                     caricaMieiServizi(true);
                 } else if (document.getElementById('lista_dipendenti')) {
@@ -4427,13 +4552,145 @@ document.addEventListener('visibilitychange', async () => {
 window.addEventListener('focus', azzeraNotifichePWA);
 window.addEventListener('load', azzeraNotifichePWA);
 
+const MINUTI_CUSCINETTO_OPERATIVO = 30;
 let dataCalendarioAttuale = new Date();
 let schedaCalendarioAttiva = 'attivi';
+let codiceCorsaTargetCalendario = null;
+
+function oraInMinutiOperativi(oraStr) {
+    if (!oraStr) return 0;
+    const parti = String(oraStr).split(':').map(Number);
+    return ((parti[0] || 0) * 60) + (parti[1] || 0);
+}
+
+function minutiInOraOperativi(minutiTotali) {
+    const clamped = Math.max(0, Math.min(24 * 60, minutiTotali));
+    if (clamped === 24 * 60) return '24:00';
+    const h = String(Math.floor(clamped / 60)).padStart(2, '0');
+    const m = String(clamped % 60).padStart(2, '0');
+    return `${h}:${m}`;
+}
+
+function getOraFineServizio(servizio) {
+    if (servizio && servizio.ora_fine_stimata) {
+        return String(servizio.ora_fine_stimata).slice(0, 5);
+    }
+    const minInizio = oraInMinutiOperativi(servizio ? servizio.ora_partenza : '00:00');
+    const durata = servizio && servizio.durata_stimata_minuti
+        ? Number(servizio.durata_stimata_minuti)
+        : (servizio && servizio.tipo_servizio === 'DISPOSIZIONE' ? (Number(servizio.ore || 3) * 60) : 60);
+    return minutiInOraOperativi(minInizio + durata);
+}
+
+function verificaConflittoServizioOperativo(servizioTarget, listaServiziGiorno, codiceAutistaTest, targaTest) {
+    const inizioA = oraInMinutiOperativi(servizioTarget.ora_partenza);
+    const fineA = oraInMinutiOperativi(getOraFineServizio(servizioTarget)) + MINUTI_CUSCINETTO_OPERATIVO;
+
+    for (const s of (listaServiziGiorno || [])) {
+        if (s.codice_prenotazione === servizioTarget.codice_prenotazione) continue;
+        if (['ANNULLATO', 'NO_SHOW'].includes(s.stato)) continue;
+        if (!s.codice_autista_assegnato || !s.targa_assegnata) continue;
+
+        const matchAutista = codiceAutistaTest && s.codice_autista_assegnato === codiceAutistaTest;
+        const matchVeicolo = targaTest && s.targa_assegnata === targaTest;
+        if (!matchAutista && !matchVeicolo) continue;
+
+        const inizioB = oraInMinutiOperativi(s.ora_partenza);
+        const fineB = oraInMinutiOperativi(getOraFineServizio(s)) + MINUTI_CUSCINETTO_OPERATIVO;
+
+        if (inizioA < fineB && fineA > inizioB) {
+            return {
+                conflitto: true,
+                servizio: s,
+                motivo: matchAutista && matchVeicolo ? 'entrambi' : (matchAutista ? 'autista' : 'veicolo')
+            };
+        }
+    }
+    return { conflitto: false };
+}
+
+function apriModaleConflittoOperativo(testo, onConferma, onAnnulla) {
+    let overlay = document.getElementById('modale_conflitto_orario');
+    if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'modale_conflitto_orario';
+        overlay.className = 'modale-overlay';
+        overlay.innerHTML = `
+            <div class="modale-box">
+                <h3 class="modale-titolo">Attenzione: Conflitto Orario</h3>
+                <p class="modale-testo" id="testo_modale_conflitto_orario"></p>
+                <div class="modale-bottoni-container">
+                    <button type="button" id="btn_conflitto_orario_no" class="btn-modale-bianco">NO</button>
+                    <button type="button" id="btn_conflitto_orario_si" class="btn-modale-bianco">ASSEGNA COMUNQUE</button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(overlay);
+    }
+
+    document.getElementById('testo_modale_conflitto_orario').textContent = testo;
+    overlay.classList.remove('hidden');
+
+    document.getElementById('btn_conflitto_orario_no').onclick = function() {
+        overlay.classList.add('hidden');
+        if (typeof onAnnulla === 'function') onAnnulla();
+    };
+
+    document.getElementById('btn_conflitto_orario_si').onclick = function() {
+        overlay.classList.add('hidden');
+        if (typeof onConferma === 'function') onConferma();
+    };
+}
+
+function formattaDataIsoLocale(dt) {
+    const anno = dt.getFullYear();
+    const mese = String(dt.getMonth() + 1).padStart(2, '0');
+    const giorno = String(dt.getDate()).padStart(2, '0');
+    return `${anno}-${mese}-${giorno}`;
+}
+
+async function aggiornaContatoreBachecaPerData(dataIso, badgeId) {
+    const badgeEl = document.getElementById(badgeId);
+    if (!badgeEl) return;
+    const token = localStorage.getItem('driverbutler_auth_token');
+    if (!token) return;
+    const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
+
+    try {
+        const userRes = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/user", {
+            headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
+        });
+        if (!userRes.ok) return;
+        const userData = await userRes.json();
+        const contesto = await recuperaContestoUtentePartner(token, userData.id);
+        if (!contesto) return;
+
+        const res = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/rpc/get_corse_disponibili", {
+            method: "POST",
+            headers: {
+                "apikey": chiaveAnon,
+                "Authorization": "Bearer " + token,
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ p_id_partner: contesto.idPartnerAzienda })
+        });
+        if (!res.ok) return;
+        const corse = await res.json();
+        const countGiorno = (corse || []).filter(c => c.data_partenza === dataIso).length;
+        if (countGiorno > 0) {
+            badgeEl.textContent = String(countGiorno);
+            badgeEl.classList.remove('hidden');
+        } else {
+            badgeEl.classList.add('hidden');
+        }
+    } catch (e) {}
+}
 
 function inizializzaCalendario() {
     const parametriUrl = new URLSearchParams(window.location.search);
     const dataParam = parametriUrl.get('data');
     const tabParam = parametriUrl.get('tab');
+    const codiceParam = parametriUrl.get('codice');
 
     if (dataParam && /^\d{4}-\d{2}-\d{2}$/.test(dataParam)) {
         const partiData = dataParam.split('-');
@@ -4442,12 +4699,17 @@ function inizializzaCalendario() {
     if (tabParam === 'annullati' || tabParam === 'completati') {
         schedaCalendarioAttiva = tabParam;
     }
+    if (codiceParam) {
+        codiceCorsaTargetCalendario = codiceParam;
+    }
 
     aggiornaUISelezioneData();
 
     const btnPrec = document.getElementById('btn_giorno_prec');
     const btnSucc = document.getElementById('btn_giorno_succ');
     const inputData = document.getElementById('input_data_calendario');
+    const btnVaiPlanning = document.getElementById('btn_cal_vai_planning');
+    const btnVaiBacheca = document.getElementById('btn_cal_vai_bacheca');
 
     if (btnPrec) {
         btnPrec.addEventListener('click', () => {
@@ -4468,7 +4730,8 @@ function inizializzaCalendario() {
     if (inputData) {
         inputData.addEventListener('change', (e) => {
             if (e.target.value) {
-                dataCalendarioAttuale = new Date(e.target.value);
+                const parti = e.target.value.split('-');
+                dataCalendarioAttuale = new Date(parseInt(parti[0], 10), parseInt(parti[1], 10) - 1, parseInt(parti[2], 10));
                 aggiornaUISelezioneData();
                 caricaServiziCalendario();
             }
@@ -4486,6 +4749,20 @@ function inizializzaCalendario() {
         }
     }
 
+    if (btnVaiPlanning) {
+        btnVaiPlanning.addEventListener('click', () => {
+            const dataIso = formattaDataIsoLocale(dataCalendarioAttuale);
+            window.location.href = `planning_prt.html?data=${encodeURIComponent(dataIso)}`;
+        });
+    }
+
+    if (btnVaiBacheca) {
+        btnVaiBacheca.addEventListener('click', () => {
+            const dataIso = formattaDataIsoLocale(dataCalendarioAttuale);
+            window.location.href = `bacheca_prt.html?tab=data&data=${encodeURIComponent(dataIso)}`;
+        });
+    }
+
     caricaServiziCalendario();
 }
 
@@ -4495,14 +4772,13 @@ function aggiornaUISelezioneData() {
 
     if (!testoData || !inputData) return;
 
-    const anno = dataCalendarioAttuale.getFullYear();
-    const mese = String(dataCalendarioAttuale.getMonth() + 1).padStart(2, '0');
-    const giorno = String(dataCalendarioAttuale.getDate()).padStart(2, '0');
-    
-    inputData.value = `${anno}-${mese}-${giorno}`;
+    const dataIso = formattaDataIsoLocale(dataCalendarioAttuale);
+    inputData.value = dataIso;
 
     const opzioni = { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' };
     testoData.textContent = dataCalendarioAttuale.toLocaleDateString('it-IT', opzioni);
+
+    aggiornaContatoreBachecaPerData(dataIso, 'badge_cal_bacheca_data');
 }
 
 function isVeicoloCompatibileServizio(veicolo, servizio) {
@@ -4572,6 +4848,10 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
         if (spanCodice) codiciAperti.push(spanCodice.textContent);
     });
 
+    if (codiceCorsaTargetCalendario && !codiciAperti.includes(codiceCorsaTargetCalendario)) {
+        codiciAperti.push(codiceCorsaTargetCalendario);
+    }
+
     contenitore.innerHTML = '';
 
     let servizi = serviziAttivi;
@@ -4619,16 +4899,23 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
         NO_SHOW: 'NO-SHOW'
     };
 
+    let elementoScrollTarget = null;
+
     servizi.forEach(servizio => {
         const isAnnullato = servizio.stato === 'ANNULLATO';
         const isNoShow = servizio.stato === 'NO_SHOW';
         const isAssegnato = !!statiOperativiCal[servizio.stato] && !!servizio.codice_autista_assegnato && !!servizio.targa_assegnata;
+        const oraFineCorrente = getOraFineServizio(servizio);
         
         const clone = template.content.cloneNode(true);
         const card = clone.querySelector('.card-bacheca-minimal');
+        card.id = `cal_card_${servizio.codice_prenotazione}`;
 
         if (codiciAperti.includes(servizio.codice_prenotazione)) {
             card.classList.add('aperta');
+        }
+        if (codiceCorsaTargetCalendario === servizio.codice_prenotazione) {
+            elementoScrollTarget = card;
         }
 
         clone.querySelector('[data-bind-action="toggle"]').onclick = function() {
@@ -4638,7 +4925,7 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
         const tipoServizioStr = servizio.tipo_servizio === 'TRANSFER' ? 'TRANSFER' : 'DISPOSIZIONE';
         const vetturaPulita = servizio.vettura_selezionata || '';
         const spanIntestazione = clone.querySelector('[data-bind="intestazione_unificata"]');
-        spanIntestazione.textContent = `${servizio.ora_partenza} - ${tipoServizioStr} - ${vetturaPulita}`;
+        spanIntestazione.textContent = `${servizio.ora_partenza} (fine ${oraFineCorrente}) - ${tipoServizioStr} - ${vetturaPulita}`;
 
         if (isAnnullato || isNoShow) {
             spanIntestazione.classList.remove('bacheca-data-evidenziata');
@@ -4818,13 +5105,102 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
                 clone.querySelector('[data-bind="prezzo_dettaglio"]').textContent = `${importoFormattato} €`;
             }
 
+        const servizioBloccato = ['ANNULLATO', 'IN_STRADA', 'SUL_POSTO', 'A_BORDO', 'COMPLETATO', 'NO_SHOW'].includes(servizio.stato);
+
+        const btnFineMeno = clone.querySelector('[data-bind-action="fine_meno_15"]');
+        const btnFinePiu = clone.querySelector('[data-bind-action="fine_piu_15"]');
+        const inputOraFine = clone.querySelector('[data-bind="input_ora_fine"]');
+        const notaCuscinetto = clone.querySelector('[data-bind="nota_cuscinetto"]');
+
+        const aggiornaTestoCuscinetto = (oraFineVal) => {
+            if (!notaCuscinetto) return;
+            const fineConMargine = minutiInOraOperativi(oraInMinutiOperativi(oraFineVal) + MINUTI_CUSCINETTO_OPERATIVO);
+            notaCuscinetto.textContent = `Impegno nel Planning: ${servizio.ora_partenza} – ${fineConMargine} (inclusi 30 min cuscinetto)`;
+        };
+
+        if (inputOraFine) {
+            inputOraFine.value = oraFineCorrente;
+            inputOraFine.disabled = servizioBloccato;
+            aggiornaTestoCuscinetto(oraFineCorrente);
+
+            const salvaNuovaOraFine = async (nuovaOraFine) => {
+                if (!nuovaOraFine) return;
+                const minInizio = oraInMinutiOperativi(servizio.ora_partenza);
+                let minFine = oraInMinutiOperativi(nuovaOraFine);
+                if (minFine <= minInizio) {
+                    minFine = minInizio + 15;
+                }
+                const oraFinePulita = minutiInOraOperativi(minFine);
+                const nuovaDurataMin = Math.max(15, minFine - minInizio);
+
+                if (btnFineMeno) btnFineMeno.disabled = true;
+                if (btnFinePiu) btnFinePiu.disabled = true;
+                inputOraFine.disabled = true;
+
+                try {
+                    const patchRes = await fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/prenotazioni?codice_prenotazione=eq.${encodeURIComponent(servizio.codice_prenotazione)}`, {
+                        method: 'PATCH',
+                        headers: {
+                            'apikey': chiaveAnon,
+                            'Authorization': 'Bearer ' + token,
+                            'Content-Type': 'application/json',
+                            'Prefer': 'return=minimal'
+                        },
+                        body: JSON.stringify({
+                            ora_fine_stimata: oraFinePulita,
+                            durata_stimata_minuti: nuovaDurataMin
+                        })
+                    });
+                    if (!patchRes.ok) throw new Error('Errore aggiornamento ora fine');
+
+                    servizio.ora_fine_stimata = oraFinePulita;
+                    servizio.durata_stimata_minuti = nuovaDurataMin;
+                    inputOraFine.value = oraFinePulita;
+                    spanIntestazione.textContent = `${servizio.ora_partenza} (fine ${oraFinePulita}) - ${tipoServizioStr} - ${vetturaPulita}`;
+                    aggiornaTestoCuscinetto(oraFinePulita);
+                    salvaCachePartner(`cal_${dataQuery}`, {
+                        servizi: listaTotali,
+                        conducenti: conducentiDisponibili,
+                        storico: mappaStoricoConducenti,
+                        veicoli: listaVeicoli
+                    });
+                } catch (e) {
+                    inputOraFine.value = getOraFineServizio(servizio);
+                } finally {
+                    if (btnFineMeno) btnFineMeno.disabled = servizioBloccato;
+                    if (btnFinePiu) btnFinePiu.disabled = servizioBloccato;
+                    inputOraFine.disabled = servizioBloccato;
+                }
+            };
+
+            if (btnFineMeno) {
+                btnFineMeno.disabled = servizioBloccato;
+                btnFineMeno.onclick = function(e) {
+                    e.stopPropagation();
+                    const nuoviMin = oraInMinutiOperativi(inputOraFine.value) - 15;
+                    salvaNuovaOraFine(minutiInOraOperativi(nuoviMin));
+                };
+            }
+
+            if (btnFinePiu) {
+                btnFinePiu.disabled = servizioBloccato;
+                btnFinePiu.onclick = function(e) {
+                    e.stopPropagation();
+                    const nuoviMin = oraInMinutiOperativi(inputOraFine.value) + 15;
+                    salvaNuovaOraFine(minutiInOraOperativi(nuoviMin));
+                };
+            }
+
+            inputOraFine.addEventListener('change', function() {
+                salvaNuovaOraFine(this.value);
+            });
+        }
+
         const selectVeicolo = clone.querySelector('[data-bind="select_veicolo"]');
         const selectAutista = clone.querySelector('[data-bind="select_autista"]');
         const msgAssegnazione = clone.querySelector('[data-bind="msg_assegnazione"]');
 
         if (selectVeicolo && selectAutista) {
-            const servizioBloccato = ['ANNULLATO', 'IN_STRADA', 'SUL_POSTO', 'A_BORDO', 'COMPLETATO', 'NO_SHOW'].includes(servizio.stato);
-
             const veicoliCompatibili = listaVeicoli.filter(v => {
                 if (!isVeicoloCompatibileServizio(v, servizio)) return false;
                 if (targheImpegnateDaSospesiOggi.has(v.targa) && servizio.targa_assegnata !== v.targa) return false;
@@ -4853,7 +5229,9 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
                     opt.value = v.targa;
                     const condFisso = v.codice_conducente_fisso ? conducentiDisponibili.find(c => c.codice === v.codice_conducente_fisso) : null;
                     const suffisso = v.codice_conducente_fisso ? `Fisso: ${condFisso ? condFisso.label : v.codice_conducente_fisso}` : 'Turnazione';
-                    opt.textContent = `${v.modello} - ${v.targa} (${suffisso})`;
+                    const checkConf = verificaConflittoServizioOperativo(servizio, serviziAttivi, condFisso ? condFisso.codice : null, v.targa);
+                    const tagOccupato = checkConf.conflitto ? ` • Occupato ${checkConf.servizio.ora_partenza}-${getOraFineServizio(checkConf.servizio)}` : '';
+                    opt.textContent = `${v.modello} - ${v.targa} (${suffisso})${tagOccupato}`;
                     if (valCorrente === v.targa) opt.selected = true;
                     selectVeicolo.appendChild(opt);
                 });
@@ -4880,7 +5258,10 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
                 conducentiCompatibili.forEach(c => {
                     const opt = document.createElement('option');
                     opt.value = c.codice;
-                    opt.textContent = c.label;
+                    const vFisso = mappaVeicoloPerAutistaFisso[c.codice];
+                    const checkConf = verificaConflittoServizioOperativo(servizio, serviziAttivi, c.codice, vFisso ? vFisso.targa : null);
+                    const tagOccupato = checkConf.conflitto ? ` • Occupato ${checkConf.servizio.ora_partenza}-${getOraFineServizio(checkConf.servizio)}` : '';
+                    opt.textContent = `${c.label}${tagOccupato}`;
                     if (valCorrente === c.codice) opt.selected = true;
                     selectAutista.appendChild(opt);
                 });
@@ -4906,9 +5287,17 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
             let prevTarga = servizio.targa_assegnata || '';
             let prevAutista = servizio.codice_autista_assegnato || '';
 
-            const salvaAssegnazioneCalendario = async (nuovaTarga, nuovoModello, nuovoCodiceAutista, nuovoIdDipendente) => {
-                const completo = !!(nuovaTarga && nuovoCodiceAutista);
-                const nuovoStato = completo ? 'ASSEGNATO' : 'CONFERMATO';
+            const salvaAssegnazioneCompleta = async (nuovaTarga, nuovoModello, nuovoCodiceAutista, nuovoIdDipendente) => {
+                if (!nuovaTarga || !nuovoCodiceAutista) {
+                    if (msgAssegnazione) {
+                        msgAssegnazione.textContent = nuovaTarga
+                            ? 'Seleziona ora anche l\'autista per completare l\'assegnazione.'
+                            : 'Seleziona ora anche il veicolo per completare l\'assegnazione.';
+                        msgAssegnazione.classList.add('messaggio-neutro', 'mostra');
+                    }
+                    return;
+                }
+
                 selectVeicolo.disabled = true;
                 selectAutista.disabled = true;
                 if (msgAssegnazione) {
@@ -4918,28 +5307,37 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
                 try {
                     const patchRes = await fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/prenotazioni?codice_prenotazione=eq.${encodeURIComponent(servizio.codice_prenotazione)}`, {
                         method: 'PATCH',
-                        headers: { 'apikey': chiaveAnon, 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json', 'Prefer': 'return=minimal' },
-                        body: JSON.stringify({ stato: nuovoStato, targa_assegnata: nuovaTarga || null, modello_veicolo_assegnato: nuovoModello || null, codice_autista_assegnato: nuovoCodiceAutista || null, id_dipendente: nuovoIdDipendente || null })
+                        headers: {
+                            'apikey': chiaveAnon,
+                            'Authorization': 'Bearer ' + token,
+                            'Content-Type': 'application/json',
+                            'Prefer': 'return=minimal'
+                        },
+                        body: JSON.stringify({
+                            stato: 'ASSEGNATO',
+                            targa_assegnata: nuovaTarga,
+                            modello_veicolo_assegnato: nuovoModello,
+                            codice_autista_assegnato: nuovoCodiceAutista,
+                            id_dipendente: nuovoIdDipendente || null
+                        })
                     });
                     if (!patchRes.ok) throw new Error('Errore assegnazione');
-                    prevTarga = nuovaTarga || '';
-                    prevAutista = nuovoCodiceAutista || '';
-                    servizio.stato = nuovoStato;
-                    servizio.targa_assegnata = nuovaTarga || null;
-                    servizio.modello_veicolo_assegnato = nuovoModello || null;
-                    servizio.codice_autista_assegnato = nuovoCodiceAutista || null;
+
+                    prevTarga = nuovaTarga;
+                    prevAutista = nuovoCodiceAutista;
+                    servizio.stato = 'ASSEGNATO';
+                    servizio.targa_assegnata = nuovaTarga;
+                    servizio.modello_veicolo_assegnato = nuovoModello;
+                    servizio.codice_autista_assegnato = nuovoCodiceAutista;
                     servizio.id_dipendente = nuovoIdDipendente || null;
-                    salvaCachePartner(`cal_${dataQuery}`, { servizi: listaTotali, conducenti: conducentiDisponibili, storico: mappaStoricoConducenti, veicoli: listaVeicoli });
-                    badgeStato.textContent = completo ? 'ASSEGNATO' : 'DA ASSEGNARE';
-                    badgeStato.classList.toggle('cal-stato-assegnare', completo);
-                    badgeStato.classList.toggle('cal-stato-da-assegnare', !completo);
-                    if (msgAssegnazione) {
-                        msgAssegnazione.textContent = completo
-                            ? 'Servizio assegnato!'
-                            : (nuovaTarga ? 'Veicolo impostato, seleziona autista.' : 'Autista impostato, seleziona veicolo.');
-                        msgAssegnazione.classList.add('messaggio-neutro', 'mostra');
-                        setTimeout(() => { msgAssegnazione.classList.remove('mostra', 'messaggio-neutro'); msgAssegnazione.textContent = ''; }, 3000);
-                    }
+
+                    salvaCachePartner(`cal_${dataQuery}`, {
+                        servizi: listaTotali,
+                        conducenti: conducentiDisponibili,
+                        storico: mappaStoricoConducenti,
+                        veicoli: listaVeicoli
+                    });
+                    renderizzaElencoCalendario(contenitore, listaTotali, conducentiDisponibili, dataQuery, token, chiaveAnon, mappaStoricoConducenti, listaVeicoli);
                 } catch (err) {
                     selectVeicolo.value = prevTarga;
                     selectAutista.value = prevAutista;
@@ -4948,44 +5346,94 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
                         msgAssegnazione.textContent = "Errore durante l'assegnazione. Riprova.";
                         msgAssegnazione.classList.add('mostra');
                     }
-                } finally {
                     selectVeicolo.disabled = servizioBloccato;
                     selectAutista.disabled = servizioBloccato;
                 }
             };
 
-            selectVeicolo.addEventListener('change', async function() {
+            const eseguiConControlloConflitto = (nuovaTarga, nuovoModello, nuovoCodiceAutista, nuovoIdDipendente, rollbackFn) => {
+                if (nuovaTarga && nuovoCodiceAutista) {
+                    const esitoConf = verificaConflittoServizioOperativo(servizio, serviziAttivi, nuovoCodiceAutista, nuovaTarga);
+                    if (esitoConf.conflitto) {
+                        const condObj = conducentiDisponibili.find(c => c.codice === nuovoCodiceAutista);
+                        const fineConf = getOraFineServizio(esitoConf.servizio);
+                        const fineConMargine = minutiInOraOperativi(oraInMinutiOperativi(fineConf) + MINUTI_CUSCINETTO_OPERATIVO);
+                        const soggetto = esitoConf.motivo === 'veicolo'
+                            ? `Il veicolo ${nuovaTarga}`
+                            : `${condObj ? condObj.label : nuovoCodiceAutista} (${nuovaTarga})`;
+
+                        apriModaleConflittoOperativo(
+                            `${soggetto} ha già un servizio alle ${esitoConf.servizio.ora_partenza} con fine stimata alle ${fineConf} (cuscinetto fino alle ${fineConMargine}). Vuoi assegnarlo comunque?`,
+                            () => salvaAssegnazioneCompleta(nuovaTarga, nuovoModello, nuovoCodiceAutista, nuovoIdDipendente),
+                            rollbackFn
+                        );
+                        return;
+                    }
+                }
+                salvaAssegnazioneCompleta(nuovaTarga, nuovoModello, nuovoCodiceAutista, nuovoIdDipendente);
+            };
+
+            selectVeicolo.addEventListener('change', function() {
                 const veicoloScelto = listaVeicoli.find(v => v.targa === this.value);
                 if (!veicoloScelto) return;
+                const rollback = () => {
+                    selectVeicolo.value = prevTarga;
+                    selectAutista.value = prevAutista;
+                };
+
                 if (veicoloScelto.codice_conducente_fisso) {
                     const condFisso = conducentiDisponibili.find(c => c.codice === veicoloScelto.codice_conducente_fisso);
                     if (!condFisso) return;
                     selectAutista.value = condFisso.codice;
-                    await salvaAssegnazioneCalendario(veicoloScelto.targa, veicoloScelto.modello, condFisso.codice, condFisso.id_dipendente);
+                    eseguiConControlloConflitto(veicoloScelto.targa, veicoloScelto.modello, condFisso.codice, condFisso.id_dipendente, rollback);
                 } else {
                     const autistaAttuale = conducentiDisponibili.find(c => c.codice === selectAutista.value && !mappaVeicoloPerAutistaFisso[c.codice]);
                     if (!autistaAttuale) selectAutista.value = '';
-                    await salvaAssegnazioneCalendario(veicoloScelto.targa, veicoloScelto.modello, autistaAttuale ? autistaAttuale.codice : null, autistaAttuale ? autistaAttuale.id_dipendente : null);
+                    eseguiConControlloConflitto(
+                        veicoloScelto.targa,
+                        veicoloScelto.modello,
+                        autistaAttuale ? autistaAttuale.codice : null,
+                        autistaAttuale ? autistaAttuale.id_dipendente : null,
+                        rollback
+                    );
                 }
             });
 
-            selectAutista.addEventListener('change', async function() {
+            selectAutista.addEventListener('change', function() {
                 const conducenteScelto = conducentiDisponibili.find(c => c.codice === this.value);
                 if (!conducenteScelto) return;
+                const rollback = () => {
+                    selectVeicolo.value = prevTarga;
+                    selectAutista.value = prevAutista;
+                };
+
                 const veicoloFisso = mappaVeicoloPerAutistaFisso[conducenteScelto.codice];
                 if (veicoloFisso) {
                     selectVeicolo.value = veicoloFisso.targa;
-                    await salvaAssegnazioneCalendario(veicoloFisso.targa, veicoloFisso.modello, conducenteScelto.codice, conducenteScelto.id_dipendente);
+                    eseguiConControlloConflitto(veicoloFisso.targa, veicoloFisso.modello, conducenteScelto.codice, conducenteScelto.id_dipendente, rollback);
                 } else {
                     const veicoloAttuale = veicoliCompatibili.find(v => v.targa === selectVeicolo.value && !v.codice_conducente_fisso);
                     if (!veicoloAttuale) selectVeicolo.value = '';
-                    await salvaAssegnazioneCalendario(veicoloAttuale ? veicoloAttuale.targa : null, veicoloAttuale ? veicoloAttuale.modello : null, conducenteScelto.codice, conducenteScelto.id_dipendente);
+                    eseguiConControlloConflitto(
+                        veicoloAttuale ? veicoloAttuale.targa : null,
+                        veicoloAttuale ? veicoloAttuale.modello : null,
+                        conducenteScelto.codice,
+                        conducenteScelto.id_dipendente,
+                        rollback
+                    );
                 }
             });
         }
 
         contenitore.appendChild(clone);
     });
+
+    if (elementoScrollTarget) {
+        codiceCorsaTargetCalendario = null;
+        setTimeout(() => {
+            elementoScrollTarget.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 120);
+    }
 }
 
 async function caricaServiziCalendario(silenzioso = false) {
@@ -5989,6 +6437,7 @@ function inizializzaMenuPartner() {
                 <a id="link_menu_home" class="menu-item">Pannello Utente</a>
                 <a id="link_menu_bacheca" class="menu-item">Bacheca Richieste</a>
                 <a id="link_menu_calendario" class="menu-item">Calendario Servizi</a>
+                <a id="link_menu_planning" class="menu-item">Planning Giornaliero</a>
                 <a id="link_menu_dipendenti" class="menu-item">Gestione Dipendenti</a>
                 <a id="link_menu_flotta" class="menu-item">Gestione Flotta</a>
                 <a id="link_menu_valutazioni" class="menu-item">Valutazioni</a>
@@ -6010,6 +6459,7 @@ function inizializzaMenuPartner() {
         'link_menu_home': 'dashboard_prt.html',
         'link_menu_bacheca': 'bacheca_prt.html',
         'link_menu_calendario': 'calendario_prt.html',
+        'link_menu_planning': 'planning_prt.html',
         'link_menu_dipendenti': 'dipendenti_prt.html',
         'link_menu_flotta': 'flotta_prt.html',
         'link_menu_valutazioni': 'valutazioni_prt.html',
@@ -7621,6 +8071,319 @@ async function caricaPaginaValutazioni(silenzioso = false) {
     } catch (e) {
         if (!cacheVal) {
             contenitore.innerHTML = '<div class="msg-lista-errore">Impossibile caricare le valutazioni. Riprova.</div>';
+        }
+    }
+}
+
+let dataPlanningAttuale = new Date();
+
+function inizializzaPlanning() {
+    const params = new URLSearchParams(window.location.search);
+    const dataParam = params.get('data');
+    if (dataParam && /^\d{4}-\d{2}-\d{2}$/.test(dataParam)) {
+        const parti = dataParam.split('-');
+        dataPlanningAttuale = new Date(parseInt(parti[0], 10), parseInt(parti[1], 10) - 1, parseInt(parti[2], 10));
+    }
+
+    aggiornaUISelezioneDataPlanning();
+
+    const btnPrec = document.getElementById('btn_plan_giorno_prec');
+    const btnSucc = document.getElementById('btn_plan_giorno_succ');
+    const inputData = document.getElementById('input_data_planning');
+    const btnCal = document.getElementById('btn_plan_vai_calendario');
+    const btnBac = document.getElementById('btn_plan_vai_bacheca');
+    const btnFull = document.getElementById('btn_apri_fullscreen_planning');
+    const btnChiudiFull = document.getElementById('btn_chiudi_fullscreen_planning');
+    const btnStampa = document.getElementById('btn_stampa_planning');
+
+    if (btnPrec) {
+        btnPrec.addEventListener('click', () => {
+            dataPlanningAttuale.setDate(dataPlanningAttuale.getDate() - 1);
+            aggiornaUISelezioneDataPlanning();
+            caricaDatiPlanning();
+        });
+    }
+
+    if (btnSucc) {
+        btnSucc.addEventListener('click', () => {
+            dataPlanningAttuale.setDate(dataPlanningAttuale.getDate() + 1);
+            aggiornaUISelezioneDataPlanning();
+            caricaDatiPlanning();
+        });
+    }
+
+    if (inputData) {
+        inputData.addEventListener('change', (e) => {
+            if (e.target.value) {
+                const parti = e.target.value.split('-');
+                dataPlanningAttuale = new Date(parseInt(parti[0], 10), parseInt(parti[1], 10) - 1, parseInt(parti[2], 10));
+                aggiornaUISelezioneDataPlanning();
+                caricaDatiPlanning();
+            }
+        });
+        const boxData = inputData.closest('.data-selezionata-container');
+        if (boxData) {
+            boxData.addEventListener('click', () => {
+                if (typeof inputData.showPicker === 'function') inputData.showPicker();
+                else inputData.click();
+            });
+        }
+    }
+
+    if (btnCal) {
+        btnCal.addEventListener('click', () => {
+            window.location.href = `calendario_prt.html?data=${encodeURIComponent(formattaDataIsoLocale(dataPlanningAttuale))}`;
+        });
+    }
+
+    if (btnBac) {
+        btnBac.addEventListener('click', () => {
+            window.location.href = `bacheca_prt.html?tab=data&data=${encodeURIComponent(formattaDataIsoLocale(dataPlanningAttuale))}`;
+        });
+    }
+
+    if (btnFull) {
+        btnFull.addEventListener('click', () => {
+            document.body.classList.add('planning-fullscreen');
+        });
+    }
+
+    if (btnChiudiFull) {
+        btnChiudiFull.addEventListener('click', () => {
+            document.body.classList.remove('planning-fullscreen');
+        });
+    }
+
+    if (btnStampa) {
+        btnStampa.addEventListener('click', () => {
+            window.print();
+        });
+    }
+
+    caricaDatiPlanning();
+}
+
+function aggiornaUISelezioneDataPlanning() {
+    const testoData = document.getElementById('testo_plan_data_selezionata');
+    const testoFull = document.getElementById('testo_data_planning_fullscreen');
+    const inputData = document.getElementById('input_data_planning');
+    if (!testoData || !inputData) return;
+
+    const dataIso = formattaDataIsoLocale(dataPlanningAttuale);
+    inputData.value = dataIso;
+    const testoFormattato = dataPlanningAttuale.toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
+    testoData.textContent = testoFormattato;
+    if (testoFull) testoFull.textContent = testoFormattato;
+
+    aggiornaContatoreBachecaPerData(dataIso, 'badge_plan_bacheca_data');
+}
+
+function renderizzaTabellonePlanning(serviziGiorno, conducenti, veicoliFlotta, mappaStorico, dataQuery) {
+    const grid = document.getElementById('planning_grid_content');
+    const scrollContainer = document.getElementById('planning_scroll_container');
+    if (!grid || !scrollContainer) return;
+
+    grid.innerHTML = '';
+
+    const headerRow = document.createElement('div');
+    headerRow.className = 'planning-header-row';
+
+    const corner = document.createElement('div');
+    corner.className = 'planning-corner-cell';
+    corner.textContent = 'Autista / Mezzo';
+    headerRow.appendChild(corner);
+
+    const hoursTrack = document.createElement('div');
+    hoursTrack.className = 'planning-hours-track';
+    for (let h = 0; h < 24; h++) {
+        const cell = document.createElement('div');
+        cell.className = 'planning-hour-cell';
+        cell.textContent = `${String(h).padStart(2, '0')}:00`;
+        hoursTrack.appendChild(cell);
+    }
+    headerRow.appendChild(hoursTrack);
+    grid.appendChild(headerRow);
+
+    const serviziAssegnati = (serviziGiorno || []).filter(s =>
+        !['ANNULLATO', 'NO_SHOW'].includes(s.stato) &&
+        s.codice_autista_assegnato &&
+        s.targa_assegnata
+    );
+
+    const mappaTargaFissa = {};
+    (veicoliFlotta || []).forEach(v => {
+        if (v.codice_conducente_fisso) {
+            mappaTargaFissa[v.codice_conducente_fisso] = v.targa;
+        }
+    });
+
+    const righeAutisti = [...(conducenti || [])];
+    const codiciPresenti = new Set(righeAutisti.map(c => c.codice));
+    serviziAssegnati.forEach(s => {
+        if (!codiciPresenti.has(s.codice_autista_assegnato)) {
+            codiciPresenti.add(s.codice_autista_assegnato);
+            righeAutisti.push({
+                codice: s.codice_autista_assegnato,
+                label: mappaStorico[s.codice_autista_assegnato] || s.codice_autista_assegnato
+            });
+        }
+    });
+
+    if (righeAutisti.length === 0) {
+        const msgVuoto = document.createElement('div');
+        msgVuoto.className = 'msg-lista-info';
+        msgVuoto.textContent = 'Nessun conducente attivo registrato.';
+        grid.appendChild(msgVuoto);
+        return;
+    }
+
+    righeAutisti.forEach(autista => {
+        const row = document.createElement('div');
+        row.className = 'planning-driver-row';
+
+        const targaFissa = mappaTargaFissa[autista.codice] || null;
+        const driverCell = document.createElement('div');
+        driverCell.className = 'planning-driver-cell';
+        driverCell.innerHTML = `
+            <div class="planning-driver-name">${autista.label}</div>
+            <div class="planning-driver-plate">${targaFissa ? targaFissa : 'Turnazione'}</div>
+        `;
+        row.appendChild(driverCell);
+
+        const timelineCell = document.createElement('div');
+        timelineCell.className = 'planning-timeline-cell';
+
+        const corseAutista = serviziAssegnati
+            .filter(s => s.codice_autista_assegnato === autista.codice)
+            .sort((a, b) => oraInMinutiOperativi(a.ora_partenza) - oraInMinutiOperativi(b.ora_partenza));
+
+        corseAutista.forEach(corsa => {
+            const minInizio = oraInMinutiOperativi(corsa.ora_partenza);
+            const oraFineStr = getOraFineServizio(corsa);
+            const minFine = Math.max(minInizio + 15, oraInMinutiOperativi(oraFineStr));
+
+            const stepStart = Math.max(0, Math.min(287, Math.round(minInizio / 5)));
+            const stepSpan = Math.max(3, Math.min(288 - stepStart, Math.round((minFine - minInizio) / 5)));
+
+            const block = document.createElement('div');
+            block.className = 'planning-shift-block' + (corsa.stato === 'COMPLETATO' ? ' completato' : '');
+            block.style.setProperty('--step-start', String(stepStart));
+            block.style.setProperty('--step-span', String(stepSpan));
+
+            const pSintesi = (corsa.partenza_citta || corsa.partenza || '-');
+            const aSintesi = corsa.tipo_servizio === 'DISPOSIZIONE'
+                ? `Disp. ${corsa.ore || 3}h`
+                : (corsa.arrivo_citta || corsa.arrivo || '-');
+            const mostraTarga = !targaFissa || targaFissa !== corsa.targa_assegnata;
+
+            block.innerHTML = `
+                <div class="planning-shift-top">${corsa.ora_partenza}–${oraFineStr}${mostraTarga ? ' • ' + corsa.targa_assegnata : ''}</div>
+                <div class="planning-shift-sub">${pSintesi} → ${aSintesi}</div>
+            `;
+
+            block.addEventListener('click', () => {
+                document.body.classList.remove('planning-fullscreen');
+                const tabDest = corsa.stato === 'COMPLETATO' ? 'completati' : 'attivi';
+                window.location.href = `calendario_prt.html?data=${encodeURIComponent(dataQuery)}&tab=${tabDest}&codice=${encodeURIComponent(corsa.codice_prenotazione)}`;
+            });
+
+            timelineCell.appendChild(block);
+
+            const stepBufferStart = stepStart + stepSpan;
+            const stepBufferSpan = Math.min(6, 288 - stepBufferStart);
+            if (stepBufferSpan > 0) {
+                const bufferEl = document.createElement('div');
+                bufferEl.className = 'planning-buffer-tail';
+                bufferEl.style.setProperty('--step-start', String(stepBufferStart));
+                bufferEl.style.setProperty('--step-span', String(stepBufferSpan));
+                timelineCell.appendChild(bufferEl);
+            }
+        });
+
+        row.appendChild(timelineCell);
+        grid.appendChild(row);
+    });
+
+    requestAnimationFrame(() => {
+        if (serviziAssegnati.length > 0) {
+            const primoMin = Math.min(...serviziAssegnati.map(s => oraInMinutiOperativi(s.ora_partenza)));
+            const oraScroll = Math.max(0, Math.floor(primoMin / 60) - 1);
+            scrollContainer.scrollLeft = oraScroll * 72;
+        } else {
+            scrollContainer.scrollLeft = 7 * 72;
+        }
+    });
+}
+
+async function caricaDatiPlanning(silenzioso = false) {
+    const grid = document.getElementById('planning_grid_content');
+    if (!grid) return;
+
+    const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
+    const dataQuery = formattaDataIsoLocale(dataPlanningAttuale);
+    const cachePlan = leggiCachePartner(`plan_${dataQuery}`);
+
+    if (!silenzioso && cachePlan && Array.isArray(cachePlan.servizi)) {
+        renderizzaTabellonePlanning(cachePlan.servizi, cachePlan.conducenti || [], cachePlan.veicoli || [], cachePlan.storico || {}, dataQuery);
+    }
+
+    try {
+        await rinnovaSessioneSilenziosa(false);
+        const token = localStorage.getItem('driverbutler_auth_token');
+        const userRes = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/user", {
+            headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
+        });
+        if (!userRes.ok) throw new Error("Errore sessione");
+        const userData = await userRes.json();
+
+        const contesto = await recuperaContestoUtentePartner(token, userData.id);
+        if (!contesto) throw new Error("Utente non autorizzato");
+
+        const [resServizi, conducentiDisponibili, tuttiDipRes, prtStoricoRes, flottaRes] = await Promise.all([
+            fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/prenotazioni?codice_partner_assegnato=eq.${contesto.codicePartnerAzienda}&data_partenza=eq.${dataQuery}&order=ora_partenza.asc`, {
+                headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
+            }),
+            recuperaConducentiAbilitatiAzienda(token, contesto.idPartnerAzienda),
+            fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/dipendenti?id_partner=eq.${contesto.idPartnerAzienda}&select=codice_dipendente,nome,cognome`, {
+                headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
+            }),
+            fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/partner?id_partner=eq.${contesto.idPartnerAzienda}&select=codice_partner,nome,cognome`, {
+                headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
+            }),
+            fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/veicoli_flotta?id_partner=eq.${contesto.idPartnerAzienda}`, {
+                headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
+            })
+        ]);
+
+        if (!resServizi.ok) throw new Error("Errore caricamento planning");
+        const servizi = await resServizi.json();
+        const tuttiDip = tuttiDipRes.ok ? await tuttiDipRes.json() : [];
+        const prtStorico = prtStoricoRes.ok ? await prtStoricoRes.json() : [];
+        const veicoliFlotta = flottaRes.ok ? await flottaRes.json() : [];
+
+        const mappaStorico = {};
+        tuttiDip.forEach(d => {
+            mappaStorico[d.codice_dipendente] = `${d.cognome || ''} ${d.nome || ''}`.trim() || d.codice_dipendente;
+        });
+        if (prtStorico.length > 0) {
+            const p = prtStorico[0];
+            mappaStorico[p.codice_partner] = `${p.cognome || ''} ${p.nome || ''}`.trim() || p.codice_partner;
+        }
+
+        const nuovoPayload = {
+            servizi: servizi,
+            conducenti: conducentiDisponibili,
+            veicoli: veicoliFlotta,
+            storico: mappaStorico
+        };
+
+        if (JSON.stringify(nuovoPayload) !== JSON.stringify(cachePlan)) {
+            salvaCachePartner(`plan_${dataQuery}`, nuovoPayload);
+            renderizzaTabellonePlanning(servizi, conducentiDisponibili, veicoliFlotta, mappaStorico, dataQuery);
+        }
+    } catch (e) {
+        if (!cachePlan) {
+            grid.innerHTML = '<div class="msg-lista-errore">Impossibile caricare il planning. Riprova.</div>';
         }
     }
 }

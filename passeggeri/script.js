@@ -650,9 +650,14 @@ document.addEventListener("DOMContentLoaded", function() {
     });
 
     const dataPartenza = document.getElementById('data_partenza');
-    if (dataPartenza) dataPartenza.addEventListener('click', function() {
-        if (typeof this.showPicker === 'function') this.showPicker();
-    });
+    if (dataPartenza) {
+        dataPartenza.addEventListener('click', function() {
+            if (typeof this.showPicker === 'function') this.showPicker();
+        });
+        dataPartenza.addEventListener('change', function() {
+            if (typeof calcolaPrezzi === 'function') calcolaPrezzi();
+        });
+    }
 
     const oraPartenza = document.getElementById('ora_partenza');
     if (oraPartenza) {
@@ -661,6 +666,7 @@ document.addEventListener("DOMContentLoaded", function() {
         });
         oraPartenza.addEventListener('change', function() {
             if (typeof validaOrario === 'function') validaOrario();
+            if (typeof calcolaPrezzi === 'function') calcolaPrezzi();
         });
     }
 
@@ -1226,14 +1232,32 @@ function calcolaPrezzi(tentativo = 1) {
 
         if (typeof google !== 'undefined' && google.maps && google.maps.DistanceMatrixService) {
             const service = new google.maps.DistanceMatrixService();
-            service.getDistanceMatrix({
+            const dataPartVal = document.getElementById('data_partenza') ? document.getElementById('data_partenza').value : '';
+            const oraPartVal = document.getElementById('ora_partenza') ? document.getElementById('ora_partenza').value : '';
+            const richiesteMatrix = {
                 origins: [latLngPartenza],
                 destinations: [latLngArrivo],
                 travelMode: 'DRIVING',
                 unitSystem: google.maps.UnitSystem.METRIC
-            }, function(response, status) {
+            };
+            if (dataPartVal && oraPartVal) {
+                const dtPartenza = new Date(`${dataPartVal}T${oraPartVal}`);
+                if (!isNaN(dtPartenza.getTime()) && dtPartenza.getTime() > Date.now()) {
+                    richiesteMatrix.drivingOptions = {
+                        departureTime: dtPartenza,
+                        trafficModel: 'bestguess'
+                    };
+                }
+            }
+            service.getDistanceMatrix(richiesteMatrix, function(response, status) {
                 if (status === 'OK' && response.rows[0].elements[0].status === 'OK') {
-                    const distanzaMetri = response.rows[0].elements[0].distance.value;
+                    const elemento = response.rows[0].elements[0];
+                    const distanzaMetri = elemento.distance.value;
+                    const durataSec = (elemento.duration_in_traffic && elemento.duration_in_traffic.value)
+                        ? elemento.duration_in_traffic.value
+                        : (elemento.duration ? elemento.duration.value : 3600);
+                    window._durataStimataTransferMinuti = Math.max(15, Math.round(durataSec / 60));
+                    localStorage.setItem('db_durata_stimata_minuti', String(window._durataStimataTransferMinuti));
                     const km = distanzaMetri / 1000;
                     
                     let distanzaValida = true;
@@ -1493,7 +1517,12 @@ function inviaRichiesta(event) {
         
         localStorage.setItem('db_chk_hub', document.getElementById('chk_hub').checked);
         localStorage.setItem('db_info_trasporto', document.getElementById('info_trasporto').value);
-        localStorage.setItem('db_ore', tipoServizioImpostato === 'DISPOSIZIONE' ? document.getElementById('ore').value : '');
+        const oreDispVal = parseInt(document.getElementById('ore').value, 10) || 3;
+        localStorage.setItem('db_ore', tipoServizioImpostato === 'DISPOSIZIONE' ? String(oreDispVal) : '');
+        const durataMinutiFinale = tipoServizioImpostato === 'DISPOSIZIONE'
+            ? (oreDispVal * 60)
+            : (window._durataStimataTransferMinuti || parseInt(localStorage.getItem('db_durata_stimata_minuti'), 10) || 60);
+        localStorage.setItem('db_durata_stimata_minuti', String(durataMinutiFinale));
         
         localStorage.setItem('db_data_partenza', document.getElementById('data_partenza').value);
         localStorage.setItem('db_ora_partenza', document.getElementById('ora_partenza').value);
@@ -1683,6 +1712,7 @@ async function confermaPrenotazione() {
         tel_referente: localStorage.getItem('db_tel_referente') || null,
         tipo_servizio: localStorage.getItem('db_tipo_servizio') === 'TRASFERIMENTO' ? 'TRANSFER' : (localStorage.getItem('db_tipo_servizio') || null),
         ore: localStorage.getItem('db_tipo_servizio') === 'DISPOSIZIONE' && localStorage.getItem('db_ore') ? parseInt(localStorage.getItem('db_ore')) : null,
+        durata_stimata_minuti: localStorage.getItem('db_durata_stimata_minuti') ? parseInt(localStorage.getItem('db_durata_stimata_minuti'), 10) : null,
         partenza: localStorage.getItem('db_partenza') || null,
         partenza_lat: localStorage.getItem('db_partenza_lat') ? parseFloat(localStorage.getItem('db_partenza_lat')) : null,
         partenza_lng: localStorage.getItem('db_partenza_lng') ? parseFloat(localStorage.getItem('db_partenza_lng')) : null,
