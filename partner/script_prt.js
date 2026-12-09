@@ -4838,8 +4838,7 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
                 return true;
             });
 
-            const popolaOpzioniVeicolo = () => {
-                const valCorrente = selectVeicolo.value;
+            const popolaOpzioniVeicolo = (valCorrente = selectVeicolo.value) => {
                 selectVeicolo.innerHTML = '';
                 const optDefV = document.createElement('option');
                 optDefV.value = '';
@@ -4868,8 +4867,7 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
                 }
             };
 
-            const popolaOpzioniAutista = () => {
-                const valCorrente = selectAutista.value;
+            const popolaOpzioniAutista = (valCorrente = selectAutista.value) => {
                 selectAutista.innerHTML = '';
                 const optDefA = document.createElement('option');
                 optDefA.value = '';
@@ -4889,14 +4887,14 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
                 if (valCorrente && !Array.from(selectAutista.options).some(o => o.value === valCorrente)) {
                     const optStorA = document.createElement('option');
                     optStorA.value = valCorrente;
-                    optStorA.textContent = mappaStoricoConducenti[valCorrente] || `${valCorrente} (Sospeso)`;
+                    optStorA.textContent = mappaStoricoConducenti[valCorrente] || valCorrente;
                     optStorA.selected = true;
                     selectAutista.appendChild(optStorA);
                 }
             };
 
-            popolaOpzioniVeicolo();
-            popolaOpzioniAutista();
+            popolaOpzioniVeicolo(servizio.targa_assegnata || '');
+            popolaOpzioniAutista(servizio.codice_autista_assegnato || '');
 
             if (servizio.targa_assegnata) selectVeicolo.value = servizio.targa_assegnata;
             if (servizio.codice_autista_assegnato) selectAutista.value = servizio.codice_autista_assegnato;
@@ -5059,30 +5057,13 @@ async function caricaServiziCalendario(silenzioso = false) {
         const prtStorico = prtStoricoRes.ok ? await prtStoricoRes.json() : [];
         const veicoliFlotta = flottaRes.ok ? await flottaRes.json() : [];
 
-        const isStopQualita = (rec) => {
-            if (!rec) return false;
-            if (rec.bloccato_definitivo === true) return true;
-            if (rec.sospeso_fino_a && new Date(rec.sospeso_fino_a) > new Date()) return true;
-            return false;
-        };
-
         const mappaStoricoConducenti = {};
         tuttiDip.forEach(d => {
-            const nomeCognome = `${d.cognome || ''} ${d.nome || ''}`.trim() || d.codice_dipendente;
-            if (d.stato_attivo !== true) {
-                mappaStoricoConducenti[d.codice_dipendente] = `${nomeCognome} (Sospeso)`;
-            } else if (isStopQualita(d)) {
-                mappaStoricoConducenti[d.codice_dipendente] = `${nomeCognome} (Stop qualità)`;
-            } else {
-                mappaStoricoConducenti[d.codice_dipendente] = `${nomeCognome} (Sospeso)`;
-            }
+            mappaStoricoConducenti[d.codice_dipendente] = `${d.cognome || ''} ${d.nome || ''}`.trim() || d.codice_dipendente;
         });
         if (prtStorico.length > 0) {
             const p = prtStorico[0];
-            const nomeCognomePrt = `${p.cognome || ''} ${p.nome || ''}`.trim() || p.codice_partner;
-            mappaStoricoConducenti[p.codice_partner] = isStopQualita(p)
-                ? `${nomeCognomePrt} (Stop qualità)`
-                : `${nomeCognomePrt} (Sospeso)`;
+            mappaStoricoConducenti[p.codice_partner] = `${p.cognome || ''} ${p.nome || ''}`.trim() || p.codice_partner;
         }
 
         const nuovoPayloadCal = {
