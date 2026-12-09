@@ -1,5 +1,5 @@
 (function() {
-    const chiaviIsolate = ['driverbutler_auth_token', 'driverbutler_refresh_token', 'driverbutler_ruolo', 'driverbutler_last_user', 'driverbutler_last_page', 'driverbutler_ricordami', 'driverbutler_lang'];
+    const chiaviIsolate = ['driverbutler_auth_token', 'driverbutler_refresh_token', 'driverbutler_ruolo', 'driverbutler_last_user', 'driverbutler_last_page', 'driverbutler_ricordami', 'driverbutler_lang', 'driverbutler_device_id'];
     
     function getPrefissoApp() {
         return 'pax_';
@@ -4650,8 +4650,12 @@ function azzeraNotifichePWAPax() {
     }
     if ('serviceWorker' in navigator) {
         navigator.serviceWorker.ready.then(registration => {
-            registration.getNotifications({ tag: 'driverbutler-pax-notifiche' }).then(notifiche => {
-                notifiche.forEach(notifica => notifica.close());
+            registration.getNotifications().then(notifiche => {
+                notifiche.forEach(notifica => {
+                    if (notifica.tag && notifica.tag.startsWith('driverbutler-pax')) {
+                        notifica.close();
+                    }
+                });
             });
         });
     }

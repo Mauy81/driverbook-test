@@ -88,7 +88,7 @@ self.addEventListener('push', event => {
                     data: {
                         url: urlDestinazione
                     },
-                    tag: 'driverbutler-promemoria-servizio',
+                    tag: payloadDati.tag || ('driverbutler-promemoria-' + Date.now()),
                     renotify: true,
                     vibrate: [200, 100, 200]
                 });
@@ -111,7 +111,7 @@ self.addEventListener('push', event => {
                     data: {
                         url: urlDestinazione
                     },
-                    tag: 'driverbutler-sollecito',
+                    tag: payloadDati.tag || ('driverbutler-sollecito-' + Date.now()),
                     renotify: true,
                     silent: isNotte
                 };

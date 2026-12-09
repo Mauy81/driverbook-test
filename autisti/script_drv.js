@@ -1,5 +1,5 @@
 (function() {
-    const chiaviIsolate = ['driverbutler_auth_token', 'driverbutler_refresh_token', 'driverbutler_ruolo', 'driverbutler_last_user', 'driverbutler_last_page', 'driverbutler_ricordami', 'driverbutler_lang'];
+    const chiaviIsolate = ['driverbutler_auth_token', 'driverbutler_refresh_token', 'driverbutler_ruolo', 'driverbutler_last_user', 'driverbutler_last_page', 'driverbutler_ricordami', 'driverbutler_lang', 'driverbutler_device_id'];
 
     document.addEventListener("DOMContentLoaded", function() {
         const percorsoCorrenteMenu = (window.location.pathname.split('/').pop() || 'index.html').split('?')[0].split('#')[0];
@@ -2283,14 +2283,12 @@ function azzeraNotifichePWA() {
     }
     if ('serviceWorker' in navigator) {
         navigator.serviceWorker.ready.then(registration => {
-            registration.getNotifications({ tag: 'driverbutler-assegnazione-drv' }).then(notifiche => {
-                notifiche.forEach(notifica => notifica.close());
-            });
-            registration.getNotifications({ tag: 'driverbutler-annullamento-drv' }).then(notifiche => {
-                notifiche.forEach(notifica => notifica.close());
-            });
-            registration.getNotifications({ tag: 'driverbutler-promemoria-servizio-drv' }).then(notifiche => {
-                notifiche.forEach(notifica => notifica.close());
+            registration.getNotifications().then(notifiche => {
+                notifiche.forEach(notifica => {
+                    if (notifica.tag && (notifica.tag === 'driverbutler-assegnazione-drv' || notifica.tag.startsWith('driverbutler-promemoria-drv'))) {
+                        notifica.close();
+                    }
+                });
             });
         });
     }

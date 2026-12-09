@@ -88,32 +88,10 @@ self.addEventListener('push', event => {
                     data: {
                         url: urlDestinazione
                     },
-                    tag: 'driverbutler-promemoria-servizio-drv',
+                    tag: payloadDati.tag || ('driverbutler-promemoria-drv-' + Date.now()),
                     renotify: true,
                     vibrate: [200, 100, 200]
                 });
-                return;
-            }
-
-            if (payloadDati.tipo === 'SERVIZIO_ANNULLATO') {
-                const isSilenziosa = payloadDati.silenziosa !== false;
-                const opzioniAnnullamento = {
-                    body: payloadDati.body || "Un servizio assegnato è stato annullato.",
-                    icon: '../logo/icona-pwa-drv.png',
-                    badge: '../logo/badge-bianco.png',
-                    data: {
-                        url: urlDestinazione
-                    },
-                    tag: payloadDati.tag || 'driverbutler-annullamento-drv',
-                    renotify: !isSilenziosa,
-                    silent: isSilenziosa
-                };
-
-                if (!isSilenziosa) {
-                    opzioniAnnullamento.vibrate = [200, 100, 200];
-                }
-
-                await self.registration.showNotification(payloadDati.title || "Servizio Annullato", opzioniAnnullamento);
                 return;
             }
 
@@ -132,24 +110,36 @@ self.addEventListener('push', event => {
                 return;
             }
 
-            const isSilenziosa = payloadDati.silenziosa !== false;
+            const notifiche = await self.registration.getNotifications({ tag: 'driverbutler-assegnazione-drv' });
+            let conteggio = 1;
+
+            if (notifiche && notifiche.length > 0) {
+                const vecchia = notifiche[0];
+                if (vecchia.data && vecchia.data.conteggio) {
+                    conteggio = vecchia.data.conteggio + 1;
+                }
+            }
+
+            const titoloNotifica = conteggio === 1 ? "1 nuovo servizio assegnato" : `${conteggio} nuovi servizi assegnati`;
+
+            if ('setAppBadge' in navigator) {
+                navigator.setAppBadge(conteggio).catch(() => {});
+            }
+
             const opzioni = {
                 body: payloadDati.body || "Controlla la sezione I Miei Servizi per i dettagli.",
                 icon: '../logo/icona-pwa-drv.png',
                 badge: '../logo/badge-bianco.png',
                 data: {
-                    url: urlDestinazione
+                    url: './imieiservizi_drv.html',
+                    conteggio: conteggio
                 },
-                tag: payloadDati.tag || 'driverbutler-assegnazione-drv',
-                renotify: !isSilenziosa,
-                silent: isSilenziosa
+                tag: 'driverbutler-assegnazione-drv',
+                renotify: true,
+                vibrate: [200, 100, 200]
             };
 
-            if (!isSilenziosa) {
-                opzioni.vibrate = [200, 100, 200];
-            }
-
-            await self.registration.showNotification(payloadDati.title || "Nuovo servizio assegnato", opzioni);
+            await self.registration.showNotification(titoloNotifica, opzioni);
 
         } catch (e) {
             console.error(e);

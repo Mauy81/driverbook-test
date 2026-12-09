@@ -74,6 +74,7 @@ self.addEventListener('push', event => {
             let urlDestinazione = './viaggiprogrammati.html';
             let titoloNotifica = "Aggiornamento Viaggio";
             let corpoNotifica = "Controlla i tuoi viaggi in programma per i dettagli.";
+            let tagNotifica = 'driverbutler-pax-' + Date.now();
 
             if (event.data) {
                 try {
@@ -81,6 +82,7 @@ self.addEventListener('push', event => {
                     if (payload.url) urlDestinazione = payload.url;
                     if (payload.title) titoloNotifica = payload.title;
                     if (payload.body) corpoNotifica = payload.body;
+                    if (payload.tag) tagNotifica = payload.tag;
                 } catch (e) {}
             }
 
@@ -95,7 +97,7 @@ self.addEventListener('push', event => {
                 data: { 
                     url: urlDestinazione
                 },
-                tag: 'driverbutler-pax-notifiche'
+                tag: tagNotifica
             };
 
             await self.registration.showNotification(titoloNotifica, opzioni);
