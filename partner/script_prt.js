@@ -5219,7 +5219,6 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
                 selectVeicolo.innerHTML = '';
                 const optDefV = document.createElement('option');
                 optDefV.value = '';
-                optDefV.disabled = true;
                 optDefV.textContent = 'Seleziona veicolo...';
                 if (!valCorrente) optDefV.selected = true;
                 selectVeicolo.appendChild(optDefV);
@@ -5250,7 +5249,6 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
                 selectAutista.innerHTML = '';
                 const optDefA = document.createElement('option');
                 optDefA.value = '';
-                optDefA.disabled = true;
                 optDefA.textContent = 'Seleziona autista...';
                 if (!valCorrente) optDefA.selected = true;
                 selectAutista.appendChild(optDefA);
@@ -5373,7 +5371,77 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
                 salvaAssegnazioneCompleta(nuovaTarga, nuovoModello, nuovoCodiceAutista, nuovoIdDipendente);
             };
 
+            const rimuoviAssegnazioneCompleta = async () => {
+                selectVeicolo.value = '';
+                selectAutista.value = '';
+
+                if (!servizio.targa_assegnata && !servizio.codice_autista_assegnato && servizio.stato !== 'ASSEGNATO') {
+                    if (msgAssegnazione) {
+                        msgAssegnazione.classList.remove('mostra', 'messaggio-neutro');
+                        msgAssegnazione.textContent = '';
+                    }
+                    return;
+                }
+
+                selectVeicolo.disabled = true;
+                selectAutista.disabled = true;
+                if (msgAssegnazione) {
+                    msgAssegnazione.textContent = 'Rimozione assegnazione...';
+                    msgAssegnazione.classList.add('messaggio-neutro', 'mostra');
+                }
+
+                try {
+                    const patchRes = await fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/prenotazioni?codice_prenotazione=eq.${encodeURIComponent(servizio.codice_prenotazione)}`, {
+                        method: 'PATCH',
+                        headers: {
+                            'apikey': chiaveAnon,
+                            'Authorization': 'Bearer ' + token,
+                            'Content-Type': 'application/json',
+                            'Prefer': 'return=minimal'
+                        },
+                        body: JSON.stringify({
+                            stato: 'CONFERMATO',
+                            targa_assegnata: null,
+                            modello_veicolo_assegnato: null,
+                            codice_autista_assegnato: null,
+                            id_dipendente: null
+                        })
+                    });
+                    if (!patchRes.ok) throw new Error('Errore rimozione assegnazione');
+
+                    prevTarga = '';
+                    prevAutista = '';
+                    servizio.stato = 'CONFERMATO';
+                    servizio.targa_assegnata = null;
+                    servizio.modello_veicolo_assegnato = null;
+                    servizio.codice_autista_assegnato = null;
+                    servizio.id_dipendente = null;
+
+                    salvaCachePartner(`cal_${dataQuery}`, {
+                        servizi: listaTotali,
+                        conducenti: conducentiDisponibili,
+                        storico: mappaStoricoConducenti,
+                        veicoli: listaVeicoli
+                    });
+                    renderizzaElencoCalendario(contenitore, listaTotali, conducentiDisponibili, dataQuery, token, chiaveAnon, mappaStoricoConducenti, listaVeicoli);
+                } catch (err) {
+                    selectVeicolo.value = prevTarga;
+                    selectAutista.value = prevAutista;
+                    if (msgAssegnazione) {
+                        msgAssegnazione.classList.remove('messaggio-neutro');
+                        msgAssegnazione.textContent = "Errore durante la rimozione. Riprova.";
+                        msgAssegnazione.classList.add('mostra');
+                    }
+                    selectVeicolo.disabled = servizioBloccato;
+                    selectAutista.disabled = servizioBloccato;
+                }
+            };
+
             selectVeicolo.addEventListener('change', function() {
+                if (!this.value) {
+                    rimuoviAssegnazioneCompleta();
+                    return;
+                }
                 const veicoloScelto = listaVeicoli.find(v => v.targa === this.value);
                 if (!veicoloScelto) return;
                 const rollback = () => {
@@ -5400,6 +5468,10 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
             });
 
             selectAutista.addEventListener('change', function() {
+                if (!this.value) {
+                    rimuoviAssegnazioneCompleta();
+                    return;
+                }
                 const conducenteScelto = conducentiDisponibili.find(c => c.codice === this.value);
                 if (!conducenteScelto) return;
                 const rollback = () => {
