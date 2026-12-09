@@ -2271,15 +2271,15 @@ body.page-miei-servizi .login-wrapper,
 .planning-hours-track {
     display: flex;
     position: relative;
-    width: 1728px;
+    width: 3360px;
 }
 
 .planning-hour-cell {
-    width: 72px;
-    min-width: 72px;
+    width: 120px;
+    min-width: 120px;
     border-right: 1px solid #1a1a1a;
-    padding: 8px 4px;
-    font-size: 0.70rem;
+    padding: 8px 6px;
+    font-size: 0.72rem;
     font-weight: bold;
     color: #aaaaaa;
     text-align: left;
@@ -2288,7 +2288,7 @@ body.page-miei-servizi .login-wrapper,
 .planning-driver-row {
     display: flex;
     border-bottom: 1px solid #1a1a1a;
-    min-height: 44px;
+    min-height: 54px;
 }
 
 .planning-driver-row:last-child {
@@ -2311,19 +2311,20 @@ body.page-miei-servizi .login-wrapper,
 }
 
 .planning-driver-name {
-    font-size: 0.73rem;
+    font-size: 0.74rem;
     font-weight: bold;
     color: #ffffff;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    line-height: 1.2;
+    line-height: 1.25;
 }
 
 .planning-driver-plate {
-    font-size: 0.63rem;
+    font-size: 0.65rem;
     color: #777777;
     margin-top: 2px;
+    min-height: 13px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -2331,14 +2332,14 @@ body.page-miei-servizi .login-wrapper,
 
 .planning-timeline-cell {
     position: relative;
-    height: 44px;
-    width: 1728px;
+    height: 54px;
+    width: 3360px;
     background-image: repeating-linear-gradient(
         to right,
         transparent 0,
-        transparent 71px,
-        #1a1a1a 71px,
-        #1a1a1a 72px
+        transparent 119px,
+        #1a1a1a 119px,
+        #1a1a1a 120px
     );
 }
 
@@ -2358,10 +2359,10 @@ body.page-planning .login-wrapper,
 
 .planning-shift-block {
     position: absolute;
-    left: calc(var(--step-start, 0) * 6px);
-    width: calc(var(--step-span, 6) * 6px);
+    left: calc(var(--step-start, 0) * 10px);
+    width: calc(var(--step-span, 6) * 10px);
     top: 4px;
-    height: 36px;
+    height: 46px;
     background-color: #141414;
     border: 1px solid #444444;
     border-left: 3px solid #00FF66;
@@ -2372,6 +2373,7 @@ body.page-planning .login-wrapper,
     display: flex;
     flex-direction: column;
     justify-content: center;
+    gap: 1px;
     z-index: 5;
     transition: border-color 0.15s ease, background-color 0.15s ease;
 }
@@ -2392,7 +2394,7 @@ body.page-planning .login-wrapper,
 }
 
 .planning-shift-top {
-    font-size: 0.65rem;
+    font-size: 0.66rem;
     font-weight: bold;
     color: #ffffff;
     white-space: nowrap;
@@ -2412,10 +2414,10 @@ body.page-planning .login-wrapper,
 
 .planning-buffer-tail {
     position: absolute;
-    left: calc(var(--step-start, 0) * 6px);
-    width: calc(var(--step-span, 6) * 6px);
-    top: 6px;
-    height: 32px;
+    left: calc(var(--step-start, 0) * 10px);
+    width: calc(var(--step-span, 6) * 10px);
+    top: 7px;
+    height: 40px;
     border: 1px dashed #444444;
     border-left: none;
     border-radius: 0 3px 3px 0;
@@ -2518,16 +2520,18 @@ body.planning-fullscreen .fullscreen-toolbar {
     .planning-hour-cell {
         color: #000000 !important;
         border-right: 1px solid #cccccc !important;
-        width: 42px !important;
-        min-width: 42px !important;
+        width: 36px !important;
+        min-width: 36px !important;
+        font-size: 0.58rem !important;
+        padding: 6px 2px !important;
     }
     .planning-timeline-cell {
         background-image: repeating-linear-gradient(
             to right,
             transparent 0,
-            transparent 41px,
-            #dddddd 41px,
-            #dddddd 42px
+            transparent 35px,
+            #dddddd 35px,
+            #dddddd 36px
         ) !important;
     }
     .planning-driver-name {
@@ -2537,16 +2541,16 @@ body.planning-fullscreen .fullscreen-toolbar {
         color: #444444 !important;
     }
     .planning-shift-block {
-        left: calc(var(--step-start, 0) * 3.5px) !important;
-        width: calc(var(--step-span, 6) * 3.5px) !important;
+        left: calc(var(--step-start, 0) * 3px) !important;
+        width: calc(var(--step-span, 6) * 3px) !important;
         background: #f5f5f5 !important;
         border: 1px solid #333333 !important;
         border-left-width: 4px !important;
         color: #000000 !important;
     }
     .planning-buffer-tail {
-        left: calc(var(--step-start, 0) * 3.5px) !important;
-        width: calc(var(--step-span, 6) * 3.5px) !important;
+        left: calc(var(--step-start, 0) * 3px) !important;
+        width: calc(var(--step-span, 6) * 3px) !important;
         border-color: #888888 !important;
         background: transparent !important;
     }
