@@ -4621,7 +4621,7 @@ function apriModaleConflittoOperativo(testo, onConferma, onAnnulla) {
                 <p class="modale-testo" id="testo_modale_conflitto_orario"></p>
                 <div class="modale-bottoni-container">
                     <button type="button" id="btn_conflitto_orario_no" class="btn-modale-bianco">NO</button>
-                    <button type="button" id="btn_conflitto_orario_si" class="btn-modale-bianco">ASSEGNA COMUNQUE</button>
+                    <button type="button" id="btn_conflitto_orario_si" class="btn-modale-bianco">SI</button>
                 </div>
             </div>
         `;
