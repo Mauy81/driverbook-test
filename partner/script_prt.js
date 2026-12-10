@@ -4414,7 +4414,7 @@ async function avviaConnessioneRealtime(token) {
                 if (document.getElementById('lista_servizi_calendario')) {
                     caricaServiziCalendario(true);
                 } else if (document.getElementById('card_planning')) {
-                    caricaDatiPlanning(true);
+                    caricaDatiPlanning(true, true);
                 } else if (document.getElementById('card_miei_servizi')) {
                     caricaMieiServizi(true);
                 } else if (document.getElementById('lista_dipendenti')) {
@@ -5136,11 +5136,7 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
             inputOraFine.disabled = servizioBloccato;
             aggiornaTestoCuscinetto(oraFineCorrente);
 
-            const salvaNuovaDurataMinuti = async (nuovaDurataMin) => {
-                const minInizio = oraInMinutiOperativi(servizio.ora_partenza);
-                const durataClamped = Math.max(15, Math.min(1440, Math.round(nuovaDurataMin)));
-                const oraFinePulita = minutiInOraOperativi(minInizio + durataClamped);
-
+            const eseguiSalvataggioDurataMinuti = async (durataClamped, oraFinePulita) => {
                 if (btnFineMeno) btnFineMeno.disabled = true;
                 if (btnFinePiu) btnFinePiu.disabled = true;
                 inputOraFine.disabled = true;
@@ -5179,6 +5175,44 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
                     if (btnFinePiu) btnFinePiu.disabled = servizioBloccato;
                     inputOraFine.disabled = servizioBloccato;
                 }
+            };
+
+            const salvaNuovaDurataMinuti = async (nuovaDurataMin) => {
+                const minInizio = oraInMinutiOperativi(servizio.ora_partenza);
+                const durataClamped = Math.max(15, Math.min(1440, Math.round(nuovaDurataMin)));
+                const oraFinePulita = minutiInOraOperativi(minInizio + durataClamped);
+                const oraFinePrec = getOraFineServizio(servizio);
+
+                if (servizio.codice_autista_assegnato || servizio.targa_assegnata) {
+                    const servizioSimulato = {
+                        ...servizio,
+                        ora_fine_stimata: oraFinePulita,
+                        durata_stimata_minuti: durataClamped
+                    };
+                    const esitoConf = verificaConflittoServizioOperativo(
+                        servizioSimulato,
+                        serviziAttivi,
+                        servizio.codice_autista_assegnato,
+                        servizio.targa_assegnata
+                    );
+                    if (esitoConf.conflitto) {
+                        const condObj = conducentiDisponibili.find(c => c.codice === servizio.codice_autista_assegnato);
+                        const fineConf = getOraFineServizio(esitoConf.servizio);
+                        const fineConMargine = minutiInOraOperativi(oraInMinutiOperativi(fineConf) + MINUTI_CUSCINETTO_OPERATIVO);
+                        const soggetto = esitoConf.motivo === 'veicolo'
+                            ? `Il veicolo ${servizio.targa_assegnata}`
+                            : `${condObj ? condObj.label : servizio.codice_autista_assegnato} (${servizio.targa_assegnata})`;
+
+                        apriModaleConflittoOperativo(
+                            `Modificando l'orario di fine alle ${oraFinePulita}, ${soggetto} si sovrappone al servizio delle ${esitoConf.servizio.ora_partenza} (fine stimata ${fineConf}, cuscinetto fino alle ${fineConMargine}). Vuoi salvare comunque?`,
+                            () => eseguiSalvataggioDurataMinuti(durataClamped, oraFinePulita),
+                            () => { inputOraFine.value = oraFinePrec; }
+                        );
+                        return;
+                    }
+                }
+
+                await eseguiSalvataggioDurataMinuti(durataClamped, oraFinePulita);
             };
 
             if (btnFineMeno) {
@@ -8303,10 +8337,13 @@ function getFinestraContinuitaPlanning(corsa, dataIeri, dataQuery, dataDomani) {
     };
 }
 
-function renderizzaTabellonePlanning(serviziRange, conducenti, veicoliFlotta, mappaStorico, dataQuery, dataIeri, dataDomani) {
+function renderizzaTabellonePlanning(serviziRange, conducenti, veicoliFlotta, mappaStorico, dataQuery, dataIeri, dataDomani, mantieniPosizione = false) {
     const grid = document.getElementById('planning_grid_content');
     const scrollContainer = document.getElementById('planning_scroll_container');
     if (!grid || !scrollContainer) return;
+
+    const prevScrollLeft = scrollContainer.scrollLeft;
+    const prevScrollTop = scrollContainer.scrollTop;
 
     grid.innerHTML = '';
 
@@ -8478,16 +8515,19 @@ function renderizzaTabellonePlanning(serviziRange, conducenti, veicoliFlotta, ma
     });
 
     requestAnimationFrame(() => {
-        if (primoMinutoGiorno !== null) {
+        if (mantieniPosizione) {
+            scrollContainer.scrollLeft = prevScrollLeft;
+            scrollContainer.scrollTop = prevScrollTop;
+        } else if (primoMinutoGiorno !== null) {
             const oraScroll = Math.max(0, Math.floor(primoMinutoGiorno / 60) - 1);
             scrollContainer.scrollLeft = oraScroll * 120;
         } else {
-            scrollContainer.scrollLeft = 7 * 120;
+            scrollContainer.scrollLeft = 0;
         }
     });
 }
 
-async function caricaDatiPlanning(silenzioso = false) {
+async function caricaDatiPlanning(silenzioso = false, mantieniPosizione = false) {
     const grid = document.getElementById('planning_grid_content');
     if (!grid) return;
 
@@ -8501,7 +8541,7 @@ async function caricaDatiPlanning(silenzioso = false) {
     const cachePlan = leggiCachePartner(`plan_${dataQuery}`);
 
     if (!silenzioso && cachePlan && Array.isArray(cachePlan.servizi)) {
-        renderizzaTabellonePlanning(cachePlan.servizi, cachePlan.conducenti || [], cachePlan.veicoli || [], cachePlan.storico || {}, dataQuery, dataIeri, dataDomani);
+        renderizzaTabellonePlanning(cachePlan.servizi, cachePlan.conducenti || [], cachePlan.veicoli || [], cachePlan.storico || {}, dataQuery, dataIeri, dataDomani, false);
     }
 
     try {
@@ -8556,7 +8596,8 @@ async function caricaDatiPlanning(silenzioso = false) {
 
         if (JSON.stringify(nuovoPayload) !== JSON.stringify(cachePlan)) {
             salvaCachePartner(`plan_${dataQuery}`, nuovoPayload);
-            renderizzaTabellonePlanning(servizi, conducentiDisponibili, veicoliFlotta, mappaStorico, dataQuery, dataIeri, dataDomani);
+            const usaMantieni = mantieniPosizione || (!silenzioso && !!cachePlan);
+            renderizzaTabellonePlanning(servizi, conducentiDisponibili, veicoliFlotta, mappaStorico, dataQuery, dataIeri, dataDomani, usaMantieni);
         }
     } catch (e) {
         if (!cachePlan) {
