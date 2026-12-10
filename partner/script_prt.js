@@ -4564,16 +4564,16 @@ function oraInMinutiOperativi(oraStr) {
 }
 
 function minutiInOraOperativi(minutiTotali) {
-    const clamped = Math.max(0, Math.min(24 * 60, minutiTotali));
-    if (clamped === 24 * 60) return '24:00';
-    const h = String(Math.floor(clamped / 60)).padStart(2, '0');
-    const m = String(clamped % 60).padStart(2, '0');
+    const mod = ((Math.round(minutiTotali) % 1440) + 1440) % 1440;
+    const h = String(Math.floor(mod / 60)).padStart(2, '0');
+    const m = String(mod % 60).padStart(2, '0');
     return `${h}:${m}`;
 }
 
 function getOraFineServizio(servizio) {
     if (servizio && servizio.ora_fine_stimata) {
-        return String(servizio.ora_fine_stimata).slice(0, 5);
+        const raw = String(servizio.ora_fine_stimata).slice(0, 5);
+        return raw === '24:00' ? '00:00' : raw;
     }
     const minInizio = oraInMinutiOperativi(servizio ? servizio.ora_partenza : '00:00');
     const durata = servizio && servizio.durata_stimata_minuti
@@ -4582,9 +4582,18 @@ function getOraFineServizio(servizio) {
     return minutiInOraOperativi(minInizio + durata);
 }
 
+function getMinutiFineContinuo(oraInizioStr, oraFineStr) {
+    const minInizio = oraInMinutiOperativi(oraInizioStr);
+    let minFine = oraInMinutiOperativi(oraFineStr);
+    if (minFine <= minInizio) {
+        minFine += 1440;
+    }
+    return minFine;
+}
+
 function verificaConflittoServizioOperativo(servizioTarget, listaServiziGiorno, codiceAutistaTest, targaTest) {
     const inizioA = oraInMinutiOperativi(servizioTarget.ora_partenza);
-    const fineA = oraInMinutiOperativi(getOraFineServizio(servizioTarget)) + MINUTI_CUSCINETTO_OPERATIVO;
+    const fineA = getMinutiFineContinuo(servizioTarget.ora_partenza, getOraFineServizio(servizioTarget)) + MINUTI_CUSCINETTO_OPERATIVO;
 
     for (const s of (listaServiziGiorno || [])) {
         if (s.codice_prenotazione === servizioTarget.codice_prenotazione) continue;
@@ -4596,7 +4605,7 @@ function verificaConflittoServizioOperativo(servizioTarget, listaServiziGiorno, 
         if (!matchAutista && !matchVeicolo) continue;
 
         const inizioB = oraInMinutiOperativi(s.ora_partenza);
-        const fineB = oraInMinutiOperativi(getOraFineServizio(s)) + MINUTI_CUSCINETTO_OPERATIVO;
+        const fineB = getMinutiFineContinuo(s.ora_partenza, getOraFineServizio(s)) + MINUTI_CUSCINETTO_OPERATIVO;
 
         if (inizioA < fineB && fineA > inizioB) {
             return {
@@ -5114,8 +5123,12 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
 
         const aggiornaTestoCuscinetto = (oraFineVal) => {
             if (!notaCuscinetto) return;
-            const fineConMargine = minutiInOraOperativi(oraInMinutiOperativi(oraFineVal) + MINUTI_CUSCINETTO_OPERATIVO);
-            notaCuscinetto.textContent = `Impegno nel Planning: ${servizio.ora_partenza} – ${fineConMargine} (inclusi 30 min cuscinetto)`;
+            const minInizio = oraInMinutiOperativi(servizio.ora_partenza);
+            const minFineCont = getMinutiFineContinuo(servizio.ora_partenza, oraFineVal);
+            const minMargineCont = minFineCont + MINUTI_CUSCINETTO_OPERATIVO;
+            const fineConMargine = minutiInOraOperativi(minMargineCont);
+            const suffissoGiornoSucc = minMargineCont >= 1440 ? ' (giorno succ.)' : '';
+            notaCuscinetto.textContent = `Impegno nel Planning: ${servizio.ora_partenza} – ${fineConMargine}${suffissoGiornoSucc} (inclusi 30 min cuscinetto)`;
         };
 
         if (inputOraFine) {
@@ -5123,15 +5136,10 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
             inputOraFine.disabled = servizioBloccato;
             aggiornaTestoCuscinetto(oraFineCorrente);
 
-            const salvaNuovaOraFine = async (nuovaOraFine) => {
-                if (!nuovaOraFine) return;
+            const salvaNuovaDurataMinuti = async (nuovaDurataMin) => {
                 const minInizio = oraInMinutiOperativi(servizio.ora_partenza);
-                let minFine = oraInMinutiOperativi(nuovaOraFine);
-                if (minFine <= minInizio) {
-                    minFine = minInizio + 15;
-                }
-                const oraFinePulita = minutiInOraOperativi(minFine);
-                const nuovaDurataMin = Math.max(15, minFine - minInizio);
+                const durataClamped = Math.max(15, Math.min(1440, Math.round(nuovaDurataMin)));
+                const oraFinePulita = minutiInOraOperativi(minInizio + durataClamped);
 
                 if (btnFineMeno) btnFineMeno.disabled = true;
                 if (btnFinePiu) btnFinePiu.disabled = true;
@@ -5148,13 +5156,13 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
                         },
                         body: JSON.stringify({
                             ora_fine_stimata: oraFinePulita,
-                            durata_stimata_minuti: nuovaDurataMin
+                            durata_stimata_minuti: durataClamped
                         })
                     });
                     if (!patchRes.ok) throw new Error('Errore aggiornamento ora fine');
 
                     servizio.ora_fine_stimata = oraFinePulita;
-                    servizio.durata_stimata_minuti = nuovaDurataMin;
+                    servizio.durata_stimata_minuti = durataClamped;
                     inputOraFine.value = oraFinePulita;
                     spanIntestazione.textContent = `${servizio.ora_partenza} (fine ${oraFinePulita}) - ${tipoServizioStr} - ${vetturaPulita}`;
                     aggiornaTestoCuscinetto(oraFinePulita);
@@ -5177,8 +5185,9 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
                 btnFineMeno.disabled = servizioBloccato;
                 btnFineMeno.onclick = function(e) {
                     e.stopPropagation();
-                    const nuoviMin = oraInMinutiOperativi(inputOraFine.value) - 15;
-                    salvaNuovaOraFine(minutiInOraOperativi(nuoviMin));
+                    const minInizio = oraInMinutiOperativi(servizio.ora_partenza);
+                    const minFineCont = getMinutiFineContinuo(servizio.ora_partenza, inputOraFine.value);
+                    salvaNuovaDurataMinuti((minFineCont - minInizio) - 15);
                 };
             }
 
@@ -5186,13 +5195,17 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
                 btnFinePiu.disabled = servizioBloccato;
                 btnFinePiu.onclick = function(e) {
                     e.stopPropagation();
-                    const nuoviMin = oraInMinutiOperativi(inputOraFine.value) + 15;
-                    salvaNuovaOraFine(minutiInOraOperativi(nuoviMin));
+                    const minInizio = oraInMinutiOperativi(servizio.ora_partenza);
+                    const minFineCont = getMinutiFineContinuo(servizio.ora_partenza, inputOraFine.value);
+                    salvaNuovaDurataMinuti((minFineCont - minInizio) + 15);
                 };
             }
 
             inputOraFine.addEventListener('change', function() {
-                salvaNuovaOraFine(this.value);
+                if (!this.value) return;
+                const minInizio = oraInMinutiOperativi(servizio.ora_partenza);
+                const minFineCont = getMinutiFineContinuo(servizio.ora_partenza, this.value);
+                salvaNuovaDurataMinuti(minFineCont - minInizio);
             });
         }
 
@@ -8356,9 +8369,6 @@ function renderizzaTabellonePlanning(serviziRange, conducenti, veicoliFlotta, ma
     let primoMinutoGiorno = null;
 
     righeAutisti.forEach(autista => {
-        const row = document.createElement('div');
-        row.className = 'planning-driver-row';
-
         const corseVisibiliAutista = serviziAssegnatiRange
             .filter(s => s.codice_autista_assegnato === autista.codice)
             .map(s => ({ corsa: s, fin: getFinestraContinuitaPlanning(s, dataIeri, dataQuery, dataDomani) }))
@@ -8366,74 +8376,105 @@ function renderizzaTabellonePlanning(serviziRange, conducenti, veicoliFlotta, ma
             .sort((a, b) => a.fin.visStart - b.fin.visStart);
 
         const veicoloFisso = mappaVeicoloFisso[autista.codice] || null;
-        let testoMezzoSottoNome = '';
+        const gruppiMezzi = [];
+
         if (veicoloFisso) {
-            testoMezzoSottoNome = formattaSiglaVeicoloPlanning(veicoloFisso.targa, veicoloFisso.modello);
-        } else if (corseVisibiliAutista.length > 0) {
-            const corsaRef = corseVisibiliAutista.find(x => x.corsa.data_partenza === dataQuery) || corseVisibiliAutista[0];
-            const modRef = corsaRef.corsa.modello_veicolo_assegnato || mappaModelloPerTarga[corsaRef.corsa.targa_assegnata] || corsaRef.corsa.vettura_selezionata;
-            testoMezzoSottoNome = formattaSiglaVeicoloPlanning(corsaRef.corsa.targa_assegnata, modRef);
+            gruppiMezzi.push({
+                targa: veicoloFisso.targa,
+                modello: veicoloFisso.modello,
+                corse: corseVisibiliAutista
+            });
+        } else if (corseVisibiliAutista.length === 0) {
+            gruppiMezzi.push({
+                targa: '',
+                modello: '',
+                corse: []
+            });
+        } else {
+            const mappaGruppiTarga = new Map();
+            corseVisibiliAutista.forEach(item => {
+                const targaCorsa = item.corsa.targa_assegnata || '';
+                if (!mappaGruppiTarga.has(targaCorsa)) {
+                    const modCorsa = item.corsa.modello_veicolo_assegnato || mappaModelloPerTarga[targaCorsa] || item.corsa.vettura_selezionata;
+                    mappaGruppiTarga.set(targaCorsa, {
+                        targa: targaCorsa,
+                        modello: modCorsa,
+                        corse: []
+                    });
+                }
+                mappaGruppiTarga.get(targaCorsa).corse.push(item);
+            });
+            mappaGruppiTarga.forEach(gruppo => gruppiMezzi.push(gruppo));
         }
 
-        const driverCell = document.createElement('div');
-        driverCell.className = 'planning-driver-cell';
-        driverCell.innerHTML = `
-            <div class="planning-driver-name">${autista.label}</div>
-            <div class="planning-driver-plate">${testoMezzoSottoNome}</div>
-        `;
-        row.appendChild(driverCell);
+        gruppiMezzi.forEach(gruppo => {
+            const row = document.createElement('div');
+            row.className = 'planning-driver-row';
 
-        const timelineCell = document.createElement('div');
-        timelineCell.className = 'planning-timeline-cell';
+            const testoMezzoSottoNome = gruppo.targa
+                ? formattaSiglaVeicoloPlanning(gruppo.targa, gruppo.modello)
+                : '';
 
-        corseVisibiliAutista.forEach(({ corsa, fin }) => {
-            if (primoMinutoGiorno === null || fin.visStart < primoMinutoGiorno) {
-                primoMinutoGiorno = fin.visStart;
-            }
+            const driverCell = document.createElement('div');
+            driverCell.className = 'planning-driver-cell';
+            driverCell.innerHTML = `
+                <div class="planning-driver-name">${autista.label}</div>
+                <div class="planning-driver-plate">${testoMezzoSottoNome}</div>
+            `;
+            row.appendChild(driverCell);
 
-            const stepStart = Math.max(0, Math.min(335, Math.round(fin.visStart / 5)));
-            const stepEnd = Math.max(stepStart, Math.min(336, Math.round(fin.visEnd / 5)));
-            const stepSpan = stepEnd - stepStart;
+            const timelineCell = document.createElement('div');
+            timelineCell.className = 'planning-timeline-cell';
 
-            if (stepSpan > 0) {
-                const block = document.createElement('div');
-                block.className = 'planning-shift-block' + (corsa.stato === 'COMPLETATO' ? ' completato' : '');
-                block.style.setProperty('--step-start', String(stepStart));
-                block.style.setProperty('--step-span', String(stepSpan));
+            gruppo.corse.forEach(({ corsa, fin }) => {
+                if (primoMinutoGiorno === null || fin.visStart < primoMinutoGiorno) {
+                    primoMinutoGiorno = fin.visStart;
+                }
 
-                const pSintesi = (corsa.partenza_citta || corsa.partenza || '-');
-                const aSintesi = corsa.tipo_servizio === 'DISPOSIZIONE'
-                    ? `Disposizione ${corsa.ore || 3}h`
-                    : (corsa.arrivo_citta || corsa.arrivo || '-');
+                const stepStart = Math.max(0, Math.min(335, Math.round(fin.visStart / 5)));
+                const stepEnd = Math.max(stepStart, Math.min(336, Math.round(fin.visEnd / 5)));
+                const stepSpan = stepEnd - stepStart;
 
-                block.innerHTML = `
-                    <div class="planning-shift-top">${corsa.ora_partenza}–${fin.oraFineLabel}</div>
-                    <div class="planning-shift-sub">${pSintesi}</div>
-                    <div class="planning-shift-sub">${aSintesi}</div>
-                `;
+                if (stepSpan > 0) {
+                    const block = document.createElement('div');
+                    block.className = 'planning-shift-block' + (corsa.stato === 'COMPLETATO' ? ' completato' : '');
+                    block.style.setProperty('--step-start', String(stepStart));
+                    block.style.setProperty('--step-span', String(stepSpan));
 
-                block.addEventListener('click', () => {
-                    document.body.classList.remove('planning-fullscreen');
-                    const tabDest = corsa.stato === 'COMPLETATO' ? 'completati' : 'attivi';
-                    window.location.href = `calendario_prt.html?data=${encodeURIComponent(corsa.data_partenza)}&tab=${tabDest}&codice=${encodeURIComponent(corsa.codice_prenotazione)}`;
-                });
+                    const pSintesi = (corsa.partenza_citta || corsa.partenza || '-');
+                    const aSintesi = corsa.tipo_servizio === 'DISPOSIZIONE'
+                        ? `Disposizione ${corsa.ore || 3}h`
+                        : (corsa.arrivo_citta || corsa.arrivo || '-');
 
-                timelineCell.appendChild(block);
-            }
+                    block.innerHTML = `
+                        <div class="planning-shift-top">${corsa.ora_partenza}–${fin.oraFineLabel}</div>
+                        <div class="planning-shift-sub">${pSintesi}</div>
+                        <div class="planning-shift-sub">${aSintesi}</div>
+                    `;
 
-            const stepBufEnd = Math.max(stepEnd, Math.min(336, Math.round(fin.visBufEnd / 5)));
-            const stepBufferSpan = stepBufEnd - stepEnd;
-            if (stepBufferSpan > 0) {
-                const bufferEl = document.createElement('div');
-                bufferEl.className = 'planning-buffer-tail';
-                bufferEl.style.setProperty('--step-start', String(stepEnd));
-                bufferEl.style.setProperty('--step-span', String(stepBufferSpan));
-                timelineCell.appendChild(bufferEl);
-            }
+                    block.addEventListener('click', () => {
+                        document.body.classList.remove('planning-fullscreen');
+                        const tabDest = corsa.stato === 'COMPLETATO' ? 'completati' : 'attivi';
+                        window.location.href = `calendario_prt.html?data=${encodeURIComponent(corsa.data_partenza)}&tab=${tabDest}&codice=${encodeURIComponent(corsa.codice_prenotazione)}`;
+                    });
+
+                    timelineCell.appendChild(block);
+                }
+
+                const stepBufEnd = Math.max(stepEnd, Math.min(336, Math.round(fin.visBufEnd / 5)));
+                const stepBufferSpan = stepBufEnd - stepEnd;
+                if (stepBufferSpan > 0) {
+                    const bufferEl = document.createElement('div');
+                    bufferEl.className = 'planning-buffer-tail';
+                    bufferEl.style.setProperty('--step-start', String(stepEnd));
+                    bufferEl.style.setProperty('--step-span', String(stepBufferSpan));
+                    timelineCell.appendChild(bufferEl);
+                }
+            });
+
+            row.appendChild(timelineCell);
+            grid.appendChild(row);
         });
-
-        row.appendChild(timelineCell);
-        grid.appendChild(row);
     });
 
     requestAnimationFrame(() => {
