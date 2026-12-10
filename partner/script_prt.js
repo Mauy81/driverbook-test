@@ -5235,6 +5235,18 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
                 };
             }
 
+            inputOraFine.addEventListener('click', function() {
+                if (!this.disabled && typeof this.showPicker === 'function') {
+                    this.showPicker();
+                }
+            });
+
+            inputOraFine.addEventListener('keydown', function(e) {
+                if (e.key !== 'Tab' && e.key !== 'Escape') {
+                    e.preventDefault();
+                }
+            });
+
             inputOraFine.addEventListener('change', function() {
                 if (!this.value) return;
                 const minInizio = oraInMinutiOperativi(servizio.ora_partenza);
