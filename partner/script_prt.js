@@ -5289,10 +5289,10 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
                     const opt = document.createElement('option');
                     opt.value = v.targa;
                     const condFisso = v.codice_conducente_fisso ? conducentiDisponibili.find(c => c.codice === v.codice_conducente_fisso) : null;
-                    const suffisso = v.codice_conducente_fisso ? `Fisso: ${condFisso ? condFisso.label : v.codice_conducente_fisso}` : 'Turnazione';
+                    const infoFisso = v.codice_conducente_fisso ? ` (Fisso: ${condFisso ? condFisso.label : v.codice_conducente_fisso})` : '';
                     const checkConf = verificaConflittoServizioOperativo(servizio, serviziAttivi, condFisso ? condFisso.codice : null, v.targa);
                     const tagOccupato = checkConf.conflitto ? ` • Occupato ${checkConf.servizio.ora_partenza}-${getOraFineServizio(checkConf.servizio)}` : '';
-                    opt.textContent = `${v.modello} - ${v.targa} (${suffisso})${tagOccupato}`;
+                    opt.textContent = `${v.modello} - ${v.targa}${infoFisso}${tagOccupato}`;
                     if (valCorrente === v.targa) opt.selected = true;
                     selectVeicolo.appendChild(opt);
                 });
@@ -5319,9 +5319,10 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
                     const opt = document.createElement('option');
                     opt.value = c.codice;
                     const vFisso = mappaVeicoloPerAutistaFisso[c.codice];
+                    const infoFisso = vFisso ? ` (Fisso: ${vFisso.modello} - ${vFisso.targa})` : '';
                     const checkConf = verificaConflittoServizioOperativo(servizio, serviziAttivi, c.codice, vFisso ? vFisso.targa : null);
                     const tagOccupato = checkConf.conflitto ? ` • Occupato ${checkConf.servizio.ora_partenza}-${getOraFineServizio(checkConf.servizio)}` : '';
-                    opt.textContent = `${c.label}${tagOccupato}`;
+                    opt.textContent = `${c.label}${infoFisso}${tagOccupato}`;
                     if (valCorrente === c.codice) opt.selected = true;
                     selectAutista.appendChild(opt);
                 });
