@@ -5197,14 +5197,17 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
                     );
                     if (esitoConf.conflitto) {
                         const condObj = conducentiDisponibili.find(c => c.codice === servizio.codice_autista_assegnato);
-                        const fineConf = getOraFineServizio(esitoConf.servizio);
-                        const fineConMargine = minutiInOraOperativi(oraInMinutiOperativi(fineConf) + MINUTI_CUSCINETTO_OPERATIVO);
-                        const soggetto = esitoConf.motivo === 'veicolo'
-                            ? `Il veicolo ${servizio.targa_assegnata}`
-                            : `${condObj ? condObj.label : servizio.codice_autista_assegnato} (${servizio.targa_assegnata})`;
+                        const nomeAutistaCorr = condObj ? condObj.label : (mappaStoricoConducenti[servizio.codice_autista_assegnato] || servizio.codice_autista_assegnato);
+                        const soggettoCorr = `${nomeAutistaCorr} (${servizio.targa_assegnata})`;
+                        const fineConMargineMod = minutiInOraOperativi(getMinutiFineContinuo(servizio.ora_partenza, oraFinePulita) + MINUTI_CUSCINETTO_OPERATIVO);
+
+                        const condConfObj = conducentiDisponibili.find(c => c.codice === esitoConf.servizio.codice_autista_assegnato);
+                        const nomeAutistaConf = condConfObj ? condConfObj.label : (mappaStoricoConducenti[esitoConf.servizio.codice_autista_assegnato] || esitoConf.servizio.codice_autista_assegnato);
+                        const targaConf = esitoConf.servizio.targa_assegnata;
+                        const cambioMezzoTag = (esitoConf.servizio.codice_autista_assegnato === servizio.codice_autista_assegnato && targaConf !== servizio.targa_assegnata) ? ' (cambio mezzo)' : '';
 
                         apriModaleConflittoOperativo(
-                            `Modificando l'orario di fine alle ${oraFinePulita}, ${soggetto} si sovrappone al servizio delle ${esitoConf.servizio.ora_partenza} (fine stimata ${fineConf}, cuscinetto fino alle ${fineConMargine}). Vuoi salvare comunque?`,
+                            `Modificando l'orario di fine alle ${oraFinePulita} (cuscinetto fino alle ${fineConMargineMod}), ${soggettoCorr} si sovrappone al servizio delle ${esitoConf.servizio.ora_partenza} assegnato a ${nomeAutistaConf} (${targaConf})${cambioMezzoTag}. Vuoi salvare comunque?`,
                             () => eseguiSalvataggioDurataMinuti(durataClamped, oraFinePulita),
                             () => { inputOraFine.value = oraFinePrec; }
                         );
@@ -5413,14 +5416,24 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
                     const esitoConf = verificaConflittoServizioOperativo(servizio, serviziAttivi, nuovoCodiceAutista, nuovaTarga);
                     if (esitoConf.conflitto) {
                         const condObj = conducentiDisponibili.find(c => c.codice === nuovoCodiceAutista);
+                        const nomeNuovoAutista = condObj ? condObj.label : (mappaStoricoConducenti[nuovoCodiceAutista] || nuovoCodiceAutista);
                         const fineConf = getOraFineServizio(esitoConf.servizio);
-                        const fineConMargine = minutiInOraOperativi(oraInMinutiOperativi(fineConf) + MINUTI_CUSCINETTO_OPERATIVO);
-                        const soggetto = esitoConf.motivo === 'veicolo'
-                            ? `Il veicolo ${nuovaTarga}`
-                            : `${condObj ? condObj.label : nuovoCodiceAutista} (${nuovaTarga})`;
+                        const fineConMargine = minutiInOraOperativi(getMinutiFineContinuo(esitoConf.servizio.ora_partenza, fineConf) + MINUTI_CUSCINETTO_OPERATIVO);
+
+                        const condConfObj = conducentiDisponibili.find(c => c.codice === esitoConf.servizio.codice_autista_assegnato);
+                        const nomeAutistaConf = condConfObj ? condConfObj.label : (mappaStoricoConducenti[esitoConf.servizio.codice_autista_assegnato] || esitoConf.servizio.codice_autista_assegnato);
+                        const targaConf = esitoConf.servizio.targa_assegnata;
+
+                        let testoAvviso = '';
+                        if (esitoConf.servizio.codice_autista_assegnato === nuovoCodiceAutista) {
+                            const cambioMezzoTag = targaConf !== nuovaTarga ? ' (cambio mezzo)' : '';
+                            testoAvviso = `${nomeNuovoAutista} (${nuovaTarga}) ha già un servizio alle ${esitoConf.servizio.ora_partenza} con ${targaConf}${cambioMezzoTag}, fine stimata alle ${fineConf} (cuscinetto fino alle ${fineConMargine}). Vuoi assegnarlo comunque?`;
+                        } else {
+                            testoAvviso = `Il veicolo ${nuovaTarga} è già impegnato da ${nomeAutistaConf} nel servizio delle ${esitoConf.servizio.ora_partenza}, fine stimata alle ${fineConf} (cuscinetto fino alle ${fineConMargine}). Vuoi assegnarlo comunque?`;
+                        }
 
                         apriModaleConflittoOperativo(
-                            `${soggetto} ha già un servizio alle ${esitoConf.servizio.ora_partenza} con fine stimata alle ${fineConf} (cuscinetto fino alle ${fineConMargine}). Vuoi assegnarlo comunque?`,
+                            testoAvviso,
                             () => salvaAssegnazioneCompleta(nuovaTarga, nuovoModello, nuovoCodiceAutista, nuovoIdDipendente),
                             rollbackFn
                         );
