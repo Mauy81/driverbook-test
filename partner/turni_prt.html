@@ -24,6 +24,14 @@
                 <h1>Gestione Turni e Riposi</h1>
             </div>
 
+            <div id="banner_modalita_simulazione" class="banner-simulazione-turni hidden">
+                <div class="banner-simulazione-info">
+                    <span class="titolo-mini-grigio">Modalità simulazione attiva</span>
+                    <strong id="nome_simulazione_attiva"></strong>
+                </div>
+                <button type="button" id="btn_torna_reale" class="btn-mini">Torna al Reale</button>
+            </div>
+
             <div class="box-sezione-turni">
                 <div class="riga-veicoli-target">
                     <div class="info-veicoli-label">Veicoli in flotta</div>
@@ -47,6 +55,11 @@
                 <div id="box_pianificazioni_future" class="box-pianificazioni-future hidden">
                     <div class="titolo-mini-grigio">Pianificazioni future programmate</div>
                     <div id="lista_pianificazioni_future"></div>
+                </div>
+
+                <div id="box_simulazioni_salvate" class="box-pianificazioni-future hidden">
+                    <div class="titolo-mini-grigio">Simulazioni salvate</div>
+                    <div id="lista_simulazioni_salvate"></div>
                 </div>
             </div>
 
@@ -104,15 +117,15 @@
                 </button>
             </div>
             <div class="bottom-switch-row">
-                <button type="button" class="btn-bottom-view" id="btn_apri_salva_turni" disabled>SALVA TURNI</button>
+                <button type="button" class="btn-bottom-view" id="btn_apri_salva_turni" disabled>APPLICA AL REALE</button>
             </div>
         </div>
     </div>
 
     <div id="modale_salva_decorrenza" class="modale-overlay hidden">
         <div class="modale-box">
-            <h3 class="modale-titolo">Salva Pianificazione Turni</h3>
-            <p class="modale-testo">Scegli la data di decorrenza da cui entrerà in vigore questa turnazione. I mesi precedenti resteranno invariati nello storico.</p>
+            <h3 class="modale-titolo">Applica al Reale</h3>
+            <p class="modale-testo">Scegli la data di decorrenza (oggi o futura) da cui entrerà in vigore questa turnazione. Lo storico passato resterà invariato.</p>
             <div class="form-row-turni">
                 <label class="label-mini" for="input_data_decorrenza">Data di decorrenza</label>
                 <input type="date" id="input_data_decorrenza" class="input-prt" data-no-dirty="true">
@@ -120,6 +133,21 @@
             <div class="modale-bottoni-container">
                 <button type="button" id="btn_annulla_salva_dec" class="btn-modale-bianco">ANNULLA</button>
                 <button type="button" id="btn_conferma_salva_dec" class="btn-modale-bianco">CONFERMA</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modale_conferma_turni" class="modale-overlay hidden">
+        <div class="modale-box">
+            <h3 class="modale-titolo" id="titolo_modale_conf_turni">Attenzione</h3>
+            <p class="modale-testo" id="testo_modale_conf_turni"></p>
+            <div id="box_select_modale_turni" class="form-row-turni hidden">
+                <label class="label-mini" id="label_select_modale_turni" for="select_modale_turni"></label>
+                <select id="select_modale_turni" class="select-prt" data-no-dirty="true"></select>
+            </div>
+            <div class="modale-bottoni-container" id="bottoni_modale_conf_turni">
+                <button type="button" id="btn_modale_turni_no" class="btn-modale-bianco">NO</button>
+                <button type="button" id="btn_modale_turni_si" class="btn-modale-bianco">SI</button>
             </div>
         </div>
     </div>
