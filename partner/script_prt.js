@@ -8982,13 +8982,18 @@ function caricaStatoTurniPerMeseSelezionato() {
     const oggiIso = getOggiIsoTurni();
     const meseOggiPrefix = oggiIso.slice(0, 7);
     const meseSelPrefix = `${annoTurniCorrente}-${String(meseTurniCorrente + 1).padStart(2, '0')}`;
-    const dataRiferimento = meseSelPrefix === meseOggiPrefix
-        ? oggiIso
-        : formattaDataIsoTurni(annoTurniCorrente, meseTurniCorrente, 1);
+    const ultimoGiornoMeseSel = new Date(annoTurniCorrente, meseTurniCorrente + 1, 0).getDate();
+    let dataRiferimento;
+    if (meseSelPrefix === meseOggiPrefix) {
+        dataRiferimento = oggiIso;
+    } else if (meseSelPrefix > meseOggiPrefix) {
+        dataRiferimento = formattaDataIsoTurni(annoTurniCorrente, meseTurniCorrente, ultimoGiornoMeseSel);
+    } else {
+        dataRiferimento = formattaDataIsoTurni(annoTurniCorrente, meseTurniCorrente, 1);
+    }
 
     const piano = getPianoRealeAttivoPerDataTurni(dataRiferimento);
     const numVeicoliReali = getConteggioVeicoliRealiTurni();
-
     const haAlmenoUnPianoReale = getPianiRealiTurni().length > 0;
 
     if (!piano) {
@@ -9003,21 +9008,6 @@ function caricaStatoTurniPerMeseSelezionato() {
             regoleBase = regoleBase.filter(r => mappaNomiAttuali.has(r.codice_autista));
             regoleBase.forEach(r => {
                 r.nome_label = mappaNomiAttuali.get(r.codice_autista);
-            });
-            const codiciPresenti = new Set(regoleBase.map(r => r.codice_autista));
-            conducentiTurniDb.forEach(c => {
-                if (!codiciPresenti.has(c.codice)) {
-                    regoleBase.push({
-                        codice_autista: c.codice,
-                        nome_label: c.label,
-                        modalita: 'CICLICO',
-                        turno: '6+2',
-                        giorni_lavoro: 6,
-                        giorni_riposo: 2,
-                        sfalzo: 0,
-                        giorni_fissi: [1, 2, 3, 4, 5, 6]
-                    });
-                }
             });
         }
 
