@@ -6341,6 +6341,10 @@ async function cambiaStatoDipendente(id_dipendente, nuovoStato, btn) {
         });
         
         if (res.ok) {
+            try {
+                const userIdCache = localStorage.getItem('driverbutler_last_user');
+                if (userIdCache) localStorage.removeItem(`prt_cache_${userIdCache}_turni`);
+            } catch (errCache) {}
             caricaDipendenti();
         } else {
             btn.disabled = false;
@@ -8829,6 +8833,54 @@ function applicaPayloadDbTurni(payload, silenzioso = false) {
     }
 }
 
+async function recuperaConducentiTurniAzienda(token, idPartnerAzienda) {
+    const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
+
+    const [partnerRes, dipRes] = await Promise.all([
+        fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/partner?id_partner=eq.${idPartnerAzienda}&select=id_partner,codice_partner,nome,cognome,abilitato_guida`, {
+            headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
+        }),
+        fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/dipendenti?id_partner=eq.${idPartnerAzienda}&stato_attivo=eq.true&select=id_dipendente,codice_dipendente,nome,cognome,ruolo,abilitato_guida`, {
+            headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
+        })
+    ]);
+
+    const partnerData = partnerRes.ok ? await partnerRes.json() : [];
+    const dipData = dipRes.ok ? await dipRes.json() : [];
+    const partner = partnerData.length > 0 ? partnerData[0] : null;
+
+    const conducenti = dipData
+        .filter(d => d.ruolo === 'AUTISTA' || (d.ruolo === 'OPERATIVO' && d.abilitato_guida === true))
+        .map(d => ({
+            tipo: 'dipendente',
+            codice: d.codice_dipendente,
+            id_dipendente: d.id_dipendente,
+            nome: d.nome || '',
+            cognome: d.cognome || '',
+            label: `${d.cognome || ''} ${d.nome || ''}`.trim()
+        }));
+
+    if (partner && partner.abilitato_guida !== false) {
+        const labelPrt = `${partner.cognome || ''} ${partner.nome || ''}`.trim();
+        conducenti.push({
+            tipo: 'partner',
+            codice: partner.codice_partner,
+            id_dipendente: null,
+            nome: partner.nome || '',
+            cognome: partner.cognome || '',
+            label: labelPrt || partner.codice_partner
+        });
+    }
+
+    conducenti.sort((a, b) => {
+        const cmpCognome = (a.cognome || '').localeCompare(b.cognome || '', 'it', { sensitivity: 'base' });
+        if (cmpCognome !== 0) return cmpCognome;
+        return (a.nome || '').localeCompare(b.nome || '', 'it', { sensitivity: 'base' });
+    });
+
+    return conducenti;
+}
+
 async function caricaDatiTurniDb(silenzioso = false) {
     const cacheTurni = leggiCachePartner('turni');
     if (!silenzioso && cacheTurni) {
@@ -8856,7 +8908,7 @@ async function caricaDatiTurniDb(silenzioso = false) {
             fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/veicoli_flotta?id_partner=eq.${idPartnerTarget}`, {
                 headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
             }),
-            recuperaConducentiAbilitatiAzienda(token, idPartnerTarget),
+            recuperaConducentiTurniAzienda(token, idPartnerTarget),
             fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/pianificazioni_turni?id_partner=eq.${idPartnerTarget}&order=data_decorrenza.asc`, {
                 headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
             }),
@@ -8876,7 +8928,7 @@ async function caricaDatiTurniDb(silenzioso = false) {
                 fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/veicoli_flotta?id_partner=eq.${idPartnerTarget}`, {
                     headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
                 }),
-                recuperaConducentiAbilitatiAzienda(token, idPartnerTarget),
+                recuperaConducentiTurniAzienda(token, idPartnerTarget),
                 fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/pianificazioni_turni?id_partner=eq.${idPartnerTarget}&order=data_decorrenza.asc`, {
                     headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
                 })
@@ -8945,13 +8997,12 @@ function caricaStatoTurniPerMeseSelezionato() {
             regole_autisti: (!haAlmenoUnPianoReale && meseSelPrefix >= meseOggiPrefix) ? costruisciRegoleDefaultRealiTurni() : []
         };
     } else {
-        const regoleBase = clonaRegoleTurni(piano.regole_autisti);
+        let regoleBase = clonaRegoleTurni(piano.regole_autisti);
         if (meseSelPrefix >= meseOggiPrefix) {
             const mappaNomiAttuali = new Map(conducentiTurniDb.map(c => [c.codice, c.label]));
+            regoleBase = regoleBase.filter(r => mappaNomiAttuali.has(r.codice_autista));
             regoleBase.forEach(r => {
-                if (mappaNomiAttuali.has(r.codice_autista)) {
-                    r.nome_label = mappaNomiAttuali.get(r.codice_autista);
-                }
+                r.nome_label = mappaNomiAttuali.get(r.codice_autista);
             });
             const codiciPresenti = new Set(regoleBase.map(r => r.codice_autista));
             conducentiTurniDb.forEach(c => {
@@ -9041,9 +9092,15 @@ function getRegoleEffettiveGiornoTurni(dataIso) {
     if (!piano) {
         return { num_veicoli_target: 0, regole_autisti: [], nessunaPianificazione: true };
     }
+    const oggiIso = getOggiIsoTurni();
+    let regoleGiorno = piano.regole_autisti || [];
+    if (dataIso >= oggiIso) {
+        const codiciAttiviAzienda = new Set((conducentiTurniDb || []).map(c => c.codice));
+        regoleGiorno = regoleGiorno.filter(r => codiciAttiviAzienda.has(r.codice_autista));
+    }
     return {
         num_veicoli_target: piano.num_veicoli_target,
-        regole_autisti: piano.regole_autisti,
+        regole_autisti: regoleGiorno,
         nessunaPianificazione: false
     };
 }
