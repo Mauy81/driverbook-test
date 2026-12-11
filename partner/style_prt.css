@@ -2344,9 +2344,569 @@ body.page-miei-servizi .login-wrapper,
 }
 
 body.page-planning .login-wrapper,
-#card_planning {
+#card_planning,
+body.page-turni .login-wrapper,
+#card_turni {
     padding-bottom: 0 !important;
     margin-bottom: 0 !important;
+}
+
+.page-turni .bacheca-header-touch {
+    padding: 2px 0;
+}
+
+.page-turni .bacheca-info-sintesi {
+    padding-right: 26px;
+}
+
+.page-turni .icona-tendina-mini {
+    right: 0;
+    bottom: auto;
+}
+
+.page-turni .bacheca-body-dettaglio {
+    padding: 10px 0 14px 0;
+}
+
+.btn-turni-full {
+    width: 100%;
+}
+
+.btn-modale-full {
+    width: 100%;
+}
+
+.btn.in-calcolo,
+.btn.in-calcolo:disabled {
+    opacity: 1;
+    cursor: wait;
+    background-color: #000000;
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+}
+
+.spinner-btn {
+    width: 15px;
+    height: 15px;
+    border: 2px solid rgba(255, 255, 255, 0.25);
+    border-top-color: #ffffff;
+    border-radius: 50%;
+    display: inline-block;
+    animation: rotazioneSpinnerBtn 0.75s linear infinite;
+    flex-shrink: 0;
+}
+
+@keyframes rotazioneSpinnerBtn {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.box-sezione-turni {
+    margin-bottom: 24px;
+}
+
+.riga-veicoli-target {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+}
+
+.info-veicoli-label {
+    font-size: 0.85rem;
+    font-weight: bold;
+    color: #ffffff;
+}
+
+.box-situazione-attuale {
+    margin-top: 22px;
+}
+
+.box-situazione-attuale .auth-header {
+    margin-bottom: 10px;
+}
+
+.situazione-attuale-valore {
+    font-size: 0.85rem;
+    color: #aaaaaa;
+}
+
+.controllo-numero-veicoli {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.btn-step-qta {
+    width: 38px;
+    height: 38px;
+    background: #000000;
+    border: 1px solid #444444;
+    color: #ffffff;
+    border-radius: 4px;
+    font-size: 0.9rem;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.btn-step-qta:hover {
+    background: #ffffff;
+    color: #000000;
+    border-color: #ffffff;
+}
+
+.valore-num-veicoli {
+    min-width: 44px;
+    height: 38px;
+    padding: 0 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.9rem;
+    font-weight: bold;
+    color: #ffffff;
+    background: #000000;
+    border: 1px solid #444444;
+    border-radius: 4px;
+    user-select: none;
+}
+
+.box-pianificazioni-future {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid #222222;
+}
+
+.titolo-mini-grigio {
+    font-size: 0.7rem;
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: #888888;
+    margin-bottom: 8px;
+}
+
+.riga-piano-futuro {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 0;
+    border-bottom: 1px solid #222222;
+    font-size: 0.78rem;
+}
+
+.azioni-piano-futuro {
+    display: flex;
+    gap: 6px;
+}
+
+.btn-mini {
+    background: #000000;
+    border: 1px solid #ffffff;
+    color: #ffffff;
+    border-radius: 4px;
+    padding: 5px 8px;
+    font-size: 0.68rem;
+    font-weight: bold;
+    text-transform: uppercase;
+    cursor: pointer;
+}
+
+.btn-mini:hover {
+    background: #ffffff;
+    color: #000000;
+}
+
+.btn-mini-rosso:hover {
+    background: #FF4444;
+    border-color: #FF4444;
+    color: #ffffff;
+}
+
+.box-risultato-ottimizzatore {
+    margin-top: 16px;
+    font-size: 0.85rem;
+    line-height: 1.45;
+}
+
+.testo-verde {
+    color: #00FF66;
+    font-weight: bold;
+}
+
+.testo-rosso {
+    color: #FF4444;
+    font-weight: bold;
+}
+
+.lista-ottimizzazione-item {
+    padding: 3px 0;
+    font-size: 0.85rem;
+    color: #aaaaaa;
+}
+
+.lista-ottimizzazione-item strong {
+    color: #ffffff;
+    font-weight: bold;
+}
+
+.margine-top-10 {
+    margin-top: 12px;
+}
+
+.margine-top-16 {
+    margin-top: 18px;
+}
+
+.riga-blocco-autista {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.checkbox-blocco-autista {
+    width: 16px;
+    height: 16px;
+    accent-color: #00e65c;
+    cursor: pointer;
+}
+
+.label-blocco-autista {
+    font-size: 0.78rem;
+    color: #ffffff;
+    cursor: pointer;
+    user-select: none;
+}
+
+.badge-bloccato-tag {
+    color: #FF4444;
+}
+
+.riga-rimuovi-demo {
+    margin-top: 12px;
+    text-align: right;
+}
+
+.scheda-proposta-turno {
+    padding: 16px 0 20px 0;
+    margin-top: 4px;
+}
+
+.scheda-proposta-turno.ultima-proposta {
+    padding-bottom: 8px;
+}
+
+.scheda-proposta-titolo {
+    font-size: 0.75rem;
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #ffffff;
+    border-left: 2px solid #00FF66;
+    padding-left: 6px;
+    margin-bottom: 6px;
+}
+
+.scheda-proposta-esito {
+    font-size: 0.85rem;
+    color: #aaaaaa;
+    margin-bottom: 8px;
+}
+
+.form-row-turni {
+    margin-bottom: 12px;
+}
+
+.form-row-turni:last-child {
+    margin-bottom: 0;
+}
+
+.label-mini {
+    display: block;
+    font-size: 0.72rem;
+    color: #888888;
+    margin-bottom: 5px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.select-prt,
+.input-prt {
+    width: 100%;
+    padding: 10px 12px;
+    font-size: 0.85rem;
+    color: #ffffff;
+    background-color: #000000;
+    border: 1px solid #444444;
+    border-radius: 4px;
+    outline: none;
+    color-scheme: dark;
+}
+
+.select-prt:focus,
+.input-prt:focus {
+    border-color: #ffffff;
+}
+
+.griglia-giorni-fissi {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 5px;
+}
+
+.btn-giorno-sett {
+    padding: 9px 2px;
+    font-size: 0.72rem;
+    font-weight: bold;
+    text-transform: uppercase;
+    border-radius: 4px;
+    border: 1px solid #333333;
+    background-color: #111111;
+    color: #777777;
+    cursor: pointer;
+    text-align: center;
+}
+
+.btn-giorno-sett.attivo {
+    border-color: #00e65c;
+    background-color: rgba(0, 230, 92, 0.14);
+    color: #ffffff;
+}
+
+.tabs-vista-turni {
+    display: flex;
+    gap: 20px;
+    margin-bottom: 14px;
+}
+
+.tab-voce {
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    padding-top: 4px;
+    padding-bottom: 6px;
+    font-size: 0.75rem;
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    line-height: 1;
+    color: #777777;
+    cursor: pointer;
+    transition: color 0.2s ease, border-color 0.2s ease;
+}
+
+.tab-voce.attivo {
+    color: #ffffff;
+    border-bottom-color: #ffffff;
+}
+
+.barra-azioni-report {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.riepilogo-mese-badge {
+    font-size: 0.74rem;
+    color: #aaaaaa;
+}
+
+.cal-day-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 10px;
+    border-bottom: 1px solid #1a1a1a;
+    font-size: 0.78rem;
+}
+
+.cal-day-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 74px;
+    font-weight: bold;
+}
+
+.tacca-stato {
+    width: 3px;
+    height: 22px;
+    border-radius: 1px;
+    background-color: #00FF66;
+    flex-shrink: 0;
+}
+
+.tacca-stato.allerta {
+    background-color: #FF4444;
+}
+
+.cal-day-right {
+    text-align: right;
+    line-height: 1.35;
+}
+
+.cal-day-assenti {
+    font-size: 0.7rem;
+    color: #888888;
+}
+
+.assente-nowrap {
+    display: inline-block;
+    white-space: nowrap;
+}
+
+.legenda-stati-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 10px;
+    font-size: 0.7rem;
+    color: #aaaaaa;
+}
+
+.legenda-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.box-codice {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 3px;
+    font-weight: bold;
+    font-size: 0.68rem;
+}
+
+.stato-s {
+    background-color: #161616;
+    color: #ffffff;
+    border: 1px solid #333333;
+}
+
+.stato-r {
+    background-color: #3a1212;
+    color: #ff6b6b;
+    border: 1px solid #FF4444;
+}
+
+.stato-f {
+    background-color: #0d331d;
+    color: #00FF66;
+    border: 1px solid #00e65c;
+}
+
+.stato-p {
+    background-color: #102a44;
+    color: #66b2ff;
+    border: 1px solid #3399ff;
+}
+
+.stato-m {
+    background-color: #332600;
+    color: #ffd43b;
+    border: 1px solid #fab005;
+}
+
+.excel-container {
+    overflow-x: auto;
+    border: 1px solid #2a2a2a;
+    border-radius: 4px;
+    background-color: #000000;
+}
+
+.excel-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.75rem;
+}
+
+.excel-table th,
+.excel-table td {
+    border: 1px solid #222222;
+    text-align: center;
+    vertical-align: middle;
+}
+
+.excel-table thead th:first-child,
+.excel-table tbody td:first-child {
+    position: sticky;
+    left: 0;
+    background-color: #0d0d0d;
+    text-align: left;
+    padding: 6px 8px;
+    white-space: nowrap;
+    border-right: 1px solid #444444;
+    z-index: 2;
+    font-weight: bold;
+}
+
+.excel-table th.th-autista {
+    padding: 6px 3px;
+    vertical-align: top !important;
+    text-align: center;
+    background-color: #0d0d0d;
+    color: #ffffff;
+}
+
+.th-autista-wrap {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 2px;
+    width: 100%;
+}
+
+.th-autista-col {
+    writing-mode: vertical-lr;
+    white-space: nowrap;
+    font-size: 0.68rem;
+    line-height: 1.05;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+}
+
+.print-legenda-tabellone,
+.print-only-header {
+    display: none;
+}
+
+.btn-cella-turno {
+    width: 100%;
+    min-width: 34px;
+    height: 32px;
+    border: none;
+    font-weight: bold;
+    font-size: 0.76rem;
+    cursor: pointer;
+    display: block;
+}
+
+.nota-tabellone {
+    font-size: 0.7rem;
+    color: #777777;
+    margin-top: 8px;
+}
+
+.griglia-scelta-stato {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+    margin-top: 12px;
 }
 
 #testo_plan_data_selezionata,
@@ -2559,5 +3119,166 @@ body.planning-fullscreen .fullscreen-toolbar {
     }
     .planning-shift-sub {
         color: #333333 !important;
+    }
+}
+
+@page turniPortrait {
+    size: A4 portrait;
+    margin: 8mm;
+}
+
+@media print {
+    body.print-riepilogo,
+    body.print-tabellone {
+        page: turniPortrait;
+    }
+
+    body.print-riepilogo .box-sezione-turni,
+    body.print-riepilogo #sezione_autisti_turni,
+    body.print-riepilogo .tabs-vista-turni,
+    body.print-riepilogo .barra-azioni-report,
+    body.print-riepilogo .nota-tabellone,
+    body.print-riepilogo .modale-overlay,
+    body.print-riepilogo .auth-header,
+    body.print-tabellone .box-sezione-turni,
+    body.print-tabellone #sezione_autisti_turni,
+    body.print-tabellone .tabs-vista-turni,
+    body.print-tabellone .barra-azioni-report,
+    body.print-tabellone .nota-tabellone,
+    body.print-tabellone .modale-overlay,
+    body.print-tabellone .auth-header {
+        display: none !important;
+    }
+
+    body.print-riepilogo .print-only-header,
+    body.print-tabellone .print-only-header {
+        display: block !important;
+        border-bottom: 1.5px solid #000000;
+        padding-bottom: 4px;
+        margin-bottom: 6px;
+    }
+
+    .print-only-titolo {
+        font-size: 11pt;
+        font-weight: bold;
+        text-transform: uppercase;
+    }
+
+    .print-only-sub {
+        font-size: 7.5pt;
+        color: #333333;
+        margin-top: 1px;
+    }
+
+    body.print-riepilogo #vista_tabellone {
+        display: none !important;
+    }
+
+    body.print-riepilogo #vista_riepilogo {
+        display: block !important;
+    }
+
+    body.print-riepilogo .cal-day-row {
+        padding: 2px 4px !important;
+        border-bottom: 1px solid #cccccc !important;
+        font-size: 7pt !important;
+        line-height: 1.2 !important;
+        page-break-inside: avoid;
+    }
+
+    body.print-riepilogo .cal-day-right {
+        line-height: 1.25 !important;
+    }
+
+    body.print-riepilogo .cal-day-assenti {
+        font-size: 6.5pt !important;
+        margin-top: 2px !important;
+    }
+
+    body.print-riepilogo .tacca-stato {
+        display: none !important;
+    }
+
+    body.print-riepilogo .tacca-stato.allerta {
+        display: inline-block !important;
+        background-color: #000000 !important;
+        width: 3px !important;
+        height: 12px !important;
+    }
+
+    body.print-riepilogo .testo-verde,
+    body.print-riepilogo .testo-rosso,
+    body.print-riepilogo .cal-day-assenti {
+        color: #000000 !important;
+    }
+
+    body.print-riepilogo .testo-rosso {
+        text-decoration: underline;
+    }
+
+    body.print-tabellone #vista_riepilogo {
+        display: none !important;
+    }
+
+    body.print-tabellone #vista_tabellone {
+        display: block !important;
+    }
+
+    body.print-tabellone .excel-container {
+        overflow: visible !important;
+        border: 1px solid #000000 !important;
+    }
+
+    body.print-tabellone .excel-table {
+        table-layout: fixed !important;
+        font-size: 7.5pt !important;
+    }
+
+    body.print-tabellone .excel-table th,
+    body.print-tabellone .excel-table td {
+        border: 1px solid #666666 !important;
+        color: #000000 !important;
+        background: #ffffff !important;
+    }
+
+    body.print-tabellone .excel-table thead th:first-child,
+    body.print-tabellone .excel-table tbody td:first-child {
+        position: static !important;
+        background: #f0f0f0 !important;
+        color: #000000 !important;
+        padding: 2px 4px !important;
+        width: 72px !important;
+    }
+
+    body.print-tabellone .th-autista {
+        padding: 4px 1px !important;
+    }
+
+    body.print-tabellone .th-autista-col {
+        font-size: 6.2pt !important;
+    }
+
+    body.print-tabellone .print-legenda-tabellone {
+        display: block !important;
+        margin-top: 6px;
+        font-size: 7.5pt;
+        color: #000000;
+        text-align: left;
+    }
+
+    body.print-tabellone .btn-cella-turno {
+        height: 18px !important;
+        min-width: 0 !important;
+        font-size: 7.5pt !important;
+        background: #ffffff !important;
+        color: #000000 !important;
+    }
+
+    body.print-tabellone .btn-cella-turno.stato-r,
+    body.print-tabellone .btn-cella-turno.stato-f,
+    body.print-tabellone .btn-cella-turno.stato-p,
+    body.print-tabellone .btn-cella-turno.stato-m {
+        background: #e6e6e6 !important;
+        font-weight: bold !important;
     }
 }

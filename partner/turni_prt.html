@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestione Turni - DriverButler</title>
+    <link rel="stylesheet" href="style_prt.css">
+    <link rel="manifest" href="manifest_prt.json">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <link rel="apple-touch-icon" href="../logo/icona-pwa-prt.png">
+</head>
+<body class="page-turni">
+    <div id="menu-principale"></div>
+
+    <main class="login-wrapper">
+        <div class="auth-card" id="card_turni">
+            <div class="print-only-header">
+                <div class="print-only-titolo" id="print_titolo"></div>
+                <div class="print-only-sub" id="print_sottotitolo"></div>
+            </div>
+
+            <div class="auth-header">
+                <h1>Gestione Turni e Riposi</h1>
+            </div>
+
+            <div class="box-sezione-turni">
+                <div class="riga-veicoli-target">
+                    <div class="info-veicoli-label">Veicoli in flotta</div>
+                    <div class="controllo-numero-veicoli">
+                        <button type="button" class="btn-step-qta" id="btn_veicoli_meno">-</button>
+                        <span id="valore_num_veicoli" class="valore-num-veicoli">0</span>
+                        <button type="button" class="btn-step-qta" id="btn_veicoli_piu">+</button>
+                    </div>
+                </div>
+
+                <div class="box-situazione-attuale">
+                    <div class="auth-header">
+                        <h2>Situazione attuale</h2>
+                    </div>
+                    <div id="testo_situazione_attuale" class="situazione-attuale-valore">Caricamento in corso...</div>
+                </div>
+
+                <button type="button" id="btn_calcola_ottimale" class="btn btn-turni-full margine-top-16">CALCOLA SOLUZIONE OTTIMALE</button>
+                <div id="box_risultato_ottimale" class="box-risultato-ottimizzatore hidden"></div>
+
+                <div id="box_pianificazioni_future" class="box-pianificazioni-future hidden">
+                    <div class="titolo-mini-grigio">Pianificazioni future programmate</div>
+                    <div id="lista_pianificazioni_future"></div>
+                </div>
+            </div>
+
+            <div id="sezione_autisti_turni">
+                <div id="lista_card_autisti_turni"></div>
+            </div>
+
+            <div class="margine-top-16">
+                <div class="tabs-vista-turni">
+                    <button type="button" id="tab_vista_riepilogo" class="tab-voce attivo">Riepilogo Giornaliero</button>
+                    <button type="button" id="tab_vista_tabellone" class="tab-voce">Tabellone Mensile</button>
+                </div>
+
+                <div id="vista_riepilogo">
+                    <div class="barra-azioni-report">
+                        <span class="riepilogo-mese-badge" id="riepilogo_copertura_mese"></span>
+                        <button type="button" id="btn_stampa_riepilogo" class="btn-mini">Stampa A4</button>
+                    </div>
+                    <div id="contenitore_riepilogo_giorni"></div>
+                </div>
+
+                <div id="vista_tabellone" class="hidden">
+                    <div class="barra-azioni-report">
+                        <div class="legenda-stati-grid">
+                            <span class="legenda-pill"><span class="box-codice stato-s">S</span> In servizio</span>
+                            <span class="legenda-pill"><span class="box-codice stato-r">R</span> Riposo</span>
+                            <span class="legenda-pill"><span class="box-codice stato-f">F</span> Ferie</span>
+                            <span class="legenda-pill"><span class="box-codice stato-p">P</span> Permesso</span>
+                            <span class="legenda-pill"><span class="box-codice stato-m">M</span> Malattia</span>
+                        </div>
+                        <button type="button" id="btn_stampa_tabellone" class="btn-mini">Stampa A4</button>
+                    </div>
+                    <div class="excel-container">
+                        <table class="excel-table" id="tabella_excel_turni"></table>
+                    </div>
+                    <div class="print-legenda-tabellone">Legenda: <strong>S</strong> = In servizio • <strong>R</strong> = Riposo • <strong>F</strong> = Ferie • <strong>P</strong> = Permesso • <strong>M</strong> = Malattia</div>
+                    <div class="nota-tabellone">Tocca una casella nel tabellone per inserire o modificare un'eccezione giornaliera (S, R, F, P, M).</div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div id="bottom_bar_turni" class="bottom-bar">
+        <div class="bottom-bar-inner">
+            <div class="calendario-nav-container">
+                <button type="button" class="btn-freccia-calendario" id="btn_mese_prec">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                </button>
+                <div class="data-selezionata-container" id="box_selettore_mese">
+                    <span id="testo_mese_selezionato"></span>
+                    <input type="month" id="input_mese_turni" class="input-data-nascosto" data-no-dirty="true">
+                </div>
+                <button type="button" class="btn-freccia-calendario" id="btn_mese_succ">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                </button>
+            </div>
+            <div class="bottom-switch-row">
+                <button type="button" class="btn-bottom-view" id="btn_apri_salva_turni" disabled>SALVA TURNI</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modale_salva_decorrenza" class="modale-overlay hidden">
+        <div class="modale-box">
+            <h3 class="modale-titolo">Salva Pianificazione Turni</h3>
+            <p class="modale-testo">Scegli la data di decorrenza da cui entrerà in vigore questa turnazione. I mesi precedenti resteranno invariati nello storico.</p>
+            <div class="form-row-turni">
+                <label class="label-mini" for="input_data_decorrenza">Data di decorrenza</label>
+                <input type="date" id="input_data_decorrenza" class="input-prt" data-no-dirty="true">
+            </div>
+            <div class="modale-bottoni-container">
+                <button type="button" id="btn_annulla_salva_dec" class="btn-modale-bianco">ANNULLA</button>
+                <button type="button" id="btn_conferma_salva_dec" class="btn-modale-bianco">CONFERMA</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modale_eccezione_giorno" class="modale-overlay hidden">
+        <div class="modale-box">
+            <h3 class="modale-titolo" id="titolo_modale_eccezione">Stato Giornaliero</h3>
+            <div class="griglia-scelta-stato" id="lista_bottoni_eccezione"></div>
+        </div>
+    </div>
+
+    <div id="modale_stampa_tabellone" class="modale-overlay hidden">
+        <div class="modale-box">
+            <h3 class="modale-titolo">Stampa / Esporta</h3>
+            <div class="griglia-scelta-stato">
+                <button type="button" id="btn_opz_stampa_mese" class="btn-modale-bianco btn-modale-full">Stampa Tabellone Mensile</button>
+                <button type="button" id="btn_opz_scarica_pdf_annuali" class="btn-modale-bianco btn-modale-full">Scarica Calendari Annuali (PDF per autista)</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="script_prt.js"></script>
+</body>
+</html>
