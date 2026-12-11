@@ -1888,11 +1888,6 @@ body.page-miei-servizi .login-wrapper,
     text-indent: 16px;
 }
 
-.msg-centrato-spaziato {
-    text-align: center;
-    margin-bottom: 15px;
-}
-
 .card-dipendente-corrente {
     opacity: 0.45;
 }
@@ -2545,6 +2540,15 @@ body.page-turni .login-wrapper,
     color: #888888;
 }
 
+#box_input_data_decorrenza,
+#input_data_decorrenza {
+    cursor: pointer;
+}
+
+#input_data_decorrenza {
+    background-color: transparent;
+}
+
 .box-risultato-ottimizzatore {
     margin-top: 16px;
     font-size: 0.85rem;
@@ -2742,7 +2746,6 @@ body.page-turni .login-wrapper,
     align-items: center;
     gap: 10px;
     padding: 9px 10px;
-    border-bottom: 1px solid #1a1a1a;
     font-size: 0.78rem;
 }
 

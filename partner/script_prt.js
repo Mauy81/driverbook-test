@@ -9753,7 +9753,7 @@ async function eseguiCalcoloOttimaleTurni() {
             <div class="scheda-proposta-titolo">Opzione ${idx + 1} • ${prop.titoloBase}</div>
             <div class="scheda-proposta-esito">Risultato: ${formattaBilancioCoperturaTurni(prop.res)}</div>
             ${prop.righeDettaglio.map(r => `<div class="lista-ottimizzazione-item">${r}</div>`).join('')}
-            <button type="button" id="${prop.id}" class="btn btn-turni-full margine-top-10">APPLICA QUESTA SOLUZIONE</button>
+            <button type="button" id="${prop.id}" class="btn btn-turni-full margine-top-10">SIMULA QUESTA SOLUZIONE</button>
         </div>`;
     });
 
@@ -10101,9 +10101,9 @@ function renderizzaSimulazioniSalvateTurni() {
         riga.querySelector('[data-azione="simula"]').onclick = function() {
             caricaSimulazioneInAnteprimaTurni(sim);
         };
-        riga.querySelector('[data-azione="applica"]').onclick = function() {
+        riga.querySelector('[data-azione="applica"]').onclick = async function() {
             caricaSimulazioneInAnteprimaTurni(sim);
-            apriModaleDecorrenzaTurni();
+            await avviaFlussoApplicaAlRealeTurni();
         };
         riga.querySelector('[data-azione="elimina"]').onclick = function() {
             eliminaPianificazioneTurniDb(sim.id);
@@ -10450,12 +10450,30 @@ function aggiornaTuttaUITurni() {
     renderizzaCalendarioETabelloneTurni();
 }
 
-function apriModaleDecorrenzaTurni() {
-    const oggiIso = getOggiIsoTurni();
-    const inputDec = document.getElementById('input_data_decorrenza');
-    inputDec.min = oggiIso;
-    inputDec.value = oggiIso;
-    document.getElementById('modale_salva_decorrenza').classList.remove('hidden');
+function chiediDataDecorrenzaTurni() {
+    return new Promise(resolve => {
+        const oggiIso = getOggiIsoTurni();
+        const overlay = document.getElementById('modale_salva_decorrenza');
+        const inputDec = document.getElementById('input_data_decorrenza');
+        const btnAnnulla = document.getElementById('btn_annulla_salva_dec');
+        const btnConferma = document.getElementById('btn_conferma_salva_dec');
+
+        inputDec.min = oggiIso;
+        inputDec.value = oggiIso;
+        overlay.classList.remove('hidden');
+
+        btnAnnulla.onclick = function() {
+            overlay.classList.add('hidden');
+            resolve(null);
+        };
+
+        btnConferma.onclick = function() {
+            const val = inputDec.value;
+            if (!val) return;
+            overlay.classList.add('hidden');
+            resolve(val);
+        };
+    });
 }
 
 function mostraModaleConfermaTurni({ titolo = 'Attenzione', testo = '', soloOk = false, opzioniSelect = null, labelSelect = '' }) {
@@ -10513,17 +10531,8 @@ function mostraModaleConfermaTurni({ titolo = 'Attenzione', testo = '', soloOk =
     });
 }
 
-async function avviaFlussoApplicaAlRealeTurni(dataDec) {
+async function avviaFlussoApplicaAlRealeTurni() {
     const oggiIso = getOggiIsoTurni();
-    if (!dataDec || dataDec < oggiIso) {
-        await mostraModaleConfermaTurni({
-            titolo: 'Data non valida',
-            testo: 'La data di decorrenza deve essere quella di oggi o una data futura.',
-            soloOk: true
-        });
-        return false;
-    }
-
     const numVeicoliPiano = parseInt(statoTurniCorrenteUI.num_veicoli_target, 10) || 0;
     const numVeicoliReali = getConteggioVeicoliRealiTurni();
 
@@ -10602,7 +10611,6 @@ async function avviaFlussoApplicaAlRealeTurni(dataDec) {
 
     const codiciFinaliPiano = new Set(regoleCandidate.map(r => r.codice_autista));
     const conducentiEsclusi = (conducentiTurniDb || []).filter(c => !codiciFinaliPiano.has(c.codice));
-    let codiceAutistaUscente = null;
 
     if (conducentiEsclusi.length > 0) {
         const numAttiviReali = (conducentiTurniDb || []).length;
@@ -10613,7 +10621,22 @@ async function avviaFlussoApplicaAlRealeTurni(dataDec) {
             soloOk: false
         });
         if (!confMeno) return false;
+    }
 
+    const dataDec = await chiediDataDecorrenzaTurni();
+    if (!dataDec) return false;
+
+    if (dataDec < oggiIso) {
+        await mostraModaleConfermaTurni({
+            titolo: 'Data non valida',
+            testo: 'La data di decorrenza deve essere quella di oggi o una data futura.',
+            soloOk: true
+        });
+        return false;
+    }
+
+    let codiceAutistaUscente = null;
+    if (conducentiEsclusi.length > 0) {
         const dataParts = dataDec.split('-');
         const dataIt = `${dataParts[2]}/${dataParts[1]}/${dataParts[0]}`;
         const sceltoUscente = await mostraModaleConfermaTurni({
@@ -10945,24 +10968,18 @@ function inizializzaTurni() {
 
     document.getElementById('btn_calcola_ottimale').onclick = eseguiCalcoloOttimaleTurni;
 
-    document.getElementById('btn_annulla_salva_dec').onclick = () => {
-        document.getElementById('modale_salva_decorrenza').classList.add('hidden');
-    };
-
-    document.getElementById('btn_conferma_salva_dec').onclick = async () => {
-        const dataDec = document.getElementById('input_data_decorrenza').value;
-        if (!dataDec) return;
-        const btnConf = document.getElementById('btn_conferma_salva_dec');
-        btnConf.disabled = true;
-        try {
-            const esito = await avviaFlussoApplicaAlRealeTurni(dataDec);
-            if (esito) {
-                document.getElementById('modale_salva_decorrenza').classList.add('hidden');
+    const boxDataDec = document.getElementById('box_input_data_decorrenza');
+    const inputDataDec = document.getElementById('input_data_decorrenza');
+    if (boxDataDec && inputDataDec) {
+        boxDataDec.addEventListener('click', () => {
+            if (typeof inputDataDec.showPicker === 'function') {
+                inputDataDec.showPicker();
+            } else {
+                inputDataDec.focus();
+                inputDataDec.click();
             }
-        } finally {
-            btnConf.disabled = false;
-        }
-    };
+        });
+    }
 
     const overlayEccezione = document.getElementById('modale_eccezione_giorno');
     overlayEccezione.onclick = (e) => {
