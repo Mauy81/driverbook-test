@@ -2321,7 +2321,7 @@ document.addEventListener("DOMContentLoaded", function() {
 
         const pathAttuale = (window.location.pathname.split('/').pop() || 'index.html').split('?')[0].split('#')[0];
 
-        if (typeof moduloSporco !== 'undefined' && moduloSporco && pathAttuale !== 'login_prt.html') {
+        if (typeof moduloSporco !== 'undefined' && moduloSporco && pathAttuale !== 'login_prt.html' && pathAttuale !== 'turni_prt.html') {
             mostraModaleSalvataggio(destinazione);
             return;
         }
@@ -6652,7 +6652,7 @@ function inizializzaMenuPartner() {
                 }
                 document.body.classList.remove('no-scroll');
 
-                if (typeof moduloSporco !== 'undefined' && moduloSporco) {
+                if (typeof moduloSporco !== 'undefined' && moduloSporco && paginaCorrente !== 'turni_prt.html') {
                     mostraModaleSalvataggio(urlDestinazione);
                     return;
                 }
@@ -8989,18 +8989,8 @@ function caricaStatoTurniPerMeseSelezionato() {
     aggiornaTuttaUITurni();
 }
 
-function aggiornaStatoBottoneApplicaTurni() {
-    const btnApplica = document.getElementById('btn_apri_salva_turni');
-    if (!btnApplica) return;
-    const haPianiReali = getPianiRealiTurni().length > 0;
-    const abilitato = inModalitaSimulazioneTurni || modificheTurniNonSalvate || (!haPianiReali && statoTurniCorrenteUI.regole_autisti.length > 0);
-    btnApplica.disabled = !abilitato;
-}
-
 function segnaModificheTurniNonSalvate() {
     modificheTurniNonSalvate = true;
-    if (typeof moduloSporco !== 'undefined') moduloSporco = true;
-    aggiornaStatoBottoneApplicaTurni();
     salvaSimulazioneAutomaticaTurniDb();
 }
 
@@ -9811,6 +9801,22 @@ function generaNomeSimulazioneParlante(numMezzi, numAutisti) {
 
 let timerAutoSaveSimulazioneTurni = null;
 
+function firmaConfigurazioneSimulazioneTurni(numMezzi, regoleList) {
+    const norm = (regoleList || []).map(r => {
+        const item = normalizzaRegolaTurnoPrt(r);
+        return {
+            c: String(item.codice_autista || '').startsWith('NEW_') ? 'NEW' : item.codice_autista,
+            m: item.modalita,
+            t: item.turno,
+            l: item.giorni_lavoro,
+            r: item.giorni_riposo,
+            s: item.modalita === 'FISSO' ? 0 : (Number(item.sfalzo) || 0),
+            f: item.modalita === 'FISSO' ? [...(item.giorni_fissi || [])].sort() : []
+        };
+    }).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+    return JSON.stringify({ v: Number(numMezzi) || 0, a: norm });
+}
+
 function salvaSimulazioneAutomaticaTurniDb() {
     clearTimeout(timerAutoSaveSimulazioneTurni);
     timerAutoSaveSimulazioneTurni = setTimeout(async () => {
@@ -9828,10 +9834,31 @@ function salvaSimulazioneAutomaticaTurniDb() {
         const labelMezzi = numMezzi === 1 ? '1 mezzo' : `${numMezzi} mezzi`;
         const labelAutisti = numAutisti === 1 ? '1 autista' : `${numAutisti} autisti`;
 
-        if (idSimulazioneCorrenteTurni) {
-            const prefissoNum = (nomeSimulazioneCorrenteTurni.match(/^(Simulazione\s+\d+)/i) || [])[1] || 'Simulazione';
+        const firmaAttuale = firmaConfigurazioneSimulazioneTurni(numMezzi, regolePulite);
+        const esistentiSim = getSimulazioniSalvateTurni();
+        const duplicato = esistentiSim.find(s =>
+            firmaConfigurazioneSimulazioneTurni(s.num_veicoli_target, s.regole_autisti) === firmaAttuale
+        );
+
+        const targetIdDaAggiornare = duplicato ? duplicato.id : idSimulazioneCorrenteTurni;
+
+        if (duplicato && idSimulazioneCorrenteTurni && duplicato.id !== idSimulazioneCorrenteTurni) {
+            await fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/pianificazioni_turni?id=eq.${encodeURIComponent(idSimulazioneCorrenteTurni)}`, {
+                method: 'DELETE',
+                headers: {
+                    'apikey': chiaveAnon,
+                    'Authorization': 'Bearer ' + token
+                }
+            });
+            pianificazioniTurniSalvate = pianificazioniTurniSalvate.filter(p => p.id !== idSimulazioneCorrenteTurni);
+        }
+
+        if (targetIdDaAggiornare) {
+            const simRef = pianificazioniTurniSalvate.find(p => p.id === targetIdDaAggiornare);
+            const nomeBase = simRef ? simRef.nome_simulazione : nomeSimulazioneCorrenteTurni;
+            const prefissoNum = (String(nomeBase || '').match(/^(Simulazione\s+\d+)/i) || [])[1] || 'Simulazione';
             const nomeAggiornato = `${prefissoNum} • ${labelMezzi}, ${labelAutisti}`;
-            const resPatch = await fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/pianificazioni_turni?id=eq.${encodeURIComponent(idSimulazioneCorrenteTurni)}`, {
+            const resPatch = await fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/pianificazioni_turni?id=eq.${encodeURIComponent(targetIdDaAggiornare)}`, {
                 method: 'PATCH',
                 headers: {
                     'apikey': chiaveAnon,
@@ -9849,9 +9876,10 @@ function salvaSimulazioneAutomaticaTurniDb() {
             if (resPatch.ok) {
                 const updatedRows = await resPatch.json();
                 if (updatedRows && updatedRows.length > 0) {
+                    idSimulazioneCorrenteTurni = targetIdDaAggiornare;
                     nomeSimulazioneCorrenteTurni = nomeAggiornato;
                     pianificazioniTurniSalvate = pianificazioniTurniSalvate.map(p =>
-                        p.id === idSimulazioneCorrenteTurni ? updatedRows[0] : p
+                        p.id === targetIdDaAggiornare ? updatedRows[0] : p
                     );
                     salvaCachePartner('turni', {
                         idPartner: idPartnerTurniCorrente,
@@ -9861,7 +9889,6 @@ function salvaSimulazioneAutomaticaTurniDb() {
                         eccezioni: eccezioniTurniSalvate
                     });
                     renderizzaSimulazioniSalvateTurni();
-                    aggiornaBannerSimulazioneTurni();
                 }
             }
             return;
@@ -9901,7 +9928,6 @@ function salvaSimulazioneAutomaticaTurniDb() {
                     eccezioni: eccezioniTurniSalvate
                 });
                 renderizzaSimulazioniSalvateTurni();
-                aggiornaBannerSimulazioneTurni();
             }
         }
     }, 350);
@@ -9917,30 +9943,9 @@ function caricaSimulazioneInAnteprimaTurni(sim) {
         regole_autisti: clonaRegoleTurni(sim.regole_autisti)
     };
     modificheTurniNonSalvate = false;
-    if (typeof moduloSporco !== 'undefined') moduloSporco = false;
     const boxRis = document.getElementById('box_risultato_ottimale');
     if (boxRis) boxRis.classList.add('hidden');
     aggiornaTuttaUITurni();
-}
-
-function esciDaModalitaSimulazioneTurni() {
-    clearTimeout(timerAutoSaveSimulazioneTurni);
-    inModalitaSimulazioneTurni = false;
-    idSimulazioneCorrenteTurni = null;
-    nomeSimulazioneCorrenteTurni = '';
-    caricaStatoTurniPerMeseSelezionato();
-}
-
-function aggiornaBannerSimulazioneTurni() {
-    const banner = document.getElementById('banner_modalita_simulazione');
-    const labelNome = document.getElementById('nome_simulazione_attiva');
-    if (!banner || !labelNome) return;
-    if (inModalitaSimulazioneTurni) {
-        labelNome.textContent = nomeSimulazioneCorrenteTurni || 'Bozza in modifica';
-        banner.classList.remove('hidden');
-    } else {
-        banner.classList.add('hidden');
-    }
 }
 
 async function eliminaPianificazioneTurniDb(idPiano) {
@@ -10089,7 +10094,7 @@ function renderizzaSimulazioniSalvateTurni() {
             </div>
             <div class="azioni-piano-futuro">
                 <button type="button" class="btn-mini" data-azione="simula">Simula</button>
-                <button type="button" class="btn-mini" data-azione="applica">Applica al Reale</button>
+                <button type="button" class="btn-mini" data-azione="applica">Applica</button>
                 <button type="button" class="btn-mini" data-azione="elimina">Elimina</button>
             </div>
         `;
@@ -10432,8 +10437,6 @@ function aggiornaTuttaUITurni() {
     inputMese.value = `${annoTurniCorrente}-${String(meseTurniCorrente + 1).padStart(2, '0')}`;
 
     document.getElementById('valore_num_veicoli').textContent = statoTurniCorrenteUI.num_veicoli_target;
-    aggiornaBannerSimulazioneTurni();
-    aggiornaStatoBottoneApplicaTurni();
 
     const btnCalcola = document.getElementById('btn_calcola_ottimale');
     if (btnCalcola && !btnCalcola.classList.contains('in-calcolo')) {
@@ -10941,10 +10944,6 @@ function inizializzaTurni() {
     };
 
     document.getElementById('btn_calcola_ottimale').onclick = eseguiCalcoloOttimaleTurni;
-
-    document.getElementById('btn_torna_reale').onclick = esciDaModalitaSimulazioneTurni;
-
-    document.getElementById('btn_apri_salva_turni').onclick = () => apriModaleDecorrenzaTurni();
 
     document.getElementById('btn_annulla_salva_dec').onclick = () => {
         document.getElementById('modale_salva_decorrenza').classList.add('hidden');

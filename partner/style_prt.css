@@ -2527,27 +2527,11 @@ body.page-turni .login-wrapper,
     color: #000000;
 }
 
-.banner-simulazione-turni {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    padding: 10px 12px;
-    margin-bottom: 18px;
-    border: 1px solid #ffffff;
-    border-radius: 4px;
-    background-color: #111111;
-}
-
-.banner-simulazione-info {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    font-size: 0.8rem;
-}
-
-.banner-simulazione-info .titolo-mini-grigio {
-    margin-bottom: 0;
+#testo_mese_selezionato {
+    color: #ffffff;
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
 }
 
 .riga-piano-info {
@@ -3165,7 +3149,6 @@ body.planning-fullscreen .fullscreen-toolbar {
         page: turniPortrait;
     }
 
-    body.print-riepilogo .banner-simulazione-turni,
     body.print-riepilogo .box-sezione-turni,
     body.print-riepilogo #sezione_autisti_turni,
     body.print-riepilogo .tabs-vista-turni,
@@ -3173,7 +3156,6 @@ body.planning-fullscreen .fullscreen-toolbar {
     body.print-riepilogo .nota-tabellone,
     body.print-riepilogo .modale-overlay,
     body.print-riepilogo .auth-header,
-    body.print-tabellone .banner-simulazione-turni,
     body.print-tabellone .box-sezione-turni,
     body.print-tabellone #sezione_autisti_turni,
     body.print-tabellone .tabs-vista-turni,
