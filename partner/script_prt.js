@@ -9784,6 +9784,8 @@ async function eseguiCalcoloOttimaleTurni() {
                 });
                 box.classList.add('hidden');
                 inModalitaSimulazioneTurni = true;
+                idSimulazioneCorrenteTurni = null;
+                nomeSimulazioneCorrenteTurni = '';
                 segnaModificheTurniNonSalvate();
                 aggiornaTuttaUITurni();
             };
