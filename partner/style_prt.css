@@ -3389,6 +3389,18 @@ body.planning-fullscreen .fullscreen-toolbar {
         font-size: 6.5pt;
     }
 
+    body.print-annuali .annuale-col-num {
+        width: 2%;
+    }
+
+    body.print-annuali .annuale-col-dow {
+        width: 2%;
+    }
+
+    body.print-annuali .annuale-col-stato {
+        width: 4.3333%;
+    }
+
     body.print-annuali .tabella-annuale-print th,
     body.print-annuali .tabella-annuale-print td {
         border: 1px solid #777777;

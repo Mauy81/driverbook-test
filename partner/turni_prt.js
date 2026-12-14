@@ -2254,6 +2254,9 @@ function avviaStampaCalendariAnnualiTurni() {
     );
     if (autisti.length === 0) return;
 
+    const colgroupMesi = NOMI_MESI_TURNI.map(() =>
+        '<col class="annuale-col-num"><col class="annuale-col-dow"><col class="annuale-col-stato">'
+    ).join('');
     const theadMesi = NOMI_MESI_TURNI.map(nomeMese => `<th colspan="3">${nomeMese}</th>`).join('');
 
     const htmlSchede = autisti.map(autista => {
@@ -2282,6 +2285,7 @@ function avviaStampaCalendariAnnualiTurni() {
                     <div class="annuale-print-sub">Giorni in servizio: ${totServizio} • Riposi / Assenze: ${totAssenze}</div>
                 </div>
                 <table class="tabella-annuale-print">
+                    <colgroup>${colgroupMesi}</colgroup>
                     <thead><tr>${theadMesi}</tr></thead>
                     <tbody>${righeHtml}</tbody>
                 </table>
