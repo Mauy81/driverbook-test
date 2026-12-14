@@ -2905,7 +2905,8 @@ body.page-turni .login-wrapper,
 }
 
 .print-legenda-tabellone,
-.print-only-header {
+.print-only-header,
+.print-annuali-container {
     display: none;
 }
 
@@ -3151,10 +3152,19 @@ body.planning-fullscreen .fullscreen-toolbar {
     margin: 8mm;
 }
 
+@page turniLandscape {
+    size: A4 landscape;
+    margin: 8mm;
+}
+
 @media print {
     body.print-riepilogo,
     body.print-tabellone {
         page: turniPortrait;
+    }
+
+    body.print-annuali {
+        page: turniLandscape;
     }
 
     body.print-riepilogo .box-sezione-turni,
@@ -3326,5 +3336,125 @@ body.planning-fullscreen .fullscreen-toolbar {
     body.print-tabellone .btn-cella-turno.stato-m {
         background: #fff0c2 !important;
         color: #8a5a00 !important;
+    }
+
+    body.print-annuali .box-sezione-turni,
+    body.print-annuali #sezione_autisti_turni,
+    body.print-annuali .tabs-vista-turni,
+    body.print-annuali #vista_riepilogo,
+    body.print-annuali #vista_tabellone,
+    body.print-annuali .modale-overlay,
+    body.print-annuali .auth-header,
+    body.print-annuali .print-only-header {
+        display: none !important;
+    }
+
+    body.print-annuali .print-annuali-container {
+        display: block !important;
+    }
+
+    body.print-annuali .scheda-annuale-autista {
+        page-break-after: always;
+        break-after: page;
+    }
+
+    body.print-annuali .scheda-annuale-autista:last-child {
+        page-break-after: auto;
+        break-after: auto;
+    }
+
+    body.print-annuali .annuale-print-header {
+        border-bottom: 1.5px solid #000000;
+        padding-bottom: 3px;
+        margin-bottom: 5px;
+    }
+
+    body.print-annuali .annuale-print-titolo {
+        font-size: 11pt;
+        font-weight: bold;
+        text-transform: uppercase;
+        color: #000000;
+    }
+
+    body.print-annuali .annuale-print-sub {
+        font-size: 7.5pt;
+        color: #333333;
+        margin-top: 1px;
+    }
+
+    body.print-annuali .tabella-annuale-print {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+        font-size: 6.5pt;
+    }
+
+    body.print-annuali .tabella-annuale-print th,
+    body.print-annuali .tabella-annuale-print td {
+        border: 1px solid #777777;
+        text-align: center;
+        vertical-align: middle;
+        padding: 0;
+        height: 14px;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
+    body.print-annuali .tabella-annuale-print th {
+        background-color: #222222 !important;
+        color: #ffffff !important;
+        font-size: 7pt;
+        font-weight: bold;
+        height: 18px;
+    }
+
+    body.print-annuali .annuale-cella-vuota {
+        background-color: #f2f2f2 !important;
+    }
+
+    body.print-annuali .annuale-cella-num {
+        color: #222222 !important;
+        background-color: #ffffff !important;
+    }
+
+    body.print-annuali .annuale-cella-dow {
+        color: #555555 !important;
+        background-color: #ffffff !important;
+    }
+
+    body.print-annuali .annuale-cella-stato {
+        font-weight: bold;
+    }
+
+    body.print-annuali .annuale-cella-stato.stato-s {
+        background-color: #ffffff !important;
+        color: #000000 !important;
+    }
+
+    body.print-annuali .annuale-cella-stato.stato-r {
+        background-color: #ffd6d6 !important;
+        color: #b30000 !important;
+    }
+
+    body.print-annuali .annuale-cella-stato.stato-f {
+        background-color: #d4f7e0 !important;
+        color: #0a6e2e !important;
+    }
+
+    body.print-annuali .annuale-cella-stato.stato-p {
+        background-color: #d6e9ff !important;
+        color: #0d4f9e !important;
+    }
+
+    body.print-annuali .annuale-cella-stato.stato-m {
+        background-color: #fff0c2 !important;
+        color: #8a5a00 !important;
+    }
+
+    body.print-annuali .annuale-print-legenda {
+        margin-top: 5px;
+        font-size: 7.5pt;
+        color: #000000;
+        text-align: left;
     }
 }

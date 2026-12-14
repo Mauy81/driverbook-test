@@ -2204,16 +2204,6 @@ function avviaStampaA4Turni(tipo) {
     }, 60);
 }
 
-function pdfEscapeTextTurni(str) {
-    return String(str || '')
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .replace(/[^\x20-\x7E]/g, ' ')
-        .replace(/\\/g, '\\\\')
-        .replace(/\(/g, '\\(')
-        .replace(/\)/g, '\\)');
-}
-
 function raccogliGrigliaAnnualeAutistaTurni(autista, anno) {
     const giorniSettLettera = ['D', 'L', 'M', 'M', 'G', 'V', 'S'];
     let totServizio = 0;
@@ -2241,111 +2231,10 @@ function raccogliGrigliaAnnualeAutistaTurni(autista, anno) {
     return { griglia, totServizio, totAssenze };
 }
 
-function generaStreamPaginaPdfAutistaTurni(autista, anno, pageW, pageH) {
-    const marginL = 22;
-    const tableTop = 532;
-    const headerH = 20;
-    const rowH = 15.2;
-    const colMeseW = (pageW - 44) / 12;
-    const subNumW = colMeseW * 0.24;
-    const subDowW = colMeseW * 0.24;
-    const subStW = colMeseW * 0.52;
+function avviaStampaCalendariAnnualiTurni() {
+    const contenitore = document.getElementById('contenitore_stampa_annuali');
+    if (!contenitore) return;
 
-    const coloriStato = {
-        R: { bg: '0.99 0.85 0.85', fg: '0.72 0.10 0.10' },
-        F: { bg: '0.84 0.97 0.88', fg: '0.06 0.45 0.18' },
-        P: { bg: '0.85 0.92 0.99', fg: '0.08 0.34 0.65' },
-        M: { bg: '1.00 0.95 0.78', fg: '0.58 0.40 0.00' }
-    };
-
-    const { griglia, totServizio, totAssenze } = raccogliGrigliaAnnualeAutistaTurni(autista, anno);
-    const ops = ['0.45 w', '0 0 0 rg'];
-    ops.push(`BT /F2 15 Tf ${marginL} 562 Td (${pdfEscapeTextTurni(`Calendario ${anno} - ${autista.nome_label}`)}) Tj ET`);
-    ops.push('0.35 0.35 0.35 rg');
-    ops.push(`BT /F1 8.5 Tf ${marginL} 547 Td (${pdfEscapeTextTurni(`Giorni in servizio: ${totServizio}   |   Riposi / Assenze: ${totAssenze}`)}) Tj ET`);
-
-    for (let m = 0; m < 12; m++) {
-        const xM = marginL + m * colMeseW;
-        const yTop = tableTop - headerH;
-        ops.push(`0.22 0.22 0.22 rg ${xM.toFixed(2)} ${yTop.toFixed(2)} ${colMeseW.toFixed(2)} ${headerH.toFixed(2)} re f`);
-        ops.push(`0.40 0.40 0.40 RG ${xM.toFixed(2)} ${yTop.toFixed(2)} ${colMeseW.toFixed(2)} ${headerH.toFixed(2)} re S`);
-        const textX = xM + Math.max(2, (colMeseW - NOMI_MESI_TURNI[m].length * 4.5) / 2);
-        ops.push(`1 1 1 rg BT /F2 8 Tf ${textX.toFixed(2)} ${(yTop + 6.5).toFixed(2)} Td (${pdfEscapeTextTurni(NOMI_MESI_TURNI[m])}) Tj ET`);
-    }
-
-    for (let g = 1; g <= 31; g++) {
-        const yRow = tableTop - headerH - g * rowH;
-        for (let m = 0; m < 12; m++) {
-            const xM = marginL + m * colMeseW;
-            const cella = griglia[m][g];
-            if (!cella) {
-                ops.push(`0.96 0.96 0.96 rg ${xM.toFixed(2)} ${yRow.toFixed(2)} ${colMeseW.toFixed(2)} ${rowH.toFixed(2)} re f`);
-                ops.push(`0.78 0.78 0.78 RG ${xM.toFixed(2)} ${yRow.toFixed(2)} ${colMeseW.toFixed(2)} ${rowH.toFixed(2)} re S`);
-                continue;
-            }
-            const xSt = xM + subNumW + subDowW;
-            const colCfg = coloriStato[cella.stato];
-            ops.push(`1 1 1 rg ${xM.toFixed(2)} ${yRow.toFixed(2)} ${(subNumW + subDowW).toFixed(2)} ${rowH.toFixed(2)} re f`);
-            ops.push(`${colCfg ? colCfg.bg : '1 1 1'} rg ${xSt.toFixed(2)} ${yRow.toFixed(2)} ${subStW.toFixed(2)} ${rowH.toFixed(2)} re f`);
-            ops.push(`0.72 0.72 0.72 RG ${xM.toFixed(2)} ${yRow.toFixed(2)} ${subNumW.toFixed(2)} ${rowH.toFixed(2)} re S`);
-            ops.push(`${(xM + subNumW).toFixed(2)} ${yRow.toFixed(2)} ${subDowW.toFixed(2)} ${rowH.toFixed(2)} re S`);
-            ops.push(`${xSt.toFixed(2)} ${yRow.toFixed(2)} ${subStW.toFixed(2)} ${rowH.toFixed(2)} re S`);
-            const numStr = String(g);
-            const numX = xM + (subNumW - numStr.length * 3.8) / 2;
-            ops.push(`0.15 0.15 0.15 rg BT /F1 7 Tf ${numX.toFixed(2)} ${(yRow + 4.8).toFixed(2)} Td (${numStr}) Tj ET`);
-            const dowX = xM + subNumW + (subDowW - 4.2) / 2;
-            ops.push(`0.35 0.35 0.35 rg BT /F1 7 Tf ${dowX.toFixed(2)} ${(yRow + 4.8).toFixed(2)} Td (${cella.dow}) Tj ET`);
-            if (cella.stato !== 'S' && colCfg) {
-                const stX = xSt + (subStW - 4.6) / 2;
-                ops.push(`${colCfg.fg} rg BT /F2 7.5 Tf ${stX.toFixed(2)} ${(yRow + 4.6).toFixed(2)} Td (${cella.stato}) Tj ET`);
-            }
-        }
-    }
-
-    const yLeg = tableTop - headerH - 31 * rowH - 14;
-    ops.push(`0.25 0.25 0.25 rg BT /F1 7.5 Tf ${marginL} ${yLeg.toFixed(2)} Td (${pdfEscapeTextTurni('Casella bianca = In servizio (S)   |   R = Riposo   |   F = Ferie   |   P = Permesso   |   M = Malattia')}) Tj ET`);
-    return ops.join('\n');
-}
-
-function assemblaBlobPdfMultipaginaTurni(streamsList, pageW, pageH) {
-    const numPages = streamsList.length;
-    const objects = [
-        '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj',
-        '',
-        '3 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj',
-        '4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >> endobj'
-    ];
-
-    const kidsRefs = [];
-    let nextId = 5;
-
-    for (let i = 0; i < numPages; i++) {
-        const pageId = nextId++;
-        const contentId = nextId++;
-        const stream = streamsList[i];
-        kidsRefs.push(`${pageId} 0 R`);
-        objects.push(`${pageId} 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW} ${pageH}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contentId} 0 R >> endobj`);
-        objects.push(`${contentId} 0 obj << /Length ${stream.length} >> stream\n${stream}\nendstream endobj`);
-    }
-
-    objects[1] = `2 0 obj << /Type /Pages /Kids [${kidsRefs.join(' ')}] /Count ${numPages} >> endobj`;
-
-    let pdf = '%PDF-1.4\n';
-    const offsets = [0];
-    for (const obj of objects) {
-        offsets.push(pdf.length);
-        pdf += obj + '\n';
-    }
-    const xrefStart = pdf.length;
-    pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
-    for (let i = 1; i < offsets.length; i++) {
-        pdf += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
-    }
-    pdf += `trailer << /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF`;
-    return new Blob([pdf], { type: 'application/pdf' });
-}
-
-function scaricaCalendariAnnualiPdfTurni() {
     const mappaAutistiAnno = new Map();
     for (let m = 0; m < 12; m++) {
         const nGg = getNumeroGiorniMeseTurni(annoTurniCorrente, m);
@@ -2365,19 +2254,60 @@ function scaricaCalendariAnnualiPdfTurni() {
     );
     if (autisti.length === 0) return;
 
-    const pageW = 841.89;
-    const pageH = 595.28;
-    const streams = autisti.map(a => generaStreamPaginaPdfAutistaTurni(a, annoTurniCorrente, pageW, pageH));
-    const blob = assemblaBlobPdfMultipaginaTurni(streams, pageW, pageH);
+    const theadMesi = NOMI_MESI_TURNI.map(nomeMese => `<th colspan="3">${nomeMese}</th>`).join('');
 
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `Calendari_Turni_${annoTurniCorrente}.pdf`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 2500);
+    const htmlSchede = autisti.map(autista => {
+        const { griglia, totServizio, totAssenze } = raccogliGrigliaAnnualeAutistaTurni(autista, annoTurniCorrente);
+        let righeHtml = '';
+
+        for (let g = 1; g <= 31; g++) {
+            let celleHtml = '';
+            for (let m = 0; m < 12; m++) {
+                const cella = griglia[m][g];
+                if (!cella) {
+                    celleHtml += '<td colspan="3" class="annuale-cella-vuota"></td>';
+                } else {
+                    const clsStato = `stato-${cella.stato.toLowerCase()}`;
+                    const testoStato = cella.stato === 'S' ? '' : cella.stato;
+                    celleHtml += `<td class="annuale-cella-num">${g}</td><td class="annuale-cella-dow">${cella.dow}</td><td class="annuale-cella-stato ${clsStato}">${testoStato}</td>`;
+                }
+            }
+            righeHtml += `<tr>${celleHtml}</tr>`;
+        }
+
+        return `
+            <div class="scheda-annuale-autista">
+                <div class="annuale-print-header">
+                    <div class="annuale-print-titolo">Calendario ${annoTurniCorrente} - ${autista.nome_label}</div>
+                    <div class="annuale-print-sub">Giorni in servizio: ${totServizio} • Riposi / Assenze: ${totAssenze}</div>
+                </div>
+                <table class="tabella-annuale-print">
+                    <thead><tr>${theadMesi}</tr></thead>
+                    <tbody>${righeHtml}</tbody>
+                </table>
+                <div class="annuale-print-legenda">Casella bianca = In servizio (S) • <strong>R</strong> = Riposo • <strong>F</strong> = Ferie • <strong>P</strong> = Permesso • <strong>M</strong> = Malattia</div>
+            </div>
+        `;
+    }).join('');
+
+    contenitore.innerHTML = htmlSchede;
+
+    const titoloOriginale = document.title;
+    document.title = `Calendari_Annuali_${annoTurniCorrente}`;
+    document.body.className = 'page-turni print-annuali';
+
+    const ripristina = () => {
+        document.body.className = 'page-turni';
+        document.title = titoloOriginale;
+        contenitore.innerHTML = '';
+        window.removeEventListener('afterprint', ripristina);
+    };
+    window.addEventListener('afterprint', ripristina);
+
+    setTimeout(() => {
+        window.print();
+        setTimeout(ripristina, 500);
+    }, 60);
 }
 
 function inizializzaTurni() {
@@ -2487,7 +2417,7 @@ function inizializzaTurni() {
     };
     document.getElementById('btn_opz_scarica_pdf_annuali').onclick = () => {
         overlayStampaTabellone.classList.add('hidden');
-        scaricaCalendariAnnualiPdfTurni();
+        avviaStampaCalendariAnnualiTurni();
     };
 
     aggiornaTuttaUITurni();
