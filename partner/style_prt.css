@@ -3390,15 +3390,15 @@ body.planning-fullscreen .fullscreen-toolbar {
     }
 
     body.print-annuali .annuale-col-num {
-        width: 2%;
+        width: 1.3%;
     }
 
     body.print-annuali .annuale-col-dow {
-        width: 2%;
+        width: 1.3%;
     }
 
     body.print-annuali .annuale-col-stato {
-        width: 4.3333%;
+        width: 5.7333%;
     }
 
     body.print-annuali .tabella-annuale-print th,
