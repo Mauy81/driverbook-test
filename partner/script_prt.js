@@ -4545,6 +4545,10 @@ document.addEventListener('visibilitychange', async () => {
                 caricaBachecaRichieste(true);
             } else if (document.getElementById('lista_servizi_calendario')) {
                 caricaServiziCalendario(true);
+            } else if (document.getElementById('card_planning')) {
+                caricaDatiPlanning(true, true);
+            } else if (document.getElementById('card_turni')) {
+                caricaDatiTurniDb(true);
             } else if (document.getElementById('card_miei_servizi')) {
                 caricaMieiServizi(true);
             } else if (document.getElementById('contenitore_valutazioni')) {

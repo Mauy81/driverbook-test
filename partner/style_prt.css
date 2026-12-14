@@ -2539,12 +2539,19 @@ body.page-turni .login-wrapper,
 }
 
 #box_input_data_decorrenza,
-#input_data_decorrenza {
+#input_data_decorrenza,
+#select_modale_turni {
     cursor: pointer;
 }
 
-#input_data_decorrenza {
+#input_data_decorrenza,
+#select_modale_turni {
     background-color: transparent;
+}
+
+#select_modale_turni option {
+    background-color: #111111;
+    color: #ffffff;
 }
 
 .box-risultato-ottimizzatore {
@@ -3259,6 +3266,8 @@ body.planning-fullscreen .fullscreen-toolbar {
         border: 1px solid #666666 !important;
         color: #000000 !important;
         background: #ffffff !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
     }
 
     body.print-tabellone .excel-table thead th:first-child,
@@ -3290,15 +3299,32 @@ body.planning-fullscreen .fullscreen-toolbar {
         height: 18px !important;
         min-width: 0 !important;
         font-size: 7.5pt !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
+    body.print-tabellone .btn-cella-turno.stato-s {
         background: #ffffff !important;
         color: #000000 !important;
     }
 
-    body.print-tabellone .btn-cella-turno.stato-r,
-    body.print-tabellone .btn-cella-turno.stato-f,
-    body.print-tabellone .btn-cella-turno.stato-p,
+    body.print-tabellone .btn-cella-turno.stato-r {
+        background: #ffd6d6 !important;
+        color: #b30000 !important;
+    }
+
+    body.print-tabellone .btn-cella-turno.stato-f {
+        background: #d4f7e0 !important;
+        color: #0a6e2e !important;
+    }
+
+    body.print-tabellone .btn-cella-turno.stato-p {
+        background: #d6e9ff !important;
+        color: #0d4f9e !important;
+    }
+
     body.print-tabellone .btn-cella-turno.stato-m {
-        background: #e6e6e6 !important;
-        font-weight: bold !important;
+        background: #fff0c2 !important;
+        color: #8a5a00 !important;
     }
 }

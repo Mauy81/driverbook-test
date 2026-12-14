@@ -1417,22 +1417,22 @@ async function salvaEccezioneTurnoDb(dataIso, codiceAutista, nuovoStato, statoTe
 
     if (!token || !idPartnerTurniCorrente) return;
 
-    await fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/eccezioni_turni?id_partner=eq.${idPartnerTurniCorrente}&data_giorno=eq.${encodeURIComponent(dataIso)}&codice_autista=eq.${encodeURIComponent(codiceAutista)}`, {
-        method: 'DELETE',
-        headers: {
-            'apikey': chiaveAnon,
-            'Authorization': 'Bearer ' + token
-        }
-    });
-
-    if (nuovoStato !== statoTeorico) {
-        await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/eccezioni_turni", {
+    if (nuovoStato === statoTeorico) {
+        await fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/eccezioni_turni?id_partner=eq.${idPartnerTurniCorrente}&data_giorno=eq.${encodeURIComponent(dataIso)}&codice_autista=eq.${encodeURIComponent(codiceAutista)}`, {
+            method: 'DELETE',
+            headers: {
+                'apikey': chiaveAnon,
+                'Authorization': 'Bearer ' + token
+            }
+        });
+    } else {
+        await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/eccezioni_turni?on_conflict=id_partner,data_giorno,codice_autista", {
             method: 'POST',
             headers: {
                 'apikey': chiaveAnon,
                 'Authorization': 'Bearer ' + token,
                 'Content-Type': 'application/json',
-                'Prefer': 'return=minimal'
+                'Prefer': 'resolution=merge-duplicates,return=minimal'
             },
             body: JSON.stringify({
                 id_partner: idPartnerTurniCorrente,
@@ -2226,8 +2226,8 @@ function raccogliGrigliaAnnualeAutistaTurni(autista, anno) {
             const dataIso = formattaDataIsoTurni(anno, m, g);
             const dataObj = new Date(anno, m, g, 12, 0, 0);
             const confGiorno = getRegoleEffettiveGiornoTurni(dataIso);
-            const regolaAutista = (confGiorno.regole_autisti || []).find(r => r.codice_autista === autista.codice_autista) || autista;
-            const teorico = calcolaStatoTeoricoGiornoTurni(regolaAutista, dataObj);
+            const regolaAutista = (confGiorno.regole_autisti || []).find(r => r.codice_autista === autista.codice_autista);
+            const teorico = regolaAutista ? calcolaStatoTeoricoGiornoTurni(regolaAutista, dataObj) : 'R';
             const rawExc = eccezioniTurniSalvate[`${dataIso}_${autista.codice_autista}`];
             const stato = (rawExc === 'O' ? 'S' : rawExc) || teorico;
 
@@ -2241,9 +2241,7 @@ function raccogliGrigliaAnnualeAutistaTurni(autista, anno) {
     return { griglia, totServizio, totAssenze };
 }
 
-function creaPdfCalendarioAnnualeAutistaTurni(autista, anno) {
-    const pageW = 841.89;
-    const pageH = 595.28;
+function generaStreamPaginaPdfAutistaTurni(autista, anno, pageW, pageH) {
     const marginL = 22;
     const tableTop = 532;
     const headerH = 20;
@@ -2306,18 +2304,31 @@ function creaPdfCalendarioAnnualeAutistaTurni(autista, anno) {
 
     const yLeg = tableTop - headerH - 31 * rowH - 14;
     ops.push(`0.25 0.25 0.25 rg BT /F1 7.5 Tf ${marginL} ${yLeg.toFixed(2)} Td (${pdfEscapeTextTurni('Casella bianca = In servizio (S)   |   R = Riposo   |   F = Ferie   |   P = Permesso   |   M = Malattia')}) Tj ET`);
-    return assemblaBlobPdfTurni(ops.join('\n'), pageW, pageH);
+    return ops.join('\n');
 }
 
-function assemblaBlobPdfTurni(streamContent, pageW, pageH) {
+function assemblaBlobPdfMultipaginaTurni(streamsList, pageW, pageH) {
+    const numPages = streamsList.length;
     const objects = [
         '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj',
-        '2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj',
-        `3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW} ${pageH}] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >> endobj`,
-        '4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj',
-        '5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >> endobj',
-        `6 0 obj << /Length ${streamContent.length} >> stream\n${streamContent}\nendstream endobj`
+        '',
+        '3 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj',
+        '4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >> endobj'
     ];
+
+    const kidsRefs = [];
+    let nextId = 5;
+
+    for (let i = 0; i < numPages; i++) {
+        const pageId = nextId++;
+        const contentId = nextId++;
+        const stream = streamsList[i];
+        kidsRefs.push(`${pageId} 0 R`);
+        objects.push(`${pageId} 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW} ${pageH}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contentId} 0 R >> endobj`);
+        objects.push(`${contentId} 0 obj << /Length ${stream.length} >> stream\n${stream}\nendstream endobj`);
+    }
+
+    objects[1] = `2 0 obj << /Type /Pages /Kids [${kidsRefs.join(' ')}] /Count ${numPages} >> endobj`;
 
     let pdf = '%PDF-1.4\n';
     const offsets = [0];
@@ -2334,51 +2345,39 @@ function assemblaBlobPdfTurni(streamContent, pageW, pageH) {
     return new Blob([pdf], { type: 'application/pdf' });
 }
 
-async function scaricaCalendariAnnualiPdfTurni() {
-    const primoGiornoIso = formattaDataIsoTurni(annoTurniCorrente, meseTurniCorrente, 1);
-    const piano = getRegoleEffettiveGiornoTurni(primoGiornoIso);
-    const autisti = [...(piano.regole_autisti || [])].sort((a, b) =>
-        String(a.nome_label || '').localeCompare(String(b.nome_label || ''), 'it', { sensitivity: 'base' })
-    );
-
-    if (typeof window.showDirectoryPicker === 'function' && window.location.protocol.startsWith('http')) {
-        try {
-            const dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
-            for (const autista of autisti) {
-                const slugNome = String(autista.nome_label || autista.codice_autista)
-                    .trim()
-                    .replace(/\s+/g, '_')
-                    .replace(/[^a-zA-Z0-9_-]/g, '');
-                const nomeFile = `Calendario_${annoTurniCorrente}_${slugNome}.pdf`;
-                const blob = creaPdfCalendarioAnnualeAutistaTurni(autista, annoTurniCorrente);
-                const fileHandle = await dirHandle.getFileHandle(nomeFile, { create: true });
-                const writable = await fileHandle.createWritable();
-                await writable.write(blob);
-                await writable.close();
-            }
-            return;
-        } catch (err) {
-            if (err && err.name === 'AbortError') return;
+function scaricaCalendariAnnualiPdfTurni() {
+    const mappaAutistiAnno = new Map();
+    for (let m = 0; m < 12; m++) {
+        const nGg = getNumeroGiorniMeseTurni(annoTurniCorrente, m);
+        for (let g = 1; g <= nGg; g++) {
+            const dIso = formattaDataIsoTurni(annoTurniCorrente, m, g);
+            const confG = getRegoleEffettiveGiornoTurni(dIso);
+            (confG.regole_autisti || []).forEach(r => {
+                if (!mappaAutistiAnno.has(r.codice_autista)) {
+                    mappaAutistiAnno.set(r.codice_autista, r);
+                }
+            });
         }
     }
 
-    autisti.forEach((autista, idx) => {
-        setTimeout(() => {
-            const blob = creaPdfCalendarioAnnualeAutistaTurni(autista, annoTurniCorrente);
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            const slugNome = String(autista.nome_label || autista.codice_autista)
-                .trim()
-                .replace(/\s+/g, '_')
-                .replace(/[^a-zA-Z0-9_-]/g, '');
-            a.href = url;
-            a.download = `Calendario_${annoTurniCorrente}_${slugNome}.pdf`;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            setTimeout(() => URL.revokeObjectURL(url), 1500);
-        }, idx * 250);
-    });
+    const autisti = Array.from(mappaAutistiAnno.values()).sort((a, b) =>
+        String(a.nome_label || '').localeCompare(String(b.nome_label || ''), 'it', { sensitivity: 'base' })
+    );
+    if (autisti.length === 0) return;
+
+    const pageW = 841.89;
+    const pageH = 595.28;
+    const streams = autisti.map(a => generaStreamPaginaPdfAutistaTurni(a, annoTurniCorrente, pageW, pageH));
+    const blob = assemblaBlobPdfMultipaginaTurni(streams, pageW, pageH);
+
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Calendari_Turni_${annoTurniCorrente}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 2500);
 }
 
 function inizializzaTurni() {
