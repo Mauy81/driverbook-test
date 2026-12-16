@@ -5,6 +5,10 @@ const urlsToCache = [
     './style.css',
     './script.js',
     './traduzioni.js',
+    './checkout.js',
+    './prenotazione.js',
+    './viaggiprogrammati.js',
+    './viaggistorico.js',
     '../logo/icona-pwa.png',
     '../logo/badge-bianco.png'
 ];

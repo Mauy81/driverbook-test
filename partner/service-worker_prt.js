@@ -4,7 +4,14 @@ const urlsToCache = [
     './index.html',
     './style_prt.css',
     './script_prt.js',
+    './bacheca_prt.js',
+    './calendario_prt.js',
+    './dipendenti_prt.js',
+    './flotta_prt.js',
+    './imieiservizi_prt.js',
+    './planning_prt.js',
     './turni_prt.js',
+    './valutazioni_prt.js',
     '../logo/icona-pwa-prt.png',
     '../logo/badge-bianco.png'
 ];
