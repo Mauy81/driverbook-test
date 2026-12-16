@@ -90,6 +90,25 @@ function getConteggioVeicoliRealiTurni() {
     return (flottaTurniDb || []).length;
 }
 
+function risolviTargetVeicoliPianoTurni(piano, dataIso) {
+    const oggiIso = getOggiIsoTurni();
+    const numVeicoliReali = getConteggioVeicoliRealiTurni();
+    let targetVeicoli = parseInt(piano.num_veicoli_target, 10);
+    if (!Number.isFinite(targetVeicoli)) {
+        return numVeicoliReali;
+    }
+    if (dataIso >= oggiIso) {
+        const haRef = piano.flotta_reale_ref !== null
+            && piano.flotta_reale_ref !== undefined
+            && Number.isFinite(Number(piano.flotta_reale_ref));
+        const flottaAlSalvataggio = haRef ? Number(piano.flotta_reale_ref) : targetVeicoli;
+        if (numVeicoliReali !== flottaAlSalvataggio) {
+            targetVeicoli = numVeicoliReali;
+        }
+    }
+    return targetVeicoli;
+}
+
 async function applicaSospensioneAutistaUscenteDb(codiceAutistaUscente, token, chiaveAnon) {
     if (!codiceAutistaUscente || !idPartnerTurniCorrente || !token) return;
     await Promise.all([
@@ -363,17 +382,7 @@ function caricaStatoTurniPerMeseSelezionato() {
             });
         }
 
-        let targetVeicoli = parseInt(piano.num_veicoli_target, 10);
-        if (!Number.isFinite(targetVeicoli)) {
-            targetVeicoli = numVeicoliReali;
-        } else if (meseSelPrefix >= meseOggiPrefix) {
-            const flottaAlSalvataggio = Number.isFinite(Number(piano.flotta_reale_ref))
-                ? Number(piano.flotta_reale_ref)
-                : targetVeicoli;
-            if (numVeicoliReali !== flottaAlSalvataggio) {
-                targetVeicoli = numVeicoliReali;
-            }
-        }
+        const targetVeicoli = risolviTargetVeicoliPianoTurni(piano, dataRiferimento);
 
         statoTurniCorrenteUI = {
             num_veicoli_target: targetVeicoli,
@@ -441,7 +450,7 @@ function getRegoleEffettiveGiornoTurni(dataIso) {
         regoleGiorno = regoleGiorno.filter(r => codiciAttiviAzienda.has(r.codice_autista));
     }
     return {
-        num_veicoli_target: piano.num_veicoli_target,
+        num_veicoli_target: risolviTargetVeicoliPianoTurni(piano, dataIso),
         regole_autisti: regoleGiorno,
         nessunaPianificazione: false
     };
@@ -1463,12 +1472,13 @@ function renderizzaPianificazioniFutureTurni() {
         const parti = p.data_decorrenza.split('-');
         const dataIt = `${parti[2]}/${parti[1]}/${parti[0]}`;
         const numAutisti = Array.isArray(p.regole_autisti) ? p.regole_autisti.length : 0;
+        const numMezziEff = risolviTargetVeicoliPianoTurni(p, p.data_decorrenza);
         const riga = document.createElement('div');
         riga.className = 'riga-piano-futuro';
         riga.innerHTML = `
             <div class="riga-piano-info">
                 <strong>Dal ${dataIt}</strong>
-                <span class="riga-piano-sub">${p.num_veicoli_target} mezzi • ${numAutisti} autisti</span>
+                <span class="riga-piano-sub">${numMezziEff} mezzi • ${numAutisti} autisti</span>
             </div>
             <div class="azioni-piano-futuro">
                 <button type="button" class="btn-mini" data-azione="elimina">Elimina</button>
@@ -2129,6 +2139,7 @@ async function eseguiSalvataggioRealeDefinitivoTurni(dataDec, numVeicoliPiano, r
             nome_simulazione: null,
             data_decorrenza: dataDec,
             num_veicoli_target: numVeicoliPiano,
+            flotta_reale_ref: getConteggioVeicoliRealiTurni(),
             regole_autisti: regolePulite,
             codice_autista_uscente: codiceAutistaUscente || null
         })
