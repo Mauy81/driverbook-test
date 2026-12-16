@@ -2226,7 +2226,7 @@ document.addEventListener("DOMContentLoaded", function() {
 
     document.querySelectorAll('a').forEach(link => {
         const destinazione = link.getAttribute('href');
-        if (destinazione && destinazione !== '#' && !destinazione.startsWith('mailto:')) {
+        if (destinazione && destinazione !== '#' && !destinazione.startsWith('mailto:') && !destinazione.startsWith('tel:') && !destinazione.startsWith('https://')) {
             link.setAttribute('data-href', destinazione);
             link.removeAttribute('href');
             link.style.cursor = 'pointer';
@@ -2240,7 +2240,7 @@ document.addEventListener("DOMContentLoaded", function() {
         
         const destinazione = link.getAttribute('data-href') || link.getAttribute('href');
 
-        if (!destinazione || destinazione === '#' || destinazione.startsWith('mailto:')) {
+        if (!destinazione || destinazione === '#' || destinazione.startsWith('mailto:') || destinazione.startsWith('tel:') || destinazione.startsWith('https://')) {
             return;
         }
 
@@ -2536,45 +2536,52 @@ function mostraSchermataFeedback(tipo, containerId, htmlTitolo, htmlMessaggio, h
 }
 
 window.applicaBozze = function() {
-    const blacklistPagineAutosave = ['login.html', 'pwreset.html', 'index.html'];
+    const blacklistPagineAutosave = ['login.html', 'pwreset.html', 'index.html', 'viaggiprogrammati.html'];
     const paginaAutosave = (window.location.pathname.split('/').pop() || 'index.html').split('?')[0].split('#')[0];
     const prefix = 'pax_';
 
-    if (!blacklistPagineAutosave.includes(paginaAutosave)) {
-        localStorage.removeItem(prefix + 'db_draft_' + paginaAutosave + '_swipe_logout_range');
-        document.querySelectorAll('input:not([type="password"]):not([type="hidden"]):not([type="file"]):not(#swipe_logout_range), textarea, select').forEach(campo => {
-            if (campo.id) {
-                const valoreSalvato = localStorage.getItem(`${prefix}db_draft_${paginaAutosave}_${campo.id}`);
-                if (valoreSalvato !== null) {
-                    if (campo.type === 'checkbox' || campo.type === 'radio') {
-                        campo.checked = (valoreSalvato === 'true');
-                        if (campo.id === 'richiedeFattura' && typeof toggleFatturazione === 'function') {
-                            toggleFatturazione();
-                        } else if (campo.id === 'profilo_richiedeFattura' && typeof verificaChiusuraFatturazione === 'function') {
-                            verificaChiusuraFatturazione();
-                        } else if (campo.id === 'chk_referente' && typeof gestisciVisualizzazioneReferente === 'function') {
-                            gestisciVisualizzazioneReferente();
-                        } else if (campo.id === 'chk_hub' && typeof gestisciVisualizzazioneHub === 'function') {
-                            gestisciVisualizzazioneHub();
-                        }
-                    } else {
-                        campo.value = valoreSalvato;
-                    }
-                    if (typeof moduloSporco !== 'undefined') {
-                        moduloSporco = true;
-                    }
-                    
-                    if (campo.tagName === 'SELECT' || campo.id === 'tipo_servizio') {
-                        if (typeof gestisciCampi === 'function') gestisciCampi();
-                    }
-                }
+    if (blacklistPagineAutosave.includes(paginaAutosave)) {
+        Object.keys(localStorage).forEach(k => {
+            if (k.startsWith(`${prefix}db_draft_${paginaAutosave}_`)) {
+                localStorage.removeItem(k);
             }
         });
+        return;
     }
+
+    localStorage.removeItem(prefix + 'db_draft_' + paginaAutosave + '_swipe_logout_range');
+    document.querySelectorAll('input:not([type="password"]):not([type="hidden"]):not([type="file"]):not(#swipe_logout_range), textarea, select').forEach(campo => {
+        if (campo.id) {
+            const valoreSalvato = localStorage.getItem(`${prefix}db_draft_${paginaAutosave}_${campo.id}`);
+            if (valoreSalvato !== null) {
+                if (campo.type === 'checkbox' || campo.type === 'radio') {
+                    campo.checked = (valoreSalvato === 'true');
+                    if (campo.id === 'richiedeFattura' && typeof toggleFatturazione === 'function') {
+                        toggleFatturazione();
+                    } else if (campo.id === 'profilo_richiedeFattura' && typeof verificaChiusuraFatturazione === 'function') {
+                        verificaChiusuraFatturazione();
+                    } else if (campo.id === 'chk_referente' && typeof gestisciVisualizzazioneReferente === 'function') {
+                        gestisciVisualizzazioneReferente();
+                    } else if (campo.id === 'chk_hub' && typeof gestisciVisualizzazioneHub === 'function') {
+                        gestisciVisualizzazioneHub();
+                    }
+                } else {
+                    campo.value = valoreSalvato;
+                }
+                if (typeof moduloSporco !== 'undefined') {
+                    moduloSporco = true;
+                }
+                
+                if (campo.tagName === 'SELECT' || campo.id === 'tipo_servizio') {
+                    if (typeof gestisciCampi === 'function') gestisciCampi();
+                }
+            }
+        }
+    });
 };
 
 document.addEventListener("DOMContentLoaded", function() {
-    const blacklistPagineAutosave = ['login.html', 'pwreset.html', 'index.html'];
+    const blacklistPagineAutosave = ['login.html', 'pwreset.html', 'index.html', 'viaggiprogrammati.html'];
     const paginaAutosave = (window.location.pathname.split('/').pop() || 'index.html').split('?')[0].split('#')[0];
     const prefix = 'pax_';
 
@@ -2590,6 +2597,8 @@ document.addEventListener("DOMContentLoaded", function() {
                 }
             }
         });
+    } else if (typeof applicaBozze === 'function') {
+        applicaBozze();
     }
 });
 

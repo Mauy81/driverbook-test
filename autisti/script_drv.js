@@ -1486,7 +1486,7 @@ document.addEventListener('click', async (e) => {
         } else if (deferredPrompt) {
             deferredPrompt.prompt();
             const { outcome } = await deferredPrompt.userChoice;
-            if (outcome === 'accepted') e.target.classList.add('hidden');
+            if (outcome === 'accepted') btnApp.classList.add('hidden');
             deferredPrompt = null;
         }
     }
@@ -1704,7 +1704,7 @@ function mostraSchermataFeedback(tipo, containerId, htmlTitolo, htmlMessaggio, h
 }
 
 window.applicaBozze = function() {
-    const blacklistPagineAutosave = ['pwreset_drv.html', 'index.html'];
+    const blacklistPagineAutosave = ['pwreset_drv.html', 'index.html', 'pwcambio_drv.html', 'imieiservizi_drv.html'];
     const paginaAutosave = (window.location.pathname.split('/').pop() || 'index.html').split('?')[0].split('#')[0];
     const prefix = 'drv_';
 
@@ -1718,7 +1718,7 @@ window.applicaBozze = function() {
     }
 
     localStorage.removeItem(prefix + 'db_draft_' + paginaAutosave + '_swipe_logout_range');
-    document.querySelectorAll('input:not([type="password"]):not([type="hidden"]):not([type="file"]):not(#swipe_logout_range):not(#input_data_calendario):not(#input_ms_data_calendario), textarea, select').forEach(campo => {
+    document.querySelectorAll('input:not([type="password"]):not([type="hidden"]):not([type="file"]):not([data-no-dirty]):not(#swipe_logout_range):not(#input_data_calendario):not(#input_ms_data_calendario), textarea:not([data-no-dirty]), select:not([data-no-dirty])').forEach(campo => {
         if (campo.id) {
             const valoreSalvato = localStorage.getItem(`${prefix}db_draft_${paginaAutosave}_${campo.id}`);
             if (valoreSalvato !== null) {
@@ -1740,7 +1740,7 @@ window.applicaBozze = function() {
 };
 
 document.addEventListener("DOMContentLoaded", function() {
-    const blacklistPagineAutosave = ['pwreset_drv.html', 'index.html'];
+    const blacklistPagineAutosave = ['pwreset_drv.html', 'index.html', 'pwcambio_drv.html', 'imieiservizi_drv.html'];
     const paginaAutosave = (window.location.pathname.split('/').pop() || 'index.html').split('?')[0].split('#')[0];
     const prefix = 'drv_';
 
@@ -1750,7 +1750,7 @@ document.addEventListener("DOMContentLoaded", function() {
         document.body.addEventListener('input', function(e) {
             const campo = e.target;
             if (campo.tagName && ['INPUT', 'TEXTAREA', 'SELECT'].includes(campo.tagName) && campo.id) {
-                if (campo.type !== 'password' && campo.type !== 'hidden' && campo.type !== 'file' && campo.id !== 'swipe_logout_range' && campo.id !== 'input_data_calendario' && campo.id !== 'input_ms_data_calendario') {
+                if (campo.type !== 'password' && campo.type !== 'hidden' && campo.type !== 'file' && !campo.hasAttribute('data-no-dirty') && campo.id !== 'swipe_logout_range' && campo.id !== 'input_data_calendario' && campo.id !== 'input_ms_data_calendario') {
                     const valore = (campo.type === 'checkbox' || campo.type === 'radio') ? campo.checked : campo.value;
                     localStorage.setItem(`${prefix}db_draft_${paginaAutosave}_${campo.id}`, valore);
                 }
@@ -2583,9 +2583,11 @@ function inizializzaMenuAutista() {
         if (sidePanel) sidePanel.classList.remove('no-transition');
         if (overlay) overlay.classList.remove('no-transition');
 
-        if (document.getElementById('formLogin')) {
-            localStorage.removeItem('driverbutler_auth_token');
-            if (event.persisted) {
+        if (document.getElementById('formLogin') && event.persisted) {
+            if (localStorage.getItem('driverbutler_auth_token')) {
+                const ultimaPagina = localStorage.getItem('driverbutler_last_page') || 'dashboard_drv.html';
+                window.location.replace(ultimaPagina);
+            } else {
                 window.location.reload();
             }
         }

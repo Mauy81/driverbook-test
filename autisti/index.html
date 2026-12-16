@@ -9,6 +9,16 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black">
     <link rel="apple-touch-icon" href="../logo/icona-pwa-drv.png">
+    <script>
+        (function() {
+            const prefix = 'drv_';
+
+            if (localStorage.getItem(prefix + 'driverbutler_auth_token')) {
+                const lastPage = localStorage.getItem(prefix + 'driverbutler_last_page') || 'dashboard_drv.html';
+                window.location.replace(lastPage);
+            }
+        })();
+    </script>
 </head>
 <body>
 

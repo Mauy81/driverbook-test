@@ -102,7 +102,7 @@
                 <form id="form_sicurezza_otp_email" autocomplete="off">
                     <div class="form-group">
                         <label class="label" for="otp_code_nuova_email">Codice di Sicurezza (6 cifre)</label>
-                        <input type="text" id="otp_code_nuova_email" class="input input-otp" maxlength="6" inputmode="numeric" pattern="[0-9]*" required autocomplete="one-time-code">
+                        <input type="text" id="otp_code_nuova_email" class="input input-otp" maxlength="6" inputmode="numeric" pattern="[0-9]*" required autocomplete="one-time-code" data-no-dirty="true">
                     </div>
                     <div id="msg_errore_otp_email" class="error-message msg-centrato-spaziato"></div>
                     <button type="submit" id="btn_verifica_otp_email" class="btn">Verifica Codice</button>
