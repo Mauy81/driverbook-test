@@ -108,6 +108,7 @@ document.addEventListener("DOMContentLoaded", function() {
                 throw new Error("ERRORE_SALVATAGGIO");
             }
 
+            svuotaCacheTurniDaFlotta();
             nascondiMessaggioBottone('msg_stato_veicolo');
             chiudiForm();
             caricaFlotta();
@@ -157,6 +158,65 @@ document.addEventListener("DOMContentLoaded", function() {
 let elencoVeicoliFlottaCorrente = [];
 let elencoConducentiFlottaCorrente = [];
 
+function svuotaCacheTurniDaFlotta() {
+    try {
+        const userId = localStorage.getItem('driverbutler_last_user');
+        if (userId) {
+            localStorage.removeItem(`prt_cache_${userId}_turni`);
+        }
+    } catch (e) {}
+}
+
+async function contaServiziApertiVeicolo(idPartner, targa) {
+    const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
+    try {
+        await rinnovaSessioneSilenziosa(false);
+        const token = localStorage.getItem('driverbutler_auth_token');
+        if (!token) return null;
+
+        let idPartnerTarget = idPartner;
+        if (!idPartnerTarget) {
+            const userRes = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/user", {
+                headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
+            });
+            if (!userRes.ok) return null;
+            const userData = await userRes.json();
+            const contesto = await recuperaContestoUtentePartner(token, userData.id);
+            idPartnerTarget = contesto ? contesto.idPartnerAzienda : userData.id;
+        }
+
+        const res = await fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/prenotazioni?id_partner=eq.${encodeURIComponent(idPartnerTarget)}&targa_assegnata=eq.${encodeURIComponent(targa)}&stato=in.(ASSEGNATO,IN_STRADA,SUL_POSTO,A_BORDO)&select=data_partenza,stato`, {
+            headers: {
+                "apikey": chiaveAnon,
+                "Authorization": "Bearer " + token
+            }
+        });
+        if (!res.ok) return null;
+
+        const righe = await res.json();
+        const oggiItalia = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' });
+        let oggiAssegnati = 0;
+        let futuriAssegnati = 0;
+        let inCorso = 0;
+
+        (righe || []).forEach(r => {
+            if (r.stato === 'ASSEGNATO') {
+                if (r.data_partenza && r.data_partenza > oggiItalia) {
+                    futuriAssegnati++;
+                } else {
+                    oggiAssegnati++;
+                }
+            } else {
+                inCorso++;
+            }
+        });
+
+        return { oggiAssegnati, futuriAssegnati, inCorso };
+    } catch (e) {
+        return null;
+    }
+}
+
 function mostraModaleConfermaFlotta(testo, onConferma) {
     let overlay = document.getElementById('modale_conferma_flotta');
     if (!overlay) {
@@ -176,7 +236,7 @@ function mostraModaleConfermaFlotta(testo, onConferma) {
         document.body.appendChild(overlay);
     }
 
-    document.getElementById('testo_conferma_flotta').textContent = testo;
+    document.getElementById('testo_conferma_flotta').innerHTML = testo;
     overlay.classList.remove('hidden');
 
     document.getElementById('btn_flotta_conf_no').onclick = function() {
@@ -385,6 +445,7 @@ async function eliminaVeicoloFlotta(targa, btnElimina) {
         });
 
         if (res.ok) {
+            svuotaCacheTurniDaFlotta();
             const veicoliAggiornati = elencoVeicoliFlottaCorrente.filter(v => v.targa !== targa);
             salvaCachePartner('flotta', { veicoli: veicoliAggiornati, conducenti: elencoConducentiFlottaCorrente });
             const contenitore = document.getElementById('sezione_elenco_veicoli');
@@ -492,20 +553,82 @@ function generaCardVeicolo(veicolo, conducentiDisponibili, isAperta = false) {
     const btnDisp = clone.querySelector('[data-bind-action="toggle_disponibilita"]');
     if (btnDisp) {
         btnDisp.textContent = isDisponibile ? 'FUORI SERVIZIO' : 'ATTIVA';
-        btnDisp.onclick = function() {
-            const messaggio = isDisponibile
-                ? 'Vuoi davvero mettere fuori servizio questo veicolo?'
-                : 'Vuoi davvero riattivare questo veicolo?';
+        btnDisp.onclick = async function() {
+            if (!isDisponibile) {
+                mostraModaleConfermaFlotta('Vuoi davvero riattivare questo veicolo?', () => {
+                    aggiornaDisponibilitaVeicolo(targa, true, btnDisp);
+                });
+                return;
+            }
+
+            btnDisp.disabled = true;
+            const conteggi = await contaServiziApertiVeicolo(veicolo.id_partner, targa);
+            btnDisp.disabled = false;
+
+            let messaggio = 'Vuoi davvero mettere fuori servizio questo veicolo?';
+            if (conteggi) {
+                const assegnatiTot = conteggi.oggiAssegnati + conteggi.futuriAssegnati;
+                const note = [];
+                if (assegnatiTot > 0) {
+                    note.push(
+                        assegnatiTot === 1
+                            ? '1 servizio assegnato tornerà subito DA ASSEGNARE in Calendario.'
+                            : `${assegnatiTot} servizi assegnati torneranno subito DA ASSEGNARE in Calendario.`
+                    );
+                }
+                if (conteggi.inCorso > 0) {
+                    note.push(
+                        conteggi.inCorso === 1
+                            ? '1 servizio già in corso proseguirà fino al termine.'
+                            : `${conteggi.inCorso} servizi già in corso proseguiranno fino al termine.`
+                    );
+                }
+                if (note.length > 0) {
+                    messaggio += `<span class="modale-testo-secondario">${note.join('<br>')}</span>`;
+                }
+            } else {
+                messaggio += '<span class="modale-testo-secondario">Eventuali servizi assegnati a questo mezzo torneranno subito DA ASSEGNARE in Calendario.</span>';
+            }
+
             mostraModaleConfermaFlotta(messaggio, () => {
-                aggiornaDisponibilitaVeicolo(targa, !isDisponibile, btnDisp);
+                aggiornaDisponibilitaVeicolo(targa, false, btnDisp);
             });
         };
     }
 
     const btnElimina = clone.querySelector('[data-bind-action="elimina_veicolo"]');
     if (btnElimina) {
-        btnElimina.onclick = function() {
-            mostraModaleConfermaFlotta('Vuoi davvero eliminare questo veicolo dalla flotta?', () => {
+        btnElimina.onclick = async function() {
+            btnElimina.disabled = true;
+            const conteggi = await contaServiziApertiVeicolo(veicolo.id_partner, targa);
+            btnElimina.disabled = false;
+
+            let messaggio = 'Vuoi davvero eliminare questo veicolo dalla flotta?';
+            if (conteggi) {
+                const oggiAttivi = conteggi.oggiAssegnati + conteggi.inCorso;
+                const note = [];
+                if (oggiAttivi > 0) {
+                    note.push(
+                        oggiAttivi === 1
+                            ? '1 servizio di oggi resterà attivo su questo mezzo fino a fine giornata (se il mezzo è già fermo, spostalo manualmente in Calendario).'
+                            : `${oggiAttivi} servizi di oggi resteranno attivi su questo mezzo fino a fine giornata (se il mezzo è già fermo, spostali manualmente in Calendario).`
+                    );
+                }
+                if (conteggi.futuriAssegnati > 0) {
+                    note.push(
+                        conteggi.futuriAssegnati === 1
+                            ? '1 servizio da domani in poi tornerà automaticamente DA ASSEGNARE in Calendario.'
+                            : `${conteggi.futuriAssegnati} servizi da domani in poi torneranno automaticamente DA ASSEGNARE in Calendario.`
+                    );
+                }
+                if (note.length > 0) {
+                    messaggio += `<span class="modale-testo-secondario">${note.join('<br>')}</span>`;
+                }
+            } else {
+                messaggio += '<span class="modale-testo-secondario">Eventuali servizi di oggi resteranno attivi fino a fine giornata; quelli da domani in poi torneranno automaticamente DA ASSEGNARE in Calendario.</span>';
+            }
+
+            mostraModaleConfermaFlotta(messaggio, () => {
                 eliminaVeicoloFlotta(targa, btnElimina);
             });
         };
