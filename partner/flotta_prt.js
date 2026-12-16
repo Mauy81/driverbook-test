@@ -411,6 +411,7 @@ async function aggiornaDisponibilitaVeicolo(targa, nuovoStatoDisponibile, btnDis
 
         if (!res.ok) throw new Error("Errore aggiornamento disponibilità");
 
+        svuotaCacheTurniDaFlotta();
         const veicoliAggiornati = elencoVeicoliFlottaCorrente.map(v =>
             v.targa === targa ? { ...v, ...payloadPatch } : v
         );

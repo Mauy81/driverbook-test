@@ -932,7 +932,7 @@ async function caricaServiziCalendario(silenzioso = false) {
         if (!contesto) throw new Error("Errore partner");
         const codicePartner = contesto.codicePartnerAzienda;
 
-        const [res, conducentiDisponibili, tuttiDipRes, prtStoricoRes, flottaRes, statiTurniGiorno] = await Promise.all([
+        const [res, conducentiDisponibili, tuttiDipRes, prtStoricoRes, flottaRes, statiTurniGiorno, pianiUsciteRes] = await Promise.all([
             fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/prenotazioni?codice_partner_assegnato=eq.${codicePartner}&data_partenza=eq.${dataQuery}&order=ora_partenza.asc`, {
                 headers: {
                     "apikey": chiaveAnon,
@@ -958,14 +958,36 @@ async function caricaServiziCalendario(silenzioso = false) {
                     "Authorization": "Bearer " + token
                 }
             }),
-            recuperaMappaStatiTurniGiorno(token, contesto.idPartnerAzienda, dataQuery)
+            recuperaMappaStatiTurniGiorno(token, contesto.idPartnerAzienda, dataQuery),
+            fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/pianificazioni_turni?id_partner=eq.${contesto.idPartnerAzienda}&tipo=eq.REALE&data_decorrenza=lte.${encodeURIComponent(dataQuery)}&select=data_decorrenza,targhe_veicoli_uscenti`, {
+                headers: {
+                    "apikey": chiaveAnon,
+                    "Authorization": "Bearer " + token
+                }
+            })
         ]);
         
         if (!res.ok) throw new Error("Errore recupero prenotazioni");
         const servizi = await res.json();
         const tuttiDip = tuttiDipRes.ok ? await tuttiDipRes.json() : [];
         const prtStorico = prtStoricoRes.ok ? await prtStoricoRes.json() : [];
-        const veicoliFlotta = flottaRes.ok ? await flottaRes.json() : [];
+        const veicoliFlottaRaw = flottaRes.ok ? await flottaRes.json() : [];
+        const pianiUscite = pianiUsciteRes.ok ? await pianiUsciteRes.json() : [];
+
+        const setTargheProgrammateFuoriServizio = new Set();
+        (pianiUscite || []).forEach(p => {
+            if (Array.isArray(p.targhe_veicoli_uscenti)) {
+                p.targhe_veicoli_uscenti.forEach(t => {
+                    if (t) setTargheProgrammateFuoriServizio.add(t);
+                });
+            }
+        });
+
+        const veicoliFlotta = veicoliFlottaRaw.map(v =>
+            setTargheProgrammateFuoriServizio.has(v.targa)
+                ? { ...v, disponibile: false, codice_conducente_fisso: null, id_conducente_fisso: null }
+                : v
+        );
 
         const mappaStoricoConducenti = {};
         tuttiDip.forEach(d => {
