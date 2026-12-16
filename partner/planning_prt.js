@@ -141,7 +141,7 @@ function getFinestraContinuitaPlanning(corsa, dataIeri, dataQuery, dataDomani) {
     };
 }
 
-function renderizzaTabellonePlanning(serviziRange, conducenti, veicoliFlotta, mappaStorico, dataQuery, dataIeri, dataDomani, mantieniPosizione = false) {
+function renderizzaTabellonePlanning(serviziRange, conducenti, veicoliFlotta, mappaStorico, dataQuery, dataIeri, dataDomani, mantieniPosizione = false, mappaStatiTurni = {}) {
     const grid = document.getElementById('planning_grid_content');
     const scrollContainer = document.getElementById('planning_scroll_container');
     if (!grid || !scrollContainer) return;
@@ -207,28 +207,48 @@ function renderizzaTabellonePlanning(serviziRange, conducenti, veicoliFlotta, ma
         return;
     }
 
+    righeAutisti.sort((a, b) => {
+        const assA = !!ETICHETTE_ASSENZA_TURNI_OPERATIVI[(mappaStatiTurni && mappaStatiTurni[a.codice]) || 'S'];
+        const assB = !!ETICHETTE_ASSENZA_TURNI_OPERATIVI[(mappaStatiTurni && mappaStatiTurni[b.codice]) || 'S'];
+        if (assA !== assB) return assA ? 1 : -1;
+        return String(a.label || '').localeCompare(String(b.label || ''), 'it', { sensitivity: 'base' });
+    });
+
     let primoMinutoGiorno = null;
 
     righeAutisti.forEach(autista => {
+        const statoTurno = (mappaStatiTurni && mappaStatiTurni[autista.codice]) || 'S';
+        const etichettaAssenza = ETICHETTE_ASSENZA_TURNI_OPERATIVI[statoTurno] || '';
+        const isAssente = !!etichettaAssenza;
+
         const corseVisibiliAutista = serviziAssegnatiRange
             .filter(s => s.codice_autista_assegnato === autista.codice)
             .map(s => ({ corsa: s, fin: getFinestraContinuitaPlanning(s, dataIeri, dataQuery, dataDomani) }))
             .filter(item => item.fin !== null)
             .sort((a, b) => a.fin.visStart - b.fin.visStart);
 
-        const veicoloFisso = mappaVeicoloFisso[autista.codice] || null;
+        const veicoloFisso = isAssente ? null : (mappaVeicoloFisso[autista.codice] || null);
         const gruppiMezzi = [];
 
-        if (veicoloFisso) {
+        if (isAssente) {
+            gruppiMezzi.push({
+                targa: '',
+                modello: '',
+                etichettaAssenza: etichettaAssenza,
+                corse: corseVisibiliAutista
+            });
+        } else if (veicoloFisso) {
             gruppiMezzi.push({
                 targa: veicoloFisso.targa,
                 modello: veicoloFisso.modello,
+                etichettaAssenza: '',
                 corse: corseVisibiliAutista
             });
         } else if (corseVisibiliAutista.length === 0) {
             gruppiMezzi.push({
                 targa: '',
                 modello: '',
+                etichettaAssenza: '',
                 corse: []
             });
         } else {
@@ -240,6 +260,7 @@ function renderizzaTabellonePlanning(serviziRange, conducenti, veicoliFlotta, ma
                     mappaGruppiTarga.set(targaCorsa, {
                         targa: targaCorsa,
                         modello: modCorsa,
+                        etichettaAssenza: '',
                         corse: []
                     });
                 }
@@ -250,17 +271,18 @@ function renderizzaTabellonePlanning(serviziRange, conducenti, veicoliFlotta, ma
 
         gruppiMezzi.forEach(gruppo => {
             const row = document.createElement('div');
-            row.className = 'planning-driver-row';
+            row.className = 'planning-driver-row' + (gruppo.etichettaAssenza && gruppo.corse.length === 0 ? ' card-dipendente-corrente' : '');
 
-            const testoMezzoSottoNome = gruppo.targa
-                ? formattaSiglaVeicoloPlanning(gruppo.targa, gruppo.modello)
-                : '';
+            const testoMezzoSottoNome = gruppo.etichettaAssenza
+                ? gruppo.etichettaAssenza
+                : (gruppo.targa ? formattaSiglaVeicoloPlanning(gruppo.targa, gruppo.modello) : '');
+            const classePlate = gruppo.etichettaAssenza ? 'planning-driver-plate testo-rosso' : 'planning-driver-plate';
 
             const driverCell = document.createElement('div');
             driverCell.className = 'planning-driver-cell';
             driverCell.innerHTML = `
                 <div class="planning-driver-name">${autista.label}</div>
-                <div class="planning-driver-plate">${testoMezzoSottoNome}</div>
+                <div class="${classePlate}">${testoMezzoSottoNome}</div>
             `;
             row.appendChild(driverCell);
 
@@ -345,7 +367,7 @@ async function caricaDatiPlanning(silenzioso = false, mantieniPosizione = false)
     const cachePlan = leggiCachePartner(`plan_${dataQuery}`);
 
     if (!silenzioso && cachePlan && Array.isArray(cachePlan.servizi)) {
-        renderizzaTabellonePlanning(cachePlan.servizi, cachePlan.conducenti || [], cachePlan.veicoli || [], cachePlan.storico || {}, dataQuery, dataIeri, dataDomani, false);
+        renderizzaTabellonePlanning(cachePlan.servizi, cachePlan.conducenti || [], cachePlan.veicoli || [], cachePlan.storico || {}, dataQuery, dataIeri, dataDomani, false, cachePlan.statiTurni || {});
     }
 
     try {
@@ -360,7 +382,7 @@ async function caricaDatiPlanning(silenzioso = false, mantieniPosizione = false)
         const contesto = await recuperaContestoUtentePartner(token, userData.id);
         if (!contesto) throw new Error("Utente non autorizzato");
 
-        const [resServizi, conducentiDisponibili, tuttiDipRes, prtStoricoRes, flottaRes] = await Promise.all([
+        const [resServizi, conducentiDisponibili, tuttiDipRes, prtStoricoRes, flottaRes, statiTurniGiorno] = await Promise.all([
             fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/prenotazioni?codice_partner_assegnato=eq.${contesto.codicePartnerAzienda}&data_partenza=in.(${dataIeri},${dataQuery},${dataDomani})&order=data_partenza.asc,ora_partenza.asc`, {
                 headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
             }),
@@ -373,7 +395,8 @@ async function caricaDatiPlanning(silenzioso = false, mantieniPosizione = false)
             }),
             fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/veicoli_flotta?id_partner=eq.${contesto.idPartnerAzienda}`, {
                 headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
-            })
+            }),
+            recuperaMappaStatiTurniGiorno(token, contesto.idPartnerAzienda, dataQuery)
         ]);
 
         if (!resServizi.ok) throw new Error("Errore caricamento planning");
@@ -395,13 +418,14 @@ async function caricaDatiPlanning(silenzioso = false, mantieniPosizione = false)
             servizi: servizi,
             conducenti: conducentiDisponibili,
             veicoli: veicoliFlotta,
-            storico: mappaStorico
+            storico: mappaStorico,
+            statiTurni: statiTurniGiorno
         };
 
         if (JSON.stringify(nuovoPayload) !== JSON.stringify(cachePlan)) {
             salvaCachePartner(`plan_${dataQuery}`, nuovoPayload);
             const usaMantieni = mantieniPosizione || (!silenzioso && !!cachePlan);
-            renderizzaTabellonePlanning(servizi, conducentiDisponibili, veicoliFlotta, mappaStorico, dataQuery, dataIeri, dataDomani, usaMantieni);
+            renderizzaTabellonePlanning(servizi, conducentiDisponibili, veicoliFlotta, mappaStorico, dataQuery, dataIeri, dataDomani, usaMantieni, statiTurniGiorno);
         }
     } catch (e) {
         if (!cachePlan) {

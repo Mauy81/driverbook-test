@@ -3441,6 +3441,77 @@ function isVeicoloCompatibileServizio(veicolo, servizio) {
     return true;
 }
 
+const DATA_ANCORA_TURNI_OPERATIVI_STR = '2026-01-01';
+const ETICHETTE_ASSENZA_TURNI_OPERATIVI = {
+    R: 'RIPOSO',
+    F: 'FERIE',
+    P: 'PERMESSO',
+    M: 'MALATTIA'
+};
+
+function calcolaStatoTeoricoRegolaTurnoOperativo(regola, dataIso) {
+    const p = String(dataIso || '').split('-').map(Number);
+    if (p.length !== 3) return 'S';
+    const dataObj = new Date(p[0], p[1] - 1, p[2], 12, 0, 0);
+    if (regola.modalita === 'FISSO') {
+        const giornoSettimana = dataObj.getDay();
+        return (regola.giorni_fissi || []).includes(giornoSettimana) ? 'S' : 'R';
+    }
+    const lavoro = Math.max(1, parseInt(regola.giorni_lavoro, 10) || 6);
+    const riposo = Math.max(1, parseInt(regola.giorni_riposo, 10) || 2);
+    const ciclo = lavoro + riposo;
+    const sfalzo = parseInt(regola.sfalzo, 10) || 0;
+    const ancoraP = DATA_ANCORA_TURNI_OPERATIVI_STR.split('-').map(Number);
+    const ancora = new Date(ancoraP[0], ancoraP[1] - 1, ancoraP[2], 12, 0, 0);
+    const diff = Math.round((dataObj - ancora) / (1000 * 60 * 60 * 24));
+    const posizione = ((diff - sfalzo) % ciclo + ciclo) % ciclo;
+    return posizione < lavoro ? 'S' : 'R';
+}
+
+function costruisciMappaStatiTurniGiorno(pianiReali, eccezioniGiorno, dataIso) {
+    const pianiOrdinati = (pianiReali || [])
+        .filter(p => (p.tipo || 'REALE') === 'REALE' && p.data_decorrenza && p.data_decorrenza <= dataIso)
+        .sort((a, b) => a.data_decorrenza.localeCompare(b.data_decorrenza));
+    const pianoAttivo = pianiOrdinati.length > 0 ? pianiOrdinati[pianiOrdinati.length - 1] : null;
+
+    const mappaStati = {};
+    if (pianoAttivo && Array.isArray(pianoAttivo.regole_autisti)) {
+        pianoAttivo.regole_autisti.forEach(regola => {
+            if (regola && regola.codice_autista) {
+                mappaStati[regola.codice_autista] = calcolaStatoTeoricoRegolaTurnoOperativo(regola, dataIso);
+            }
+        });
+    }
+
+    (eccezioniGiorno || []).forEach(ecc => {
+        if (ecc && ecc.codice_autista && ecc.stato) {
+            mappaStati[ecc.codice_autista] = ecc.stato === 'O' ? 'S' : ecc.stato;
+        }
+    });
+
+    return mappaStati;
+}
+
+async function recuperaMappaStatiTurniGiorno(token, idPartnerAzienda, dataIso) {
+    const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
+    try {
+        const [pianiRes, eccRes] = await Promise.all([
+            fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/pianificazioni_turni?id_partner=eq.${idPartnerAzienda}&select=tipo,data_decorrenza,regole_autisti&order=data_decorrenza.asc`, {
+                headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
+            }),
+            fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/eccezioni_turni?id_partner=eq.${idPartnerAzienda}&data_giorno=eq.${encodeURIComponent(dataIso)}&select=codice_autista,stato`, {
+                headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
+            })
+        ]);
+
+        const pianiRaw = pianiRes.ok ? await pianiRes.json() : [];
+        const eccRaw = eccRes.ok ? await eccRes.json() : [];
+        return costruisciMappaStatiTurniGiorno(pianiRaw, eccRaw, dataIso);
+    } catch (e) {
+        return {};
+    }
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     const eyeButtons = document.querySelectorAll('.eye-btn[data-target-input]');
     eyeButtons.forEach(btn => {

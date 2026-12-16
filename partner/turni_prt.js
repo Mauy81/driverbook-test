@@ -41,8 +41,169 @@ let statoTurniCorrenteUI = {
 };
 
 function getOggiIsoTurni() {
-    const oggi = new Date();
-    return formattaDataIsoTurni(oggi.getFullYear(), oggi.getMonth(), oggi.getDate());
+    return new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' });
+}
+
+function aggiungiGiorniIsoTurni(dataIso, deltaGiorni) {
+    const dt = parseDataIsoTurni(dataIso);
+    dt.setDate(dt.getDate() + deltaGiorni);
+    return formattaDataIsoTurni(dt.getFullYear(), dt.getMonth(), dt.getDate());
+}
+
+function svuotaCacheOperativaDaTurni() {
+    try {
+        const userId = localStorage.getItem('driverbutler_last_user');
+        if (!userId) return;
+        const prefCal = `prt_cache_${userId}_cal_`;
+        const prefPlan = `prt_cache_${userId}_plan_`;
+        Object.keys(localStorage).forEach(k => {
+            if (k.startsWith(prefCal) || k.startsWith(prefPlan)) {
+                localStorage.removeItem(k);
+            }
+        });
+    } catch (e) {}
+}
+
+async function sganciaCorseAssegnateTurniDb(codiciPrenotazione, token, chiaveAnon) {
+    const listaCodici = Array.from(new Set((codiciPrenotazione || []).filter(Boolean)));
+    if (listaCodici.length === 0 || !token || !idPartnerTurniCorrente) return;
+
+    const dimensioneBlocco = 50;
+    for (let i = 0; i < listaCodici.length; i += dimensioneBlocco) {
+        const blocco = listaCodici.slice(i, i + dimensioneBlocco);
+        const filtroIn = blocco.map(c => encodeURIComponent(c)).join(',');
+        await fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/prenotazioni?id_partner=eq.${idPartnerTurniCorrente}&stato=eq.ASSEGNATO&codice_prenotazione=in.(${filtroIn})`, {
+            method: 'PATCH',
+            headers: {
+                'apikey': chiaveAnon,
+                'Authorization': 'Bearer ' + token,
+                'Content-Type': 'application/json',
+                'Prefer': 'return=minimal'
+            },
+            body: JSON.stringify({
+                stato: 'CONFERMATO',
+                targa_assegnata: null,
+                modello_veicolo_assegnato: null,
+                codice_autista_assegnato: null,
+                id_dipendente: null
+            })
+        });
+    }
+}
+
+async function gestisciSalvataggioEccezioneConControlloCorse(dataIso, codiceAutista, nomeAutista, nuovoStato, statoTeorico) {
+    const oggiIso = getOggiIsoTurni();
+    let codiciDaSganciare = [];
+
+    if (nuovoStato !== 'S' && dataIso >= oggiIso && idPartnerTurniCorrente) {
+        const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
+        try {
+            await rinnovaSessioneSilenziosa(false);
+            const token = localStorage.getItem('driverbutler_auth_token');
+            if (token) {
+                const res = await fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/prenotazioni?id_partner=eq.${idPartnerTurniCorrente}&codice_autista_assegnato=eq.${encodeURIComponent(codiceAutista)}&data_partenza=eq.${encodeURIComponent(dataIso)}&stato=eq.ASSEGNATO&select=codice_prenotazione`, {
+                    headers: {
+                        'apikey': chiaveAnon,
+                        'Authorization': 'Bearer ' + token
+                    }
+                });
+                if (res.ok) {
+                    const corse = await res.json();
+                    codiciDaSganciare = (corse || []).map(c => c.codice_prenotazione);
+                }
+            }
+        } catch (e) {}
+
+        if (codiciDaSganciare.length > 0) {
+            const limiteAvvisoIso = aggiungiGiorniIsoTurni(oggiIso, 2);
+            if (dataIso <= limiteAvvisoIso) {
+                const n = codiciDaSganciare.length;
+                const p = dataIso.split('-');
+                const dataIt = `${p[2]}/${p[1]}/${p[0]}`;
+                const rifData = dataIso === oggiIso ? 'oggi' : `il ${dataIt}`;
+                const confermato = await mostraModaleConfermaTurni({
+                    titolo: 'Servizi Assegnati',
+                    testo: `${nomeAutista} ha ${n} ${n === 1 ? 'servizio assegnato' : 'servizi assegnati'} ${rifData} che ${n === 1 ? 'tornerà' : 'torneranno'} automaticamente DA ASSEGNARE in Calendario. Vuoi procedere?`,
+                    soloOk: false
+                });
+                if (!confermato) return;
+            }
+        }
+    }
+
+    await salvaEccezioneTurnoDb(dataIso, codiceAutista, nuovoStato, statoTeorico);
+
+    if (codiciDaSganciare.length > 0) {
+        const token = localStorage.getItem('driverbutler_auth_token');
+        const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
+        await sganciaCorseAssegnateTurniDb(codiciDaSganciare, token, chiaveAnon);
+        svuotaCacheOperativaDaTurni();
+    }
+}
+
+async function trovaCorseAssegnateInConflittoPianoRealeTurni(dataDec, regoleCandidate) {
+    const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
+    if (!idPartnerTurniCorrente) return { tutte: [], urgenti: [] };
+
+    try {
+        await rinnovaSessioneSilenziosa(false);
+        const token = localStorage.getItem('driverbutler_auth_token');
+        if (!token) return { tutte: [], urgenti: [] };
+
+        const res = await fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/prenotazioni?id_partner=eq.${idPartnerTurniCorrente}&data_partenza=gte.${encodeURIComponent(dataDec)}&stato=eq.ASSEGNATO&select=codice_prenotazione,data_partenza,codice_autista_assegnato`, {
+            headers: {
+                'apikey': chiaveAnon,
+                'Authorization': 'Bearer ' + token
+            }
+        });
+        if (!res.ok) return { tutte: [], urgenti: [] };
+
+        const corse = await res.json();
+        if (!Array.isArray(corse) || corse.length === 0) return { tutte: [], urgenti: [] };
+
+        const regolePulite = (regoleCandidate || []).map(normalizzaRegolaTurnoPrt);
+        const pianiSimulati = getPianiRealiTurni()
+            .filter(p => p.data_decorrenza !== dataDec)
+            .concat([{ tipo: 'REALE', data_decorrenza: dataDec, regole_autisti: regolePulite }])
+            .sort((a, b) => a.data_decorrenza.localeCompare(b.data_decorrenza));
+
+        const oggiIso = getOggiIsoTurni();
+        const limiteAvvisoIso = aggiungiGiorniIsoTurni(oggiIso, 2);
+        const tutte = [];
+        const urgenti = [];
+
+        corse.forEach(c => {
+            if (!c.codice_autista_assegnato || !c.data_partenza) return;
+            let pianoGoverno = null;
+            for (const p of pianiSimulati) {
+                if (p.data_decorrenza <= c.data_partenza) {
+                    pianoGoverno = p;
+                }
+            }
+
+            const rawExc = eccezioniTurniSalvate[`${c.data_partenza}_${c.codice_autista_assegnato}`];
+            let statoFinale = 'S';
+            if (rawExc) {
+                statoFinale = rawExc === 'O' ? 'S' : rawExc;
+            } else if (pianoGoverno && Array.isArray(pianoGoverno.regole_autisti)) {
+                const regola = pianoGoverno.regole_autisti.find(r => r.codice_autista === c.codice_autista_assegnato);
+                if (regola) {
+                    statoFinale = calcolaStatoTeoricoGiornoTurni(regola, parseDataIsoTurni(c.data_partenza));
+                }
+            }
+
+            if (statoFinale !== 'S') {
+                tutte.push(c.codice_prenotazione);
+                if (c.data_partenza >= oggiIso && c.data_partenza <= limiteAvvisoIso) {
+                    urgenti.push(c.codice_prenotazione);
+                }
+            }
+        });
+
+        return { tutte, urgenti };
+    } catch (e) {
+        return { tutte: [], urgenti: [] };
+    }
 }
 
 function parseDataIsoTurni(isoStr) {
@@ -1395,6 +1556,7 @@ async function eliminaPianificazioneTurniDb(idPiano) {
     });
 
     if (res.ok) {
+        svuotaCacheOperativaDaTurni();
         if (idSimulazioneCorrenteTurni === idPiano) {
             inModalitaSimulazioneTurni = false;
             idSimulazioneCorrenteTurni = null;
@@ -1422,6 +1584,7 @@ async function salvaEccezioneTurnoDb(dataIso, codiceAutista, nuovoStato, statoTe
         pianificazioni: pianificazioniTurniSalvate,
         eccezioni: eccezioniTurniSalvate
     });
+    svuotaCacheOperativaDaTurni();
     renderizzaCalendarioETabelloneTurni();
 
     if (!token || !idPartnerTurniCorrente) return;
@@ -1854,7 +2017,7 @@ function apriModaleEccezioneTurni(dataIso, codiceAutista, nomeAutista, statoTeor
         btn.textContent = op.label;
         btn.onclick = function() {
             overlay.classList.add('hidden');
-            salvaEccezioneTurnoDb(dataIso, codiceAutista, op.code, statoTeorico);
+            gestisciSalvataggioEccezioneConControlloCorse(dataIso, codiceAutista, nomeAutista, op.code, statoTeorico);
         };
         lista.appendChild(btn);
     });
@@ -2100,11 +2263,22 @@ async function avviaFlussoApplicaAlRealeTurni() {
         codiceAutistaUscente = sceltoUscente;
     }
 
-    await eseguiSalvataggioRealeDefinitivoTurni(dataDec, numVeicoliPiano, regoleCandidate, codiceAutistaUscente);
+    const conflittiCorse = await trovaCorseAssegnateInConflittoPianoRealeTurni(dataDec, regoleCandidate);
+    if (conflittiCorse.urgenti.length > 0) {
+        const nUrg = conflittiCorse.urgenti.length;
+        const confSgancio = await mostraModaleConfermaTurni({
+            titolo: 'Servizi Assegnati nei Prossimi Giorni',
+            testo: `Applicando questo piano, ${nUrg === 1 ? '1 servizio assegnato' : `${nUrg} servizi assegnati`} tra oggi e i prossimi 2 giorni ${nUrg === 1 ? 'tornerà' : 'torneranno'} automaticamente DA ASSEGNARE in Calendario perché l'autista risulterà non in servizio. Vuoi procedere?`,
+            soloOk: false
+        });
+        if (!confSgancio) return false;
+    }
+
+    await eseguiSalvataggioRealeDefinitivoTurni(dataDec, numVeicoliPiano, regoleCandidate, codiceAutistaUscente, conflittiCorse.tutte);
     return true;
 }
 
-async function eseguiSalvataggioRealeDefinitivoTurni(dataDec, numVeicoliPiano, regoleFinali, codiceAutistaUscente) {
+async function eseguiSalvataggioRealeDefinitivoTurni(dataDec, numVeicoliPiano, regoleFinali, codiceAutistaUscente, codiciCorseDaSganciare = []) {
     const token = localStorage.getItem('driverbutler_auth_token');
     const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
     if (!token || !idPartnerTurniCorrente) return;
@@ -2173,9 +2347,13 @@ async function eseguiSalvataggioRealeDefinitivoTurni(dataDec, numVeicoliPiano, r
                 });
             }
         }
+        if (Array.isArray(codiciCorseDaSganciare) && codiciCorseDaSganciare.length > 0) {
+            await sganciaCorseAssegnateTurniDb(codiciCorseDaSganciare, token, chiaveAnon);
+        }
         if (codiceAutistaUscente && dataDec <= oggiIso) {
             await applicaSospensioneAutistaUscenteDb(codiceAutistaUscente, token, chiaveAnon);
         }
+        svuotaCacheOperativaDaTurni();
         inModalitaSimulazioneTurni = false;
         idSimulazioneCorrenteTurni = null;
         nomeSimulazioneCorrenteTurni = '';

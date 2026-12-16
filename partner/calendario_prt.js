@@ -97,7 +97,7 @@ function aggiornaUISelezioneData() {
     aggiornaContatoreBachecaPerData(dataIso, 'badge_cal_bacheca_data');
 }
 
-function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDisponibili, dataQuery, token, chiaveAnon, mappaStoricoConducenti = {}, veicoliFlotta = []) {
+function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDisponibili, dataQuery, token, chiaveAnon, mappaStoricoConducenti = {}, veicoliFlotta = [], statiTurniGiorno = {}) {
     const listaTotali = Array.isArray(serviziTotali) ? serviziTotali : [];
     const listaVeicoli = Array.isArray(veicoliFlotta) ? veicoliFlotta : [];
     const serviziAttivi = listaTotali.filter(s => !['COMPLETATO', 'NO_SHOW', 'ANNULLATO'].includes(s.stato));
@@ -130,21 +130,21 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
             btnCalAttivi.onclick = function() {
                 this.blur();
                 schedaCalendarioAttiva = 'attivi';
-                renderizzaElencoCalendario(contenitore, listaTotali, conducentiDisponibili, dataQuery, token, chiaveAnon, mappaStoricoConducenti, listaVeicoli);
+                renderizzaElencoCalendario(contenitore, listaTotali, conducentiDisponibili, dataQuery, token, chiaveAnon, mappaStoricoConducenti, listaVeicoli, statiTurniGiorno);
             };
         }
         if (btnCalCompletati) {
             btnCalCompletati.onclick = function() {
                 this.blur();
                 schedaCalendarioAttiva = 'completati';
-                renderizzaElencoCalendario(contenitore, listaTotali, conducentiDisponibili, dataQuery, token, chiaveAnon, mappaStoricoConducenti, listaVeicoli);
+                renderizzaElencoCalendario(contenitore, listaTotali, conducentiDisponibili, dataQuery, token, chiaveAnon, mappaStoricoConducenti, listaVeicoli, statiTurniGiorno);
             };
         }
         if (btnCalAnnullati) {
             btnCalAnnullati.onclick = function() {
                 this.blur();
                 schedaCalendarioAttiva = 'annullati';
-                renderizzaElencoCalendario(contenitore, listaTotali, conducentiDisponibili, dataQuery, token, chiaveAnon, mappaStoricoConducenti, listaVeicoli);
+                renderizzaElencoCalendario(contenitore, listaTotali, conducentiDisponibili, dataQuery, token, chiaveAnon, mappaStoricoConducenti, listaVeicoli, statiTurniGiorno);
             };
         }
     }
@@ -190,10 +190,25 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
         });
     }
 
+    const isAutistaAssenteOggi = (codice) => {
+        if (!codice) return false;
+        const st = (statiTurniGiorno && statiTurniGiorno[codice]) || 'S';
+        return !!ETICHETTE_ASSENZA_TURNI_OPERATIVI[st];
+    };
+
+    const conducentiInServizio = (conducentiDisponibili || []).filter(c => !isAutistaAssenteOggi(c.codice));
+
+    const getConducenteFissoAttivoVeicolo = (v) => {
+        if (!v || !v.codice_conducente_fisso) return null;
+        if (isAutistaAssenteOggi(v.codice_conducente_fisso)) return null;
+        return conducentiInServizio.find(c => c.codice === v.codice_conducente_fisso) || null;
+    };
+
     const mappaVeicoloPerAutistaFisso = {};
     listaVeicoli.forEach(v => {
-        if (v.codice_conducente_fisso) {
-            mappaVeicoloPerAutistaFisso[v.codice_conducente_fisso] = v;
+        const condFissoAttivo = getConducenteFissoAttivoVeicolo(v);
+        if (condFissoAttivo) {
+            mappaVeicoloPerAutistaFisso[condFissoAttivo.codice] = v;
         }
     });
 
@@ -464,7 +479,8 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
                         servizi: listaTotali,
                         conducenti: conducentiDisponibili,
                         storico: mappaStoricoConducenti,
-                        veicoli: listaVeicoli
+                        veicoli: listaVeicoli,
+                        statiTurni: statiTurniGiorno
                     });
                 } catch (e) {
                     inputOraFine.value = getOraFineServizio(servizio);
@@ -567,7 +583,7 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
                 return true;
             });
 
-            const conducentiCompatibili = conducentiDisponibili.filter(c => {
+            const conducentiCompatibili = conducentiInServizio.filter(c => {
                 const vFisso = mappaVeicoloPerAutistaFisso[c.codice];
                 if (!vFisso) return true;
                 if (!isVeicoloCompatibileServizio(vFisso, servizio)) return false;
@@ -586,8 +602,8 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
                 veicoliCompatibili.forEach(v => {
                     const opt = document.createElement('option');
                     opt.value = v.targa;
-                    const condFisso = v.codice_conducente_fisso ? conducentiDisponibili.find(c => c.codice === v.codice_conducente_fisso) : null;
-                    const infoFisso = v.codice_conducente_fisso ? ` (Fisso: ${condFisso ? condFisso.label : v.codice_conducente_fisso})` : '';
+                    const condFisso = getConducenteFissoAttivoVeicolo(v);
+                    const infoFisso = condFisso ? ` (Fisso: ${condFisso.label})` : '';
                     const checkConf = verificaConflittoServizioOperativo(servizio, serviziAttivi, condFisso ? condFisso.codice : null, v.targa);
                     const tagOccupato = checkConf.conflitto ? ` • Occupato ${checkConf.servizio.ora_partenza}-${getOraFineServizio(checkConf.servizio)}` : '';
                     opt.textContent = `${v.modello} - ${v.targa}${infoFisso}${tagOccupato}`;
@@ -694,9 +710,10 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
                         servizi: listaTotali,
                         conducenti: conducentiDisponibili,
                         storico: mappaStoricoConducenti,
-                        veicoli: listaVeicoli
+                        veicoli: listaVeicoli,
+                        statiTurni: statiTurniGiorno
                     });
-                    renderizzaElencoCalendario(contenitore, listaTotali, conducentiDisponibili, dataQuery, token, chiaveAnon, mappaStoricoConducenti, listaVeicoli);
+                    renderizzaElencoCalendario(contenitore, listaTotali, conducentiDisponibili, dataQuery, token, chiaveAnon, mappaStoricoConducenti, listaVeicoli, statiTurniGiorno);
                 } catch (err) {
                     selectVeicolo.value = prevTarga;
                     selectAutista.value = prevAutista;
@@ -792,9 +809,10 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
                         servizi: listaTotali,
                         conducenti: conducentiDisponibili,
                         storico: mappaStoricoConducenti,
-                        veicoli: listaVeicoli
+                        veicoli: listaVeicoli,
+                        statiTurni: statiTurniGiorno
                     });
-                    renderizzaElencoCalendario(contenitore, listaTotali, conducentiDisponibili, dataQuery, token, chiaveAnon, mappaStoricoConducenti, listaVeicoli);
+                    renderizzaElencoCalendario(contenitore, listaTotali, conducentiDisponibili, dataQuery, token, chiaveAnon, mappaStoricoConducenti, listaVeicoli, statiTurniGiorno);
                 } catch (err) {
                     selectVeicolo.value = prevTarga;
                     selectAutista.value = prevAutista;
@@ -820,13 +838,12 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
                     selectAutista.value = prevAutista;
                 };
 
-                if (veicoloScelto.codice_conducente_fisso) {
-                    const condFisso = conducentiDisponibili.find(c => c.codice === veicoloScelto.codice_conducente_fisso);
-                    if (!condFisso) return;
+                const condFisso = getConducenteFissoAttivoVeicolo(veicoloScelto);
+                if (condFisso) {
                     selectAutista.value = condFisso.codice;
                     eseguiConControlloConflitto(veicoloScelto.targa, veicoloScelto.modello, condFisso.codice, condFisso.id_dipendente, rollback);
                 } else {
-                    const autistaAttuale = conducentiDisponibili.find(c => c.codice === selectAutista.value && !mappaVeicoloPerAutistaFisso[c.codice]);
+                    const autistaAttuale = conducentiInServizio.find(c => c.codice === selectAutista.value && !mappaVeicoloPerAutistaFisso[c.codice]);
                     if (!autistaAttuale) selectAutista.value = '';
                     eseguiConControlloConflitto(
                         veicoloScelto.targa,
@@ -843,7 +860,7 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
                     rimuoviAssegnazioneCompleta();
                     return;
                 }
-                const conducenteScelto = conducentiDisponibili.find(c => c.codice === this.value);
+                const conducenteScelto = conducentiInServizio.find(c => c.codice === this.value);
                 if (!conducenteScelto) return;
                 const rollback = () => {
                     selectVeicolo.value = prevTarga;
@@ -855,7 +872,7 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
                     selectVeicolo.value = veicoloFisso.targa;
                     eseguiConControlloConflitto(veicoloFisso.targa, veicoloFisso.modello, conducenteScelto.codice, conducenteScelto.id_dipendente, rollback);
                 } else {
-                    const veicoloAttuale = veicoliCompatibili.find(v => v.targa === selectVeicolo.value && !v.codice_conducente_fisso);
+                    const veicoloAttuale = veicoliCompatibili.find(v => v.targa === selectVeicolo.value && !getConducenteFissoAttivoVeicolo(v));
                     if (!veicoloAttuale) selectVeicolo.value = '';
                     eseguiConControlloConflitto(
                         veicoloAttuale ? veicoloAttuale.targa : null,
@@ -893,7 +910,7 @@ async function caricaServiziCalendario(silenzioso = false) {
     const cacheCal = leggiCachePartner(`cal_${dataQuery}`);
     if (!silenzioso) {
         if (cacheCal && Array.isArray(cacheCal.servizi)) {
-            renderizzaElencoCalendario(contenitore, cacheCal.servizi, cacheCal.conducenti || [], dataQuery, localStorage.getItem('driverbutler_auth_token'), chiaveAnon, cacheCal.storico || {}, cacheCal.veicoli || []);
+            renderizzaElencoCalendario(contenitore, cacheCal.servizi, cacheCal.conducenti || [], dataQuery, localStorage.getItem('driverbutler_auth_token'), chiaveAnon, cacheCal.storico || {}, cacheCal.veicoli || [], cacheCal.statiTurni || {});
         } else {
             const boxFiltroCal = document.getElementById('box_filtro_calendario');
             if (boxFiltroCal) boxFiltroCal.classList.add('hidden');
@@ -915,7 +932,7 @@ async function caricaServiziCalendario(silenzioso = false) {
         if (!contesto) throw new Error("Errore partner");
         const codicePartner = contesto.codicePartnerAzienda;
 
-        const [res, conducentiDisponibili, tuttiDipRes, prtStoricoRes, flottaRes] = await Promise.all([
+        const [res, conducentiDisponibili, tuttiDipRes, prtStoricoRes, flottaRes, statiTurniGiorno] = await Promise.all([
             fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/prenotazioni?codice_partner_assegnato=eq.${codicePartner}&data_partenza=eq.${dataQuery}&order=ora_partenza.asc`, {
                 headers: {
                     "apikey": chiaveAnon,
@@ -940,7 +957,8 @@ async function caricaServiziCalendario(silenzioso = false) {
                     "apikey": chiaveAnon,
                     "Authorization": "Bearer " + token
                 }
-            })
+            }),
+            recuperaMappaStatiTurniGiorno(token, contesto.idPartnerAzienda, dataQuery)
         ]);
         
         if (!res.ok) throw new Error("Errore recupero prenotazioni");
@@ -962,12 +980,13 @@ async function caricaServiziCalendario(silenzioso = false) {
             servizi: servizi,
             conducenti: conducentiDisponibili,
             storico: mappaStoricoConducenti,
-            veicoli: veicoliFlotta
+            veicoli: veicoliFlotta,
+            statiTurni: statiTurniGiorno
         };
 
         if (JSON.stringify(nuovoPayloadCal) !== JSON.stringify(cacheCal)) {
             salvaCachePartner(`cal_${dataQuery}`, nuovoPayloadCal);
-            renderizzaElencoCalendario(contenitore, servizi, conducentiDisponibili, dataQuery, token, chiaveAnon, mappaStoricoConducenti, veicoliFlotta);
+            renderizzaElencoCalendario(contenitore, servizi, conducentiDisponibili, dataQuery, token, chiaveAnon, mappaStoricoConducenti, veicoliFlotta, statiTurniGiorno);
         }
         
     } catch (errore) {
