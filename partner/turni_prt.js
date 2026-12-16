@@ -562,6 +562,7 @@ function caricaStatoTurniPerMeseSelezionato() {
 }
 
 function segnaModificheTurniNonSalvate() {
+    inModalitaSimulazioneTurni = true;
     modificheTurniNonSalvate = true;
     salvaSimulazioneAutomaticaTurniDb();
 }
@@ -1411,9 +1412,18 @@ function firmaConfigurazioneSimulazioneTurni(numMezzi, regoleList) {
     return JSON.stringify({ v: Number(numMezzi) || 0, a: norm });
 }
 
+let promessaAutoSaveSimulazioneTurni = null;
+
 function salvaSimulazioneAutomaticaTurniDb() {
     clearTimeout(timerAutoSaveSimulazioneTurni);
-    timerAutoSaveSimulazioneTurni = setTimeout(async () => {
+    timerAutoSaveSimulazioneTurni = setTimeout(() => {
+        timerAutoSaveSimulazioneTurni = null;
+        eseguiSalvataggioSimulazioneTurniDb();
+    }, 350);
+}
+
+function eseguiSalvataggioSimulazioneTurniDb() {
+    promessaAutoSaveSimulazioneTurni = (async () => {
         const token = localStorage.getItem('driverbutler_auth_token');
         const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
         if (!token || !idPartnerTurniCorrente) return;
@@ -1524,7 +1534,27 @@ function salvaSimulazioneAutomaticaTurniDb() {
                 renderizzaSimulazioniSalvateTurni();
             }
         }
-    }, 350);
+    })().finally(() => {
+        promessaAutoSaveSimulazioneTurni = null;
+    });
+    return promessaAutoSaveSimulazioneTurni;
+}
+
+async function esciDaModalitaSimulazioneTurni() {
+    const btnEsci = document.getElementById('btn_esci_simulazione_turni');
+    if (btnEsci) btnEsci.disabled = true;
+    try {
+        if (timerAutoSaveSimulazioneTurni) {
+            clearTimeout(timerAutoSaveSimulazioneTurni);
+            timerAutoSaveSimulazioneTurni = null;
+            await eseguiSalvataggioSimulazioneTurniDb();
+        } else if (promessaAutoSaveSimulazioneTurni) {
+            await promessaAutoSaveSimulazioneTurni;
+        }
+        caricaStatoTurniPerMeseSelezionato();
+    } finally {
+        if (btnEsci) btnEsci.disabled = false;
+    }
 }
 
 function caricaSimulazioneInAnteprimaTurni(sim) {
@@ -1558,9 +1588,12 @@ async function eliminaPianificazioneTurniDb(idPiano) {
     if (res.ok) {
         svuotaCacheOperativaDaTurni();
         if (idSimulazioneCorrenteTurni === idPiano) {
+            clearTimeout(timerAutoSaveSimulazioneTurni);
+            timerAutoSaveSimulazioneTurni = null;
             inModalitaSimulazioneTurni = false;
             idSimulazioneCorrenteTurni = null;
             nomeSimulazioneCorrenteTurni = '';
+            modificheTurniNonSalvate = false;
         }
         await caricaDatiTurniDb(false);
     }
@@ -2056,6 +2089,11 @@ function aggiornaTuttaUITurni() {
         btnCalcola.textContent = 'CALCOLA SOLUZIONE OTTIMALE';
     }
 
+    const boxEsciSim = document.getElementById('box_esci_simulazione_turni');
+    if (boxEsciSim) {
+        boxEsciSim.classList.toggle('hidden', !(inModalitaSimulazioneTurni || modificheTurniNonSalvate));
+    }
+
     aggiornaSituazioneAttualeUITurni();
     renderizzaPianificazioniFutureTurni();
     renderizzaSimulazioniSalvateTurni();
@@ -2511,7 +2549,7 @@ function inizializzaTurni() {
         } else {
             meseTurniCorrente--;
         }
-        if (!modificheTurniNonSalvate) caricaStatoTurniPerMeseSelezionato();
+        if (!inModalitaSimulazioneTurni && !modificheTurniNonSalvate) caricaStatoTurniPerMeseSelezionato();
         else aggiornaTuttaUITurni();
     };
 
@@ -2522,7 +2560,7 @@ function inizializzaTurni() {
         } else {
             meseTurniCorrente++;
         }
-        if (!modificheTurniNonSalvate) caricaStatoTurniPerMeseSelezionato();
+        if (!inModalitaSimulazioneTurni && !modificheTurniNonSalvate) caricaStatoTurniPerMeseSelezionato();
         else aggiornaTuttaUITurni();
     };
 
@@ -2532,9 +2570,14 @@ function inizializzaTurni() {
         const p = e.target.value.split('-').map(Number);
         annoTurniCorrente = p[0];
         meseTurniCorrente = p[1] - 1;
-        if (!modificheTurniNonSalvate) caricaStatoTurniPerMeseSelezionato();
+        if (!inModalitaSimulazioneTurni && !modificheTurniNonSalvate) caricaStatoTurniPerMeseSelezionato();
         else aggiornaTuttaUITurni();
     };
+
+    const btnEsciSim = document.getElementById('btn_esci_simulazione_turni');
+    if (btnEsciSim) {
+        btnEsciSim.onclick = esciDaModalitaSimulazioneTurni;
+    }
 
     document.getElementById('box_selettore_mese').onclick = () => {
         if (typeof inputMese.showPicker === 'function') inputMese.showPicker();
