@@ -1740,6 +1740,7 @@ body.page-turni .login-wrapper,
         background: #ffffff !important;
         color: #000000 !important;
         color-scheme: light !important;
+        scrollbar-gutter: auto !important;
     }
 
     body.print-tabellone {
@@ -1751,6 +1752,8 @@ body.page-turni .login-wrapper,
     }
 
     #menu-principale,
+    #side_panel,
+    #menu_overlay,
     .bottom-bar,
     .auth-header,
     .tabs-vista-turni,
