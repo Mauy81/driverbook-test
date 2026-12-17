@@ -66,14 +66,19 @@
                 </div>
 
                 <div id="vista_riepilogo">
+                    <div class="riga-stampa-centrata">
+                        <button type="button" id="btn_stampa_riepilogo" class="btn-mini">Stampa A4</button>
+                    </div>
                     <div class="barra-azioni-report">
                         <span class="riepilogo-mese-badge" id="riepilogo_copertura_mese"></span>
-                        <button type="button" id="btn_stampa_riepilogo" class="btn-mini">Stampa A4</button>
                     </div>
                     <div id="contenitore_riepilogo_giorni"></div>
                 </div>
 
                 <div id="vista_tabellone" class="hidden">
+                    <div class="riga-stampa-centrata">
+                        <button type="button" id="btn_stampa_tabellone" class="btn-mini">Stampa A4</button>
+                    </div>
                     <div class="barra-azioni-report">
                         <div class="legenda-stati-grid">
                             <span class="legenda-pill"><span class="box-codice stato-s">S</span> In servizio</span>
@@ -82,7 +87,6 @@
                             <span class="legenda-pill"><span class="box-codice stato-p">P</span> Permesso</span>
                             <span class="legenda-pill"><span class="box-codice stato-m">M</span> Malattia</span>
                         </div>
-                        <button type="button" id="btn_stampa_tabellone" class="btn-mini">Stampa A4</button>
                     </div>
                     <div class="excel-container">
                         <table class="excel-table" id="tabella_excel_turni"></table>

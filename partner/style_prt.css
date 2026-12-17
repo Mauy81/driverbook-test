@@ -2732,6 +2732,12 @@ body.page-turni .login-wrapper,
     border-bottom-color: #ffffff;
 }
 
+.riga-stampa-centrata {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 12px;
+}
+
 .barra-azioni-report {
     display: flex;
     justify-content: space-between;
@@ -2791,9 +2797,12 @@ body.page-turni .login-wrapper,
 
 .legenda-stati-grid {
     display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    margin-bottom: 10px;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    margin-bottom: 0;
     font-size: 0.7rem;
     color: #aaaaaa;
 }
@@ -2802,6 +2811,7 @@ body.page-turni .login-wrapper,
     display: inline-flex;
     align-items: center;
     gap: 5px;
+    white-space: nowrap;
 }
 
 .box-codice {
@@ -2813,6 +2823,22 @@ body.page-turni .login-wrapper,
     border-radius: 3px;
     font-weight: bold;
     font-size: 0.68rem;
+    flex-shrink: 0;
+}
+
+@media (max-width: 480px) {
+    .legenda-stati-grid {
+        font-size: 0.58rem;
+        gap: 3px;
+    }
+    .legenda-pill {
+        gap: 3px;
+    }
+    .box-codice {
+        width: 14px;
+        height: 14px;
+        font-size: 0.58rem;
+    }
 }
 
 .stato-s {
@@ -3069,8 +3095,9 @@ body.planning-fullscreen .fullscreen-toolbar {
         background: #ffffff !important;
         color: #000000 !important;
         color-scheme: light !important;
+        scrollbar-gutter: auto !important;
     }
-    #menu-principale, .bottom-bar, #header_planning_normale, .planning-legenda, .fullscreen-azioni {
+    #menu-principale, #side_panel, #menu_overlay, .bottom-bar, #header_planning_normale, .planning-legenda, .fullscreen-azioni {
         display: none !important;
     }
     .fullscreen-toolbar {
@@ -3170,6 +3197,7 @@ body.planning-fullscreen .fullscreen-toolbar {
     body.print-riepilogo .box-sezione-turni,
     body.print-riepilogo #sezione_autisti_turni,
     body.print-riepilogo .tabs-vista-turni,
+    body.print-riepilogo .riga-stampa-centrata,
     body.print-riepilogo .barra-azioni-report,
     body.print-riepilogo .nota-tabellone,
     body.print-riepilogo .modale-overlay,
@@ -3177,6 +3205,7 @@ body.planning-fullscreen .fullscreen-toolbar {
     body.print-tabellone .box-sezione-turni,
     body.print-tabellone #sezione_autisti_turni,
     body.print-tabellone .tabs-vista-turni,
+    body.print-tabellone .riga-stampa-centrata,
     body.print-tabellone .barra-azioni-report,
     body.print-tabellone .nota-tabellone,
     body.print-tabellone .modale-overlay,

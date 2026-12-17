@@ -2584,8 +2584,11 @@ function avviaStampaA4Turni(tipo) {
 
 function raccogliGrigliaAnnualeAutistaTurni(autista, anno) {
     const giorniSettLettera = ['D', 'L', 'M', 'M', 'G', 'V', 'S'];
-    let totServizio = 0;
-    let totAssenze = 0;
+    let totS = 0;
+    let totR = 0;
+    let totF = 0;
+    let totP = 0;
+    let totM = 0;
     const griglia = Array.from({ length: 12 }, () => ({}));
 
     for (let m = 0; m < 12; m++) {
@@ -2595,18 +2598,25 @@ function raccogliGrigliaAnnualeAutistaTurni(autista, anno) {
             const dataObj = new Date(anno, m, g, 12, 0, 0);
             const confGiorno = getRegoleEffettiveGiornoTurni(dataIso);
             const regolaAutista = (confGiorno.regole_autisti || []).find(r => r.codice_autista === autista.codice_autista);
-            const teorico = regolaAutista ? calcolaStatoTeoricoGiornoTurni(regolaAutista, dataObj) : 'R';
             const rawExc = eccezioniTurniSalvate[`${dataIso}_${autista.codice_autista}`];
-            const stato = (rawExc === 'O' ? 'S' : rawExc) || teorico;
 
-            if (stato === 'S') totServizio++;
-            else totAssenze++;
+            let stato = null;
+            if (regolaAutista || rawExc) {
+                const teorico = regolaAutista ? calcolaStatoTeoricoGiornoTurni(regolaAutista, dataObj) : 'R';
+                stato = (rawExc === 'O' ? 'S' : rawExc) || teorico;
+            }
+
+            if (stato === 'S') totS++;
+            else if (stato === 'R') totR++;
+            else if (stato === 'F') totF++;
+            else if (stato === 'P') totP++;
+            else if (stato === 'M') totM++;
 
             griglia[m][g] = { dow: giorniSettLettera[dataObj.getDay()], stato };
         }
     }
 
-    return { griglia, totServizio, totAssenze };
+    return { griglia, totS, totR, totF, totP, totM };
 }
 
 function avviaStampaCalendariAnnualiTurni() {
@@ -2638,7 +2648,7 @@ function avviaStampaCalendariAnnualiTurni() {
     const theadMesi = NOMI_MESI_TURNI.map(nomeMese => `<th colspan="3">${nomeMese}</th>`).join('');
 
     const htmlSchede = autisti.map(autista => {
-        const { griglia, totServizio, totAssenze } = raccogliGrigliaAnnualeAutistaTurni(autista, annoTurniCorrente);
+        const { griglia, totS, totR, totF, totP, totM } = raccogliGrigliaAnnualeAutistaTurni(autista, annoTurniCorrente);
         let righeHtml = '';
 
         for (let g = 1; g <= 31; g++) {
@@ -2647,6 +2657,8 @@ function avviaStampaCalendariAnnualiTurni() {
                 const cella = griglia[m][g];
                 if (!cella) {
                     celleHtml += '<td colspan="3" class="annuale-cella-vuota"></td>';
+                } else if (!cella.stato) {
+                    celleHtml += `<td class="annuale-cella-num">${g}</td><td class="annuale-cella-dow">${cella.dow}</td><td class="annuale-cella-stato annuale-cella-vuota"></td>`;
                 } else {
                     const clsStato = `stato-${cella.stato.toLowerCase()}`;
                     const testoStato = cella.stato === 'S' ? '' : cella.stato;
@@ -2660,7 +2672,7 @@ function avviaStampaCalendariAnnualiTurni() {
             <div class="scheda-annuale-autista">
                 <div class="annuale-print-header">
                     <div class="annuale-print-titolo">Calendario ${annoTurniCorrente} - ${autista.nome_label}</div>
-                    <div class="annuale-print-sub">Giorni in servizio: ${totServizio} • Riposi / Assenze: ${totAssenze}</div>
+                    <div class="annuale-print-sub">Servizio: ${totS} • Riposi: ${totR} • Ferie: ${totF} • Permessi: ${totP} • Malattia: ${totM}</div>
                 </div>
                 <table class="tabella-annuale-print">
                     <colgroup>${colgroupMesi}</colgroup>
