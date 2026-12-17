@@ -141,6 +141,10 @@ document.addEventListener("DOMContentLoaded", function() {
         inizializzaMieiServizi();
     }
 
+    if (document.getElementById('card_turni_drv') && typeof inizializzaTurniAutista === 'function') {
+        inizializzaTurniAutista();
+    }
+
     const formProfilo = document.getElementById('formModificaProfilo');
     if (formProfilo) {
         formProfilo.addEventListener('submit', function(event) {
@@ -1704,7 +1708,7 @@ function mostraSchermataFeedback(tipo, containerId, htmlTitolo, htmlMessaggio, h
 }
 
 window.applicaBozze = function() {
-    const blacklistPagineAutosave = ['pwreset_drv.html', 'index.html', 'pwcambio_drv.html', 'imieiservizi_drv.html'];
+    const blacklistPagineAutosave = ['pwreset_drv.html', 'index.html', 'pwcambio_drv.html', 'imieiservizi_drv.html', 'turni_drv.html'];
     const paginaAutosave = (window.location.pathname.split('/').pop() || 'index.html').split('?')[0].split('#')[0];
     const prefix = 'drv_';
 
@@ -1740,7 +1744,7 @@ window.applicaBozze = function() {
 };
 
 document.addEventListener("DOMContentLoaded", function() {
-    const blacklistPagineAutosave = ['pwreset_drv.html', 'index.html', 'pwcambio_drv.html', 'imieiservizi_drv.html'];
+    const blacklistPagineAutosave = ['pwreset_drv.html', 'index.html', 'pwcambio_drv.html', 'imieiservizi_drv.html', 'turni_drv.html'];
     const paginaAutosave = (window.location.pathname.split('/').pop() || 'index.html').split('?')[0].split('#')[0];
     const prefix = 'drv_';
 
@@ -2253,6 +2257,8 @@ async function avviaConnessioneRealtime(token) {
         timerDebounceAutista = setTimeout(() => {
             if (document.getElementById('card_miei_servizi')) {
                 caricaMieiServizi(true);
+            } else if (document.getElementById('card_turni_drv') && typeof caricaDatiTurniAutista === 'function') {
+                caricaDatiTurniAutista(true);
             } else if (document.getElementById('dash_nome_autista')) {
                 caricaDatiDashboardAutista();
             }
@@ -2270,6 +2276,8 @@ async function avviaConnessioneRealtime(token) {
         .on('postgres_changes', { event: '*', schema: 'public', table: 'dipendenti' }, aggiornaVistaAttivaAutista)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'partner' }, aggiornaVistaAttivaAutista)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'valutazioni_servizi' }, aggiornaVistaAttivaAutista)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'pianificazioni_turni' }, aggiornaVistaAttivaAutista)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'eccezioni_turni' }, aggiornaVistaAttivaAutista)
         .subscribe();
 }
 
@@ -2303,6 +2311,8 @@ document.addEventListener('visibilitychange', async () => {
 
             if (document.getElementById('card_miei_servizi')) {
                 caricaMieiServizi(true);
+            } else if (document.getElementById('card_turni_drv') && typeof caricaDatiTurniAutista === 'function') {
+                caricaDatiTurniAutista(true);
             } else if (document.getElementById('contenitore_valutazioni')) {
                 caricaPaginaValutazioni(true);
             } else {
@@ -2522,6 +2532,7 @@ function inizializzaMenuAutista() {
             contenitoreMenuLaterale.innerHTML = `
                 <a id="link_menu_home" class="menu-item">Pannello Utente</a>
                 <a id="link_menu_miei_servizi" class="menu-item">I Miei Servizi</a>
+                <a id="link_menu_turni" class="menu-item">Turni e Riposi</a>
                 <a id="link_menu_valutazioni" class="menu-item">Valutazioni</a>
                 <a id="link_menu_profilo" class="menu-item">Modifica Profilo</a>
                 <a id="link_menu_sicurezza" class="menu-item">Cambio Password</a>
@@ -2538,6 +2549,7 @@ function inizializzaMenuAutista() {
     const mappaPagine = {
         'link_menu_home': 'dashboard_drv.html',
         'link_menu_miei_servizi': 'imieiservizi_drv.html',
+        'link_menu_turni': 'turni_drv.html',
         'link_menu_valutazioni': 'valutazioni_drv.html',
         'link_menu_profilo': 'modprofilo_drv.html',
         'link_menu_sicurezza': 'pwcambio_drv.html',

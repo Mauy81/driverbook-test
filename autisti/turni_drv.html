@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Turni e Riposi - DriverButler</title>
+    <link rel="stylesheet" href="style_drv.css">
+    <link rel="manifest" href="manifest_drv.json">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <link rel="apple-touch-icon" href="../logo/icona-pwa-drv.png">
+</head>
+<body class="page-turni">
+    <div id="menu-principale"></div>
+
+    <main class="login-wrapper">
+        <div class="auth-card" id="card_turni_drv">
+            <div class="print-only-header">
+                <div class="print-only-titolo" id="print_titolo_drv"></div>
+                <div class="print-only-sub" id="print_sottotitolo_drv"></div>
+            </div>
+
+            <div class="auth-header">
+                <h1>Turni e Riposi</h1>
+            </div>
+
+            <div class="tabs-vista-turni">
+                <button type="button" id="tab_vista_mensile_drv" class="tab-voce attivo">Tabellone Mensile</button>
+                <button type="button" id="tab_vista_annuale_drv" class="tab-voce">Tabellone Annuale</button>
+            </div>
+
+            <div id="riepilogo_turni_drv" class="riepilogo-mese-badge"></div>
+
+            <div class="barra-azioni-report">
+                <div class="legenda-stati-grid">
+                    <span class="legenda-pill"><span class="box-codice stato-s">S</span> In servizio</span>
+                    <span class="legenda-pill"><span class="box-codice stato-r">R</span> Riposo</span>
+                    <span class="legenda-pill"><span class="box-codice stato-f">F</span> Ferie</span>
+                    <span class="legenda-pill"><span class="box-codice stato-p">P</span> Permesso</span>
+                    <span class="legenda-pill"><span class="box-codice stato-m">M</span> Malattia</span>
+                </div>
+                <button type="button" id="btn_stampa_turni_drv" class="btn-mini">Stampa A4</button>
+            </div>
+
+            <div id="vista_mensile_drv">
+                <div class="excel-container">
+                    <table class="excel-table" id="tabella_mensile_drv"></table>
+                </div>
+                <div class="print-legenda-tabellone">Legenda: <strong>S</strong> = In servizio • <strong>R</strong> = Riposo • <strong>F</strong> = Ferie • <strong>P</strong> = Permesso • <strong>M</strong> = Malattia</div>
+            </div>
+
+            <div id="vista_annuale_drv" class="hidden">
+                <div class="excel-container">
+                    <table class="tabella-annuale-drv" id="tabella_annuale_drv"></table>
+                </div>
+                <div class="annuale-print-legenda">Casella bianca = In servizio (S) • <strong>R</strong> = Riposo • <strong>F</strong> = Ferie • <strong>P</strong> = Permesso • <strong>M</strong> = Malattia</div>
+            </div>
+        </div>
+    </main>
+
+    <div id="bottom_bar_turni_drv" class="bottom-bar">
+        <div class="bottom-bar-inner">
+            <div class="calendario-nav-container">
+                <button type="button" class="btn-freccia-calendario" id="btn_periodo_prec_drv">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                </button>
+                <div class="data-selezionata-container" id="box_selettore_periodo_drv">
+                    <span id="testo_periodo_drv"></span>
+                    <input type="month" id="input_mese_turni_drv" class="input-data-nascosto" data-no-dirty="true">
+                </div>
+                <button type="button" class="btn-freccia-calendario" id="btn_periodo_succ_drv">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script src="script_drv.js"></script>
+    <script src="turni_drv.js"></script>
+</body>
+</html>
