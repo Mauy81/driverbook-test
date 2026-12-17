@@ -2100,10 +2100,14 @@ function renderizzaCalendarioETabelloneTurni() {
 
         tbodyHtml += `<tr><td>${g} ${nomeGiorno}</td>`;
         autistiOrdinati.forEach(a => {
-            const info = mappaStatiRiga[a.codice_autista] || { stato: 'R', teorico: 'R' };
-            const st = info.stato;
-            const cls = `stato-${st.toLowerCase()}`;
-            tbodyHtml += `<td><button type="button" class="btn-cella-turno ${cls}" data-data="${dataIso}" data-codice="${a.codice_autista}" data-nome="${a.nome_label}" data-teorico="${info.teorico}">${st}</button></td>`;
+            const info = mappaStatiRiga[a.codice_autista];
+            if (!info) {
+                tbodyHtml += `<td><div class="cella-turno-vuota"></div></td>`;
+            } else {
+                const st = info.stato;
+                const cls = `stato-${st.toLowerCase()}`;
+                tbodyHtml += `<td><button type="button" class="btn-cella-turno ${cls}" data-data="${dataIso}" data-codice="${a.codice_autista}" data-nome="${a.nome_label}" data-teorico="${info.teorico}">${st}</button></td>`;
+            }
         });
         tbodyHtml += '</tr>';
     }

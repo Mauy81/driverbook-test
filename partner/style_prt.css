@@ -2947,6 +2947,14 @@ body.page-turni .login-wrapper,
     display: block;
 }
 
+.cella-turno-vuota {
+    width: 100%;
+    min-width: 34px;
+    height: 32px;
+    background-color: #000000;
+    display: block;
+}
+
 .nota-tabellone {
     font-size: 0.7rem;
     color: #777777;
@@ -3365,6 +3373,14 @@ body.planning-fullscreen .fullscreen-toolbar {
     body.print-tabellone .btn-cella-turno.stato-m {
         background: #fff0c2 !important;
         color: #8a5a00 !important;
+    }
+
+    body.print-tabellone .cella-turno-vuota {
+        height: 18px !important;
+        min-width: 0 !important;
+        background: #f2f2f2 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
     }
 
     body.print-annuali .box-sezione-turni,
