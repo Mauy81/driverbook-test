@@ -276,7 +276,7 @@ function renderizzaTabellonePlanning(serviziRange, conducenti, veicoliFlotta, ma
             const testoMezzoSottoNome = gruppo.etichettaAssenza
                 ? gruppo.etichettaAssenza
                 : (gruppo.targa ? formattaSiglaVeicoloPlanning(gruppo.targa, gruppo.modello) : '');
-            const classePlate = gruppo.etichettaAssenza ? 'planning-driver-plate testo-rosso' : 'planning-driver-plate';
+            const classePlate = gruppo.etichettaAssenza ? 'planning-driver-name' : 'planning-driver-plate';
 
             const driverCell = document.createElement('div');
             driverCell.className = 'planning-driver-cell';
