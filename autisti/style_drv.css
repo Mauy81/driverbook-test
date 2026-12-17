@@ -1472,18 +1472,24 @@ body.page-turni .login-wrapper,
     border-bottom-color: #ffffff;
 }
 
+.riga-stampa-centrata {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 12px;
+}
+
 .riepilogo-mese-badge {
     font-size: 0.76rem;
     color: #aaaaaa;
     margin-bottom: 10px;
     min-height: 16px;
+    line-height: 1.4;
 }
 
 .barra-azioni-report {
     display: flex;
     justify-content: space-between;
-    align-items: flex-start;
-    gap: 10px;
+    align-items: center;
     margin-bottom: 12px;
 }
 
@@ -1517,8 +1523,11 @@ body.page-turni .login-wrapper,
 
 .legenda-stati-grid {
     display: flex;
-    flex-wrap: wrap;
-    gap: 8px 10px;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
     font-size: 0.7rem;
     color: #aaaaaa;
 }
@@ -1527,6 +1536,7 @@ body.page-turni .login-wrapper,
     display: inline-flex;
     align-items: center;
     gap: 5px;
+    white-space: nowrap;
 }
 
 .box-codice {
@@ -1538,6 +1548,25 @@ body.page-turni .login-wrapper,
     border-radius: 3px;
     font-weight: bold;
     font-size: 0.68rem;
+    flex-shrink: 0;
+}
+
+@media (max-width: 480px) {
+    .riepilogo-mese-badge {
+        font-size: 0.68rem;
+    }
+    .legenda-stati-grid {
+        font-size: 0.58rem;
+        gap: 3px;
+    }
+    .legenda-pill {
+        gap: 3px;
+    }
+    .box-codice {
+        width: 14px;
+        height: 14px;
+        font-size: 0.58rem;
+    }
 }
 
 .stato-s {
@@ -1725,6 +1754,7 @@ body.page-turni .login-wrapper,
     .bottom-bar,
     .auth-header,
     .tabs-vista-turni,
+    .riga-stampa-centrata,
     .riepilogo-mese-badge,
     .barra-azioni-report {
         display: none !important;

@@ -82,8 +82,8 @@ function risolviStatoGiornoTurniDrv(dataIso, dataObj) {
     return (rawExc === 'O' ? 'S' : rawExc) || statoTeorico;
 }
 
-function formattaMicroRiepilogoTurniDrv(totS, totR, totAltro) {
-    return `Servizio: ${totS} • Riposi: ${totR} • Ferie/P/M: ${totAltro}`;
+function formattaMicroRiepilogoTurniDrv(totS, totR, totF, totP, totM) {
+    return `Servizio: ${totS} • Riposi: ${totR} • Ferie: ${totF} • Permessi: ${totP} • Malattia: ${totM}`;
 }
 
 function applicaPayloadTurniAutista(payload) {
@@ -191,7 +191,9 @@ function renderizzaTabelloneMensileDrv() {
     const numGiorni = getNumeroGiorniMeseTurniDrv(annoTurniDrvCorrente, meseTurniDrvCorrente);
     let totS = 0;
     let totR = 0;
-    let totAltro = 0;
+    let totF = 0;
+    let totP = 0;
+    let totM = 0;
     let giorniAttivi = 0;
     const righeGiorni = [];
 
@@ -205,7 +207,9 @@ function renderizzaTabelloneMensileDrv() {
             giorniAttivi++;
             if (stato === 'S') totS++;
             else if (stato === 'R') totR++;
-            else totAltro++;
+            else if (stato === 'F') totF++;
+            else if (stato === 'P') totP++;
+            else if (stato === 'M') totM++;
         }
 
         righeGiorni.push({ g, nomeGiorno, stato });
@@ -234,7 +238,7 @@ function renderizzaTabelloneMensileDrv() {
     html += '</tbody>';
     tabella.innerHTML = html;
 
-    ultimoRiepilogoTestoDrv = formattaMicroRiepilogoTurniDrv(totS, totR, totAltro);
+    ultimoRiepilogoTestoDrv = formattaMicroRiepilogoTurniDrv(totS, totR, totF, totP, totM);
     if (elRiepilogo) elRiepilogo.textContent = ultimoRiepilogoTestoDrv;
     if (btnStampa) btnStampa.disabled = false;
 }
@@ -254,7 +258,9 @@ function renderizzaTabelloneAnnualeDrv() {
 
     let totS = 0;
     let totR = 0;
-    let totAltro = 0;
+    let totF = 0;
+    let totP = 0;
+    let totM = 0;
     let giorniAttivi = 0;
     const griglia = Array.from({ length: 12 }, () => ({}));
 
@@ -269,7 +275,9 @@ function renderizzaTabelloneAnnualeDrv() {
                 giorniAttivi++;
                 if (stato === 'S') totS++;
                 else if (stato === 'R') totR++;
-                else totAltro++;
+                else if (stato === 'F') totF++;
+                else if (stato === 'P') totP++;
+                else if (stato === 'M') totM++;
             }
 
             griglia[m][g] = {
@@ -314,7 +322,7 @@ function renderizzaTabelloneAnnualeDrv() {
 
     tabella.innerHTML = `<colgroup>${colgroupMesi}</colgroup><thead><tr>${theadMesi}</tr></thead><tbody>${righeHtml}</tbody>`;
 
-    ultimoRiepilogoTestoDrv = formattaMicroRiepilogoTurniDrv(totS, totR, totAltro);
+    ultimoRiepilogoTestoDrv = formattaMicroRiepilogoTurniDrv(totS, totR, totF, totP, totM);
     if (elRiepilogo) elRiepilogo.textContent = ultimoRiepilogoTestoDrv;
     if (btnStampa) btnStampa.disabled = false;
 }
