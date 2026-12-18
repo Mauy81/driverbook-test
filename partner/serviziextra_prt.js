@@ -92,9 +92,9 @@ function estraiCittaEViaGoogleSe(place) {
     return { citta: stringaCitta || null, via: stringaDettaglio || null };
 }
 
-function calcolaDurataStimataTransferSe(origLatLng, destLatLng, dataPartenza, oraPartenza) {
+function calcolaDurataStimataTransferSe(origine, destinazione, dataPartenza, oraPartenza) {
     return new Promise(resolve => {
-        if (!origLatLng || !destLatLng || typeof google === 'undefined' || !google.maps || !google.maps.DistanceMatrixService) {
+        if (!origine || !destinazione || typeof google === 'undefined' || !google.maps || !google.maps.DistanceMatrixService) {
             resolve(null);
             return;
         }
@@ -109,8 +109,8 @@ function calcolaDurataStimataTransferSe(origLatLng, destLatLng, dataPartenza, or
 
         const service = new google.maps.DistanceMatrixService();
         const richiesta = {
-            origins: [origLatLng],
-            destinations: [destLatLng],
+            origins: [origine],
+            destinations: [destinazione],
             travelMode: 'DRIVING',
             unitSystem: google.maps.UnitSystem.METRIC
         };
@@ -616,8 +616,10 @@ async function preparaESalvaServizioExtra(event) {
 
         if (indirizziInvariati && servizioInModificaOrig.durata_stimata_minuti) {
             durataStimata = Number(servizioInModificaOrig.durata_stimata_minuti);
-        } else if (latLngSePartenza && latLngSeArrivo) {
-            const durataCalc = await calcolaDurataStimataTransferSe(latLngSePartenza, latLngSeArrivo, dataPartenza, oraPartenza);
+        } else if (partenza && arrivo) {
+            const origineCalc = latLngSePartenza || partenza;
+            const destCalc = latLngSeArrivo || arrivo;
+            const durataCalc = await calcolaDurataStimataTransferSe(origineCalc, destCalc, dataPartenza, oraPartenza);
             if (durataCalc) durataStimata = durataCalc;
         }
     }
@@ -963,27 +965,33 @@ function renderizzaListaServiziExtra(servizi) {
         clone.querySelector('[data-bind="vettura_full"]').textContent = servizio.vettura_selezionata || '-';
         clone.querySelector('[data-bind="data_ora_dettaglio"]').textContent = `${dataBreve} alle ore ${String(servizio.ora_partenza || '').slice(0, 5)}`;
 
+        const haCoordPartenza = servizio.partenza_lat !== null && servizio.partenza_lat !== undefined && servizio.partenza_lng !== null && servizio.partenza_lng !== undefined;
         const spanPartenza = clone.querySelector('[data-bind="partenza_full"]');
         if (servizio.partenza) {
             spanPartenza.textContent = servizio.partenza;
-            spanPartenza.classList.add('link-navigatore');
-            spanPartenza.onclick = function(e) {
-                e.stopPropagation();
-                apriNavigatore(servizio.partenza);
-            };
+            if (haCoordPartenza) {
+                spanPartenza.classList.add('link-navigatore');
+                spanPartenza.onclick = function(e) {
+                    e.stopPropagation();
+                    apriNavigatore(servizio.partenza);
+                };
+            }
         } else {
             spanPartenza.textContent = '-';
         }
 
         if (servizio.arrivo) {
+            const haCoordArrivo = servizio.arrivo_lat !== null && servizio.arrivo_lat !== undefined && servizio.arrivo_lng !== null && servizio.arrivo_lng !== undefined;
             clone.querySelector('[data-bind-container="arrivo_full_block"]').classList.remove('hidden');
             const spanArrivo = clone.querySelector('[data-bind="arrivo_full"]');
             spanArrivo.textContent = servizio.arrivo;
-            spanArrivo.classList.add('link-navigatore');
-            spanArrivo.onclick = function(e) {
-                e.stopPropagation();
-                apriNavigatore(servizio.arrivo);
-            };
+            if (haCoordArrivo) {
+                spanArrivo.classList.add('link-navigatore');
+                spanArrivo.onclick = function(e) {
+                    e.stopPropagation();
+                    apriNavigatore(servizio.arrivo);
+                };
+            }
         }
 
         if (servizio.tipo_servizio === 'DISPOSIZIONE' && servizio.itinerario_previsto) {

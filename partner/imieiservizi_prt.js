@@ -1050,28 +1050,34 @@ function renderizzaElencoMieiServizi(contenitore, serviziTotali, dataQuery) {
         }
         clone.querySelector('[data-bind="data_ora_dettaglio"]').textContent = `${dataEstesa} alle ore ${servizio.ora_partenza}`;
 
+        const haCoordPartenza = servizio.partenza_lat !== null && servizio.partenza_lat !== undefined && servizio.partenza_lng !== null && servizio.partenza_lng !== undefined;
         const spanPartenza = clone.querySelector('[data-bind="partenza_full"]');
         if (servizio.partenza) {
             spanPartenza.textContent = servizio.partenza;
-            spanPartenza.classList.add('link-navigatore');
-            spanPartenza.onclick = function(e) {
-                e.stopPropagation();
-                apriNavigatore(servizio.partenza);
-            };
+            if (haCoordPartenza) {
+                spanPartenza.classList.add('link-navigatore');
+                spanPartenza.onclick = function(e) {
+                    e.stopPropagation();
+                    apriNavigatore(servizio.partenza);
+                };
+            }
         } else {
             spanPartenza.textContent = '-';
         }
 
         if (servizio.tipo_servizio === 'TRANSFER' || servizio.arrivo) {
+            const haCoordArrivo = servizio.arrivo_lat !== null && servizio.arrivo_lat !== undefined && servizio.arrivo_lng !== null && servizio.arrivo_lng !== undefined;
             clone.querySelector('[data-bind-container="arrivo_full_block"]').classList.remove('hidden');
             const spanArrivo = clone.querySelector('[data-bind="arrivo_full"]');
             if (servizio.arrivo) {
                 spanArrivo.textContent = servizio.arrivo;
-                spanArrivo.classList.add('link-navigatore');
-                spanArrivo.onclick = function(e) {
-                    e.stopPropagation();
-                    apriNavigatore(servizio.arrivo);
-                };
+                if (haCoordArrivo) {
+                    spanArrivo.classList.add('link-navigatore');
+                    spanArrivo.onclick = function(e) {
+                        e.stopPropagation();
+                        apriNavigatore(servizio.arrivo);
+                    };
+                }
             } else {
                 spanArrivo.textContent = '-';
             }
