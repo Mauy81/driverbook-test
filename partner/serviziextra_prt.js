@@ -815,7 +815,7 @@ async function apriServizioExtraInModifica(servizio) {
     document.getElementById('se_bagagli_grandi').value = String(servizio.bagagli_grandi || 0);
     document.getElementById('se_bagagli_mano').value = String(servizio.bagagli_mano || 0);
     document.getElementById('se_vettura_selezionata').value = servizio.vettura_selezionata || '';
-    document.getElementById('se_prezzo_totale').value = (servizio.prezzo_totale !== null && servizio.prezzo_totale !== undefined) ? String(servizio.prezzo_totale) : '';
+    document.getElementById('se_prezzo_totale').value = (servizio.prezzo_totale !== null && servizio.prezzo_totale !== undefined) ? Number(servizio.prezzo_totale).toFixed(2).replace('.', ',') : '';
     document.getElementById('se_note_servizio').value = servizio.note_servizio || '';
 
     document.getElementById('btn_salva_se').textContent = 'SALVA MODIFICHE';
@@ -1240,6 +1240,18 @@ function inizializzaServiziExtra() {
 
     document.getElementById('se_veicolo_assegnato').addEventListener('change', gestisciCambioVeicoloSe);
     document.getElementById('se_autista_assegnato').addEventListener('change', gestisciCambioAutistaSe);
+
+    const inputPrezzoSe = document.getElementById('se_prezzo_totale');
+    if (inputPrezzoSe) {
+        inputPrezzoSe.addEventListener('blur', function() {
+            const raw = this.value.trim();
+            if (!raw) return;
+            const num = parseFloat(raw.replace(',', '.'));
+            if (!isNaN(num) && num >= 0) {
+                this.value = num.toFixed(2).replace('.', ',');
+            }
+        });
+    }
 
     form.addEventListener('submit', preparaESalvaServizioExtra);
     form.addEventListener('input', () => nascondiMessaggioBottone('msg_stato_se'));

@@ -174,15 +174,15 @@
                         <label class="label" for="se_vettura_selezionata">Vettura Richiesta *</label>
                         <select id="se_vettura_selezionata" class="input" required>
                             <option value="" disabled selected>Seleziona...</option>
+                            <option value="CLASSE V">Mercedes Classe V</option>
                             <option value="CLASSE E">Mercedes Classe E</option>
                             <option value="CLASSE S">Mercedes Classe S</option>
-                            <option value="CLASSE V">Mercedes Classe V</option>
                         </select>
                     </div>
 
                     <div class="form-group">
                         <label class="label" for="se_prezzo_totale">Prezzo (€)</label>
-                        <input type="number" id="se_prezzo_totale" class="input" step="0.01" min="0" placeholder="Es. 150.00">
+                        <input type="text" id="se_prezzo_totale" class="input" inputmode="decimal" placeholder="Es. 150,00">
                     </div>
 
                     <div class="form-group">
