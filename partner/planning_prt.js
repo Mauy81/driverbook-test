@@ -304,13 +304,16 @@ function renderizzaTabellonePlanning(serviziRange, conducenti, veicoliFlotta, ma
                     block.style.setProperty('--step-start', String(stepStart));
                     block.style.setProperty('--step-span', String(stepSpan));
 
+                    const committentePlanTag = (corsa.origine_corsa === 'PROPRIO' && corsa.committente)
+                        ? ` • ${corsa.committente.toUpperCase()}`
+                        : '';
                     const pSintesi = (corsa.partenza_citta || corsa.partenza || '-');
                     const aSintesi = corsa.tipo_servizio === 'DISPOSIZIONE'
                         ? `Disposizione ${corsa.ore || 3}h`
                         : (corsa.arrivo_citta || corsa.arrivo || '-');
 
                     block.innerHTML = `
-                        <div class="planning-shift-top">${corsa.ora_partenza}–${fin.oraFineLabel}</div>
+                        <div class="planning-shift-top">${corsa.ora_partenza}–${fin.oraFineLabel}${committentePlanTag}</div>
                         <div class="planning-shift-sub">${pSintesi}</div>
                         <div class="planning-shift-sub">${aSintesi}</div>
                     `;

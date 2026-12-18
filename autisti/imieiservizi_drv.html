@@ -61,6 +61,13 @@
                     </div>
 
                     <div class="bacheca-body-dettaglio">
+                        <div class="checkout-style-block margine-bacheca-dettaglio hidden" data-bind-container="committente_ms_block">
+                            <div class="bacheca-sezione-titolo">COMMITTENTE</div>
+                            <div class="checkout-style-row">
+                                <span class="checkout-style-value" data-bind="committente_ms_val"></span>
+                            </div>
+                        </div>
+
                         <div class="checkout-style-block margine-bacheca-dettaglio">
                             <div class="bacheca-sezione-titolo">PASSEGGERO</div>
                             <div class="checkout-style-row">
@@ -165,6 +172,11 @@
 
                             <div class="ms-container-bottone-cartello">
                                 <button type="button" data-bind-action="cartello" class="btn btn-compatto">CARTELLO DI BENVENUTO</button>
+                            </div>
+
+                            <div class="ms-container-bottone-cartello hidden" data-bind-container="completa_extra_container">
+                                <button type="button" data-bind-action="completa_extra" class="btn btn-compatto">COMPLETATA</button>
+                                <div class="error-message msg-centrato-spaziato" data-bind="msg_stato_completa_extra"></div>
                             </div>
 
                             <div data-bind-container="swipe_container">

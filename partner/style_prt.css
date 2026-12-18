@@ -270,6 +270,10 @@ textarea.input {
 	display: block;
 }
 
+textarea.input.textarea-se {
+    min-height: 95px;
+}
+
 .input::placeholder {
     font-size: 1rem;
     color: #777777;
@@ -2365,6 +2369,18 @@ body.page-turni .login-wrapper,
 
 .page-turni .bacheca-body-dettaglio {
     padding: 10px 0 14px 0;
+}
+
+.page-servizi-extra .bacheca-header-touch {
+    padding: 2px 0;
+}
+
+.page-servizi-extra .icona-tendina-mini {
+    right: 0;
+}
+
+.page-servizi-extra .bacheca-body-dettaglio {
+    padding: 0 0 20px 0;
 }
 
 .btn-turni-full {

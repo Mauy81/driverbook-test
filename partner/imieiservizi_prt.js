@@ -463,6 +463,86 @@ async function eseguiNoShowServizio(servizio, btnNoShow, sliderEl, trackEl, msgI
     }
 }
 
+async function completaServizioExtraMs(servizio, btnEl, msgId, dataQuery) {
+    if (btnEl) btnEl.disabled = true;
+    mostraMessaggioBottone(msgId, 'Completamento in corso...', 'neutro');
+
+    const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
+
+    try {
+        await rinnovaSessioneSilenziosa(false);
+        const token = localStorage.getItem('driverbutler_auth_token');
+        if (!token) throw new Error('Sessione scaduta');
+
+        const adessoIso = new Date().toISOString();
+        const payloadPatch = {
+            stato: 'COMPLETATO',
+            ts_completato: adessoIso
+        };
+
+        const res = await fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/prenotazioni?codice_prenotazione=eq.${encodeURIComponent(servizio.codice_prenotazione)}&origine_corsa=eq.PROPRIO&stato=neq.COMPLETATO`, {
+            method: 'PATCH',
+            headers: {
+                'apikey': chiaveAnon,
+                'Authorization': 'Bearer ' + token,
+                'Content-Type': 'application/json',
+                'Prefer': 'return=representation'
+            },
+            body: JSON.stringify(payloadPatch)
+        });
+
+        if (!res.ok) throw new Error('Errore completamento servizio');
+
+        const righeAggiornate = await res.json();
+        nascondiMessaggioBottone(msgId);
+
+        if (!righeAggiornate || righeAggiornate.length === 0) {
+            caricaMieiServizi(true);
+            return;
+        }
+
+        try {
+            const userId = localStorage.getItem('driverbutler_last_user');
+            if (userId) {
+                localStorage.removeItem(`prt_cache_${userId}_cal_${dataQuery}`);
+                localStorage.removeItem(`prt_cache_${userId}_plan_${dataQuery}`);
+                localStorage.removeItem(`prt_cache_${userId}_servizi_extra`);
+            }
+        } catch (e) {}
+
+        const cacheMs = leggiCachePartner(`ms_${dataQuery}`);
+        if (cacheMs && Array.isArray(cacheMs.servizi)) {
+            const listaAggiornata = cacheMs.servizi
+                .map(s => s.codice_prenotazione === servizio.codice_prenotazione ? { ...s, ...payloadPatch } : s);
+            salvaCachePartner(`ms_${dataQuery}`, { abilitatoGuida: true, servizi: listaAggiornata });
+            const contenitore = document.getElementById('lista_miei_servizi');
+            if (contenitore) renderizzaElencoMieiServizi(contenitore, listaAggiornata, dataQuery);
+        } else {
+            caricaMieiServizi(true);
+        }
+
+        const checkFineTurno = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/rpc/check_stato_dipendente", {
+            method: "POST",
+            headers: {
+                "apikey": chiaveAnon,
+                "Authorization": "Bearer " + token,
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({})
+        });
+        if (checkFineTurno.ok) {
+            const datiFineTurno = await checkFineTurno.json();
+            if (Array.isArray(datiFineTurno) && datiFineTurno.length > 0 && datiFineTurno[0].stato_attivo !== true) {
+                esciAccount();
+                return;
+            }
+        }
+    } catch (e) {
+        if (btnEl) btnEl.disabled = false;
+        mostraMessaggioBottone(msgId, 'Errore di connessione. Riprova.', 'errore');
+    }
+}
+
 function aggiornaUISelezioneDataMieiServizi() {
     const testoData = document.getElementById('testo_ms_data_selezionata');
     const inputData = document.getElementById('input_ms_data_calendario');
@@ -862,10 +942,13 @@ function renderizzaElencoMieiServizi(contenitore, serviziTotali, dataQuery) {
             card.classList.toggle('aperta');
         };
 
+        const isProprio = servizio.origine_corsa === 'PROPRIO';
+        const testoServizioComm = isProprio && servizio.committente ? `Servizio ${servizio.committente}` : '';
+        const committenteTag = testoServizioComm ? ` • ${testoServizioComm.toUpperCase()}` : '';
         const tipoServizioStr = servizio.tipo_servizio === 'TRANSFER' ? 'TRANSFER' : 'DISPOSIZIONE';
         const vetturaPulita = servizio.vettura_selezionata || '';
         const spanIntestazione = clone.querySelector('[data-bind="intestazione_unificata"]');
-        spanIntestazione.textContent = `${servizio.ora_partenza} - ${tipoServizioStr} - ${vetturaPulita}`;
+        spanIntestazione.textContent = `${servizio.ora_partenza} - ${tipoServizioStr} - ${vetturaPulita}${committenteTag}`;
 
         if (isNoShow || isChiusoUfficioAut) {
             spanIntestazione.classList.remove('bacheca-data-evidenziata');
@@ -889,10 +972,17 @@ function renderizzaElencoMieiServizi(contenitore, serviziTotali, dataQuery) {
         const stringaPartenza = (servizio.partenza_citta && servizio.partenza_via) ? `${servizio.partenza_citta}, ${servizio.partenza_via}` : (servizio.partenza || '-');
         clone.querySelector('[data-bind="partenza_sintesi"]').textContent = stringaPartenza;
 
-        if (servizio.tipo_servizio === 'TRANSFER') {
+        if (servizio.tipo_servizio === 'TRANSFER' || servizio.arrivo) {
             const stringaArrivo = (servizio.arrivo_citta && servizio.arrivo_via) ? `${servizio.arrivo_citta}, ${servizio.arrivo_via}` : (servizio.arrivo || '-');
             clone.querySelector('[data-bind="arrivo_sintesi"]').textContent = stringaArrivo;
             clone.querySelector('[data-bind-container="arrivo_sintesi_riga"]').classList.remove('hidden');
+        }
+
+        if (isProprio && testoServizioComm) {
+            const bloccoCommMs = clone.querySelector('[data-bind-container="committente_ms_block"]');
+            const elCommMs = clone.querySelector('[data-bind="committente_ms_val"]');
+            if (bloccoCommMs) bloccoCommMs.classList.remove('hidden');
+            if (elCommMs) elCommMs.textContent = testoServizioComm;
         }
 
         const nomeCompletoPax = `${servizio.nome_passeggero || ''} ${servizio.cognome_passeggero || ''}`.trim();
@@ -972,7 +1062,7 @@ function renderizzaElencoMieiServizi(contenitore, serviziTotali, dataQuery) {
             spanPartenza.textContent = '-';
         }
 
-        if (servizio.tipo_servizio === 'TRANSFER') {
+        if (servizio.tipo_servizio === 'TRANSFER' || servizio.arrivo) {
             clone.querySelector('[data-bind-container="arrivo_full_block"]').classList.remove('hidden');
             const spanArrivo = clone.querySelector('[data-bind="arrivo_full"]');
             if (servizio.arrivo) {
@@ -985,7 +1075,8 @@ function renderizzaElencoMieiServizi(contenitore, serviziTotali, dataQuery) {
             } else {
                 spanArrivo.textContent = '-';
             }
-        } else {
+        }
+        if (servizio.tipo_servizio !== 'TRANSFER') {
             clone.querySelector('[data-bind-container="itinerario_previsto_block"]').classList.remove('hidden');
             clone.querySelector('[data-bind="itinerario_previsto"]').textContent = servizio.itinerario_previsto || '-';
         }
@@ -1020,8 +1111,23 @@ function renderizzaElencoMieiServizi(contenitore, serviziTotali, dataQuery) {
         const msgSwipe = clone.querySelector('[data-bind="msg_stato_swipe"]');
         const noShowContainer = clone.querySelector('[data-bind-container="noshow_container"]');
         const btnNoShow = clone.querySelector('[data-bind-action="noshow"]');
+        const completaExtraContainer = clone.querySelector('[data-bind-container="completa_extra_container"]');
+        const btnCompletaExtra = clone.querySelector('[data-bind-action="completa_extra"]');
+        const msgCompletaExtra = clone.querySelector('[data-bind="msg_stato_completa_extra"]');
 
-        if (configStep && swipeWrapper && swipeTrack && swipeLabel && swipeInput) {
+        if (isProprio) {
+            if (swipeWrapper) swipeWrapper.classList.add('hidden');
+            const isAttivoExtra = ['ASSEGNATO', 'IN_STRADA', 'SUL_POSTO', 'A_BORDO'].includes(servizio.stato);
+            if (isAttivoExtra && completaExtraContainer && btnCompletaExtra) {
+                completaExtraContainer.classList.remove('hidden');
+                const msgIdExtra = `msg_extra_${servizio.codice_prenotazione}`;
+                if (msgCompletaExtra) msgCompletaExtra.id = msgIdExtra;
+                btnCompletaExtra.onclick = function(e) {
+                    e.stopPropagation();
+                    completaServizioExtraMs(servizio, btnCompletaExtra, msgIdExtra, dataQuery);
+                };
+            }
+        } else if (configStep && swipeWrapper && swipeTrack && swipeLabel && swipeInput) {
             const msgId = `msg_swipe_${servizio.codice_prenotazione}`;
             if (msgSwipe) msgSwipe.id = msgId;
 

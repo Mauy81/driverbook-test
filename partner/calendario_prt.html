@@ -62,6 +62,13 @@
                     </div>
 
                     <div class="bacheca-body-dettaglio">
+                        <div class="checkout-style-block margine-bacheca-dettaglio hidden" data-bind-container="committente_block">
+                            <div class="bacheca-sezione-titolo">COMMITTENTE</div>
+                            <div class="checkout-style-row">
+                                <span class="checkout-style-value" data-bind="committente_cal"></span>
+                            </div>
+                        </div>
+
                         <div class="checkout-style-block margine-bacheca-dettaglio">
                             <div class="bacheca-sezione-titolo">PASSEGGERO</div>
                             <div class="checkout-style-row">
@@ -205,7 +212,7 @@
                                 <span class="checkout-style-label">CODICE PRENOTAZIONE:</span>
                                 <span class="checkout-style-value bacheca-valore-codice" data-bind="codice_prenotazione_dettaglio"></span>
                             </div>
-                            <div class="checkout-style-row bacheca-riga-prezzo">
+                            <div class="checkout-style-row bacheca-riga-prezzo" data-bind-container="prezzo_dettaglio_row">
                                 <span class="checkout-style-value bacheca-valore-prezzo" data-bind="prezzo_dettaglio"></span>
                             </div>
                         </div>

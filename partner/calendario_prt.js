@@ -244,10 +244,12 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
             card.classList.toggle('aperta');
         };
 
+        const isProprio = servizio.origine_corsa === 'PROPRIO';
+        const committenteTag = isProprio && servizio.committente ? ` • ${servizio.committente.toUpperCase()}` : '';
         const tipoServizioStr = servizio.tipo_servizio === 'TRANSFER' ? 'TRANSFER' : 'DISPOSIZIONE';
         const vetturaPulita = servizio.vettura_selezionata || '';
         const spanIntestazione = clone.querySelector('[data-bind="intestazione_unificata"]');
-        spanIntestazione.textContent = `${servizio.ora_partenza} (fine ${oraFineCorrente}) - ${tipoServizioStr} - ${vetturaPulita}`;
+        spanIntestazione.textContent = `${servizio.ora_partenza} (fine ${oraFineCorrente}) - ${tipoServizioStr} - ${vetturaPulita}${committenteTag}`;
 
         if (isAnnullato || isNoShow) {
             spanIntestazione.classList.remove('bacheca-data-evidenziata');
@@ -275,10 +277,17 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
         let stringaPartenza = (servizio.partenza_citta && servizio.partenza_via) ? `${servizio.partenza_citta}, ${servizio.partenza_via}` : (servizio.partenza || '-');
         clone.querySelector('[data-bind="partenza_sintesi"]').textContent = stringaPartenza;
 
-        if (servizio.tipo_servizio === 'TRANSFER') {
+        if (servizio.tipo_servizio === 'TRANSFER' || servizio.arrivo) {
             let stringaArrivo = (servizio.arrivo_citta && servizio.arrivo_via) ? `${servizio.arrivo_citta}, ${servizio.arrivo_via}` : (servizio.arrivo || '-');
             clone.querySelector('[data-bind="arrivo_sintesi"]').textContent = stringaArrivo;
             clone.querySelector('[data-bind-container="arrivo_sintesi_riga"]').classList.remove('hidden');
+        }
+
+        if (isProprio && servizio.committente) {
+            const bloccoComm = clone.querySelector('[data-bind-container="committente_block"]');
+            const elComm = clone.querySelector('[data-bind="committente_cal"]');
+            if (bloccoComm) bloccoComm.classList.remove('hidden');
+            if (elComm) elComm.textContent = servizio.committente;
         }
 
         const nomeCompletoPaxCal = `${servizio.nome_passeggero || ''} ${servizio.cognome_passeggero || ''}`.trim();
@@ -330,7 +339,7 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
             spanPartenza.textContent = '-';
         }
         
-        if (servizio.tipo_servizio === 'TRANSFER') {
+        if (servizio.tipo_servizio === 'TRANSFER' || servizio.arrivo) {
             clone.querySelector('[data-bind-container="arrivo_full_block"]').classList.remove('hidden');
             const spanArrivo = clone.querySelector('[data-bind="arrivo_full"]');
             if (servizio.arrivo) {
@@ -343,7 +352,8 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
             } else {
                 spanArrivo.textContent = '-';
             }
-        } else {
+        }
+        if (servizio.tipo_servizio !== 'TRANSFER') {
             clone.querySelector('[data-bind-container="itinerario_previsto_block"]').classList.remove('hidden');
             clone.querySelector('[data-bind="itinerario_previsto"]').textContent = servizio.itinerario_previsto || '-';
         }
@@ -362,7 +372,8 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
         clone.querySelector('[data-bind="note_servizio"]').textContent = servizio.note_servizio || 'Nessuna nota';
         clone.querySelector('[data-bind="codice_prenotazione_dettaglio"]').textContent = servizio.codice_prenotazione;
             
-        const importoFormattato = servizio.prezzo_totale ? servizio.prezzo_totale.toFixed(2).replace('.', ',') : '0,00';
+        const haPrezzo = servizio.prezzo_totale !== null && servizio.prezzo_totale !== undefined;
+        const importoFormattato = haPrezzo ? Number(servizio.prezzo_totale).toFixed(2).replace('.', ',') : '0,00';
 
         if (isAnnullato) {
             const bloccoAnnullamento = clone.querySelector('[data-bind-container="dettagli_annullamento_block"]');
@@ -424,7 +435,12 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
                 const elAddNsCal = clone.querySelector('[data-bind="addebito_noshow_cal"]');
                 if (elAddNsCal) elAddNsCal.textContent = `100% (su ${importoFormattato} €)`;
             }
-            clone.querySelector('[data-bind="prezzo_dettaglio"]').textContent = `${importoFormattato} €`;
+            const rowPrezzo = clone.querySelector('[data-bind-container="prezzo_dettaglio_row"]');
+            if (isProprio && !haPrezzo) {
+                if (rowPrezzo) rowPrezzo.classList.add('hidden');
+            } else {
+                clone.querySelector('[data-bind="prezzo_dettaglio"]').textContent = `${importoFormattato} €`;
+            }
         }
 
         const servizioBloccato = ['ANNULLATO', 'IN_STRADA', 'SUL_POSTO', 'A_BORDO', 'COMPLETATO', 'NO_SHOW'].includes(servizio.stato);
@@ -473,7 +489,7 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
                     servizio.ora_fine_stimata = oraFinePulita;
                     servizio.durata_stimata_minuti = durataClamped;
                     inputOraFine.value = oraFinePulita;
-                    spanIntestazione.textContent = `${servizio.ora_partenza} (fine ${oraFinePulita}) - ${tipoServizioStr} - ${vetturaPulita}`;
+                    spanIntestazione.textContent = `${servizio.ora_partenza} (fine ${oraFinePulita}) - ${tipoServizioStr} - ${vetturaPulita}${committenteTag}`;
                     aggiornaTestoCuscinetto(oraFinePulita);
                     salvaCachePartner(`cal_${dataQuery}`, {
                         servizi: listaTotali,
