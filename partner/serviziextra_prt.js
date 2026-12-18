@@ -234,8 +234,8 @@ function resetFormServizioExtra(tornaANuovo = false) {
     strutturaleSeArrivoVia = null;
     servizioInModificaOrig = null;
 
-    document.getElementById('btn_salva_se').textContent = 'SALVA SERVIZIO';
-    document.getElementById('btn_annulla_modifica_se').classList.add('hidden');
+    document.getElementById('btn_salva_se').classList.remove('hidden');
+    document.getElementById('gruppo_bottoni_modifica_se').classList.add('hidden');
     nascondiMessaggioBottone('msg_se_assegnazione');
     nascondiMessaggioBottone('msg_stato_se');
 
@@ -601,7 +601,7 @@ async function preparaESalvaServizioExtra(event) {
     }
 
     const codiceModifica = document.getElementById('se_codice_modifica').value.trim();
-    const btnSalva = document.getElementById('btn_salva_se');
+    const btnSalva = codiceModifica ? document.getElementById('btn_salva_modifiche_se') : document.getElementById('btn_salva_se');
     btnSalva.disabled = true;
     mostraMessaggioBottone('msg_stato_se', 'Salvataggio in corso...', 'neutro');
 
@@ -718,7 +718,7 @@ async function preparaESalvaServizioExtra(event) {
 }
 
 async function eseguiSalvataggioServizioExtraDb(payload, codiceModifica) {
-    const btnSalva = document.getElementById('btn_salva_se');
+    const btnSalva = codiceModifica ? document.getElementById('btn_salva_modifiche_se') : document.getElementById('btn_salva_se');
     btnSalva.disabled = true;
     mostraMessaggioBottone('msg_stato_se', 'Salvataggio in corso...', 'neutro');
 
@@ -820,8 +820,8 @@ async function apriServizioExtraInModifica(servizio) {
     document.getElementById('se_prezzo_totale').value = (servizio.prezzo_totale !== null && servizio.prezzo_totale !== undefined) ? Number(servizio.prezzo_totale).toFixed(2).replace('.', ',') : '';
     document.getElementById('se_note_servizio').value = servizio.note_servizio || '';
 
-    document.getElementById('btn_salva_se').textContent = 'SALVA MODIFICHE';
-    document.getElementById('btn_annulla_modifica_se').classList.remove('hidden');
+    document.getElementById('btn_salva_se').classList.add('hidden');
+    document.getElementById('gruppo_bottoni_modifica_se').classList.remove('hidden');
     nascondiMessaggioBottone('msg_stato_se');
     nascondiMessaggioBottone('msg_se_assegnazione');
 

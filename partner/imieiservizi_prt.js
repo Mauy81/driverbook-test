@@ -1103,10 +1103,16 @@ function renderizzaElencoMieiServizi(contenitore, serviziTotali, dataQuery) {
 
         const btnCartello = clone.querySelector('[data-bind-action="cartello"]');
         if (btnCartello) {
-            btnCartello.onclick = function(e) {
-                e.stopPropagation();
-                apriCartelloBenvenuto(servizio.nome_passeggero || '', servizio.cognome_passeggero || '');
-            };
+            const containerCartello = btnCartello.closest('.ms-container-bottone-cartello');
+            if (isProprio) {
+                if (containerCartello) containerCartello.classList.add('hidden');
+                else btnCartello.classList.add('hidden');
+            } else {
+                btnCartello.onclick = function(e) {
+                    e.stopPropagation();
+                    apriCartelloBenvenuto(servizio.nome_passeggero || '', servizio.cognome_passeggero || '');
+                };
+            }
         }
 
         const configStep = CONFIG_SWIPE_SERVIZIO[servizio.stato];
