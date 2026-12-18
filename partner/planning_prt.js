@@ -306,7 +306,7 @@ function renderizzaTabellonePlanning(serviziRange, conducenti, veicoliFlotta, ma
 
                     const committentePlanTag = (corsa.origine_corsa === 'PROPRIO' && corsa.committente)
                         ? ` • ${corsa.committente.toUpperCase()}`
-                        : '';
+                        : (corsa.origine_corsa === 'ECCEDENZA' ? ' • ECCEDENZA' : '');
                     const pSintesi = (corsa.partenza_citta || corsa.partenza || '-');
                     const aSintesi = corsa.tipo_servizio === 'DISPOSIZIONE'
                         ? `Disposizione ${corsa.ore || 3}h`

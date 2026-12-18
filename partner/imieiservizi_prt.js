@@ -274,7 +274,10 @@ async function avanzaStatoServizioSwipe(servizio, configStep, sliderEl, trackEl,
     const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
 
     try {
-        const coords = await rilevaPosizioneSingolaPerSwipe();
+        const isEccedenza = servizio.origine_corsa === 'ECCEDENZA';
+        const coords = isEccedenza
+            ? { lat: null, lng: null, acc: null }
+            : await rilevaPosizioneSingolaPerSwipe();
         const adessoIso = new Date().toISOString();
 
         const payloadPatch = {
@@ -306,9 +309,17 @@ async function avanzaStatoServizioSwipe(servizio, configStep, sliderEl, trackEl,
             return;
         }
 
-        if (coords.lat === null && statoPermessoGpsMieiServizi === 'granted') {
+        if (!isEccedenza && coords.lat === null && statoPermessoGpsMieiServizi === 'granted') {
             completaCoordinateStepSilenzioso(servizio.codice_prenotazione, configStep.campoLat, configStep.campoLng, configStep.campoAcc);
         }
+
+        try {
+            const userId = localStorage.getItem('driverbutler_last_user');
+            if (userId) {
+                localStorage.removeItem(`prt_cache_${userId}_cal_${dataQuery}`);
+                localStorage.removeItem(`prt_cache_${userId}_plan_${dataQuery}`);
+            }
+        } catch (e) {}
 
         const cacheMs = leggiCachePartner(`ms_${dataQuery}`);
         if (cacheMs && Array.isArray(cacheMs.servizi)) {
@@ -943,8 +954,11 @@ function renderizzaElencoMieiServizi(contenitore, serviziTotali, dataQuery) {
         };
 
         const isProprio = servizio.origine_corsa === 'PROPRIO';
+        const isEccedenza = servizio.origine_corsa === 'ECCEDENZA';
         const testoServizioComm = isProprio && servizio.committente ? `Servizio ${servizio.committente}` : '';
-        const committenteTag = testoServizioComm ? ` • ${testoServizioComm.toUpperCase()}` : '';
+        const committenteTag = testoServizioComm
+            ? ` • ${testoServizioComm.toUpperCase()}`
+            : (isEccedenza ? ' • ECCEDENZA' : '');
         const tipoServizioStr = servizio.tipo_servizio === 'TRANSFER' ? 'TRANSFER' : 'DISPOSIZIONE';
         const vetturaPulita = servizio.vettura_selezionata || '';
         const spanIntestazione = clone.querySelector('[data-bind="intestazione_unificata"]');
@@ -1104,7 +1118,7 @@ function renderizzaElencoMieiServizi(contenitore, serviziTotali, dataQuery) {
         const btnCartello = clone.querySelector('[data-bind-action="cartello"]');
         if (btnCartello) {
             const containerCartello = btnCartello.closest('.ms-container-bottone-cartello');
-            if (isProprio) {
+            if (isProprio || isEccedenza) {
                 if (containerCartello) containerCartello.classList.add('hidden');
                 else btnCartello.classList.add('hidden');
             } else {
@@ -1146,7 +1160,7 @@ function renderizzaElencoMieiServizi(contenitore, serviziTotali, dataQuery) {
             swipeLabel.textContent = configStep.etichetta;
 
             const sbloccato12Ore = servizio.stato !== 'ASSEGNATO' || isServizioSbloccato12Ore(servizio.data_partenza, servizio.ora_partenza);
-            const comandoAbilitato = permessoGpsAttivo && sbloccato12Ore;
+            const comandoAbilitato = isEccedenza ? true : (permessoGpsAttivo && sbloccato12Ore);
 
             swipeInput.disabled = !comandoAbilitato;
             swipeTrack.classList.toggle('card-dipendente-corrente', !comandoAbilitato);
@@ -1169,7 +1183,7 @@ function renderizzaElencoMieiServizi(contenitore, serviziTotali, dataQuery) {
                 swipeInput.addEventListener('mouseup', resetSlider);
             }
 
-            if (servizio.stato === 'SUL_POSTO' && noShowContainer && btnNoShow) {
+            if (!isEccedenza && servizio.stato === 'SUL_POSTO' && noShowContainer && btnNoShow) {
                 noShowContainer.classList.remove('hidden');
                 btnNoShow.disabled = !comandoAbilitato;
                 btnNoShow.onclick = function(e) {

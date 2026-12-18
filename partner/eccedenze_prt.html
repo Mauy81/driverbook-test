@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Eccedenze - DriverButler</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/intl-tel-input/17.0.19/css/intlTelInput.css">
+    <link rel="stylesheet" href="style_prt.css">
+    <link rel="manifest" href="manifest_prt.json">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <link rel="apple-touch-icon" href="../logo/icona-pwa-prt.png">
+</head>
+<body class="page-servizi-extra">
+    <div id="menu-principale"></div>
+
+    <main class="login-wrapper">
+        <div class="auth-card" id="card_eccedenze">
+            <div class="auth-header">
+                <h1>Eccedenze</h1>
+            </div>
+
+            <div class="tabs-vista-turni">
+                <button type="button" id="tab_ecc_nuovo" class="tab-voce attivo">Nuovo</button>
+                <button type="button" id="tab_ecc_attesa" class="tab-voce">In attesa (0)</button>
+                <button type="button" id="tab_ecc_prese" class="tab-voce">Prese (0)</button>
+            </div>
+
+            <div id="vista_ecc_nuovo">
+                <div class="label-nota margine-inferiore-20">* Campi obbligatori</div>
+
+                <form id="form_eccedenza">
+                    <input type="hidden" id="ecc_codice_modifica">
+
+                    <div class="form-group">
+                        <label class="label" for="ecc_tipo_servizio">Tipo di Servizio *</label>
+                        <select id="ecc_tipo_servizio" class="input" required>
+                            <option value="" disabled selected>Seleziona...</option>
+                            <option value="TRANSFER">Servizio a Tratta Diretta</option>
+                            <option value="DISPOSIZIONE">Servizio a Disposizione Oraria</option>
+                        </select>
+                    </div>
+
+                    <div id="campo_ecc_ore" class="form-group hidden">
+                        <label class="label" for="ecc_ore">Durata Disposizione *</label>
+                        <select id="ecc_ore" class="input">
+                            <option value="3">3 Ore</option>
+                            <option value="4">4 Ore</option>
+                            <option value="5">5 Ore</option>
+                            <option value="6">6 Ore</option>
+                            <option value="7">7 Ore</option>
+                            <option value="8">8 Ore</option>
+                            <option value="9">9 Ore</option>
+                            <option value="10">10 Ore</option>
+                            <option value="11">11 Ore</option>
+                            <option value="12">12 Ore</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="label" for="ecc_data_partenza">Data del Servizio *</label>
+                        <input type="date" id="ecc_data_partenza" class="input" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="label" for="ecc_ora_partenza">Ora di Partenza *</label>
+                        <input type="time" id="ecc_ora_partenza" class="input" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="label" for="ecc_partenza">Luogo di Partenza *</label>
+                        <input type="text" id="ecc_partenza" class="input" placeholder="Cerca e seleziona indirizzo, hotel, aeroporto..." required>
+                    </div>
+
+                    <div id="campo_ecc_arrivo" class="form-group">
+                        <label class="label" id="label_ecc_arrivo" for="ecc_arrivo">Luogo di Destinazione *</label>
+                        <input type="text" id="ecc_arrivo" class="input" placeholder="Cerca e seleziona indirizzo, hotel, aeroporto...">
+                    </div>
+
+                    <div id="blocco_ecc_itinerario" class="form-group hidden">
+                        <label class="label" for="ecc_itinerario_previsto">Itinerario Previsto</label>
+                        <textarea id="ecc_itinerario_previsto" class="input textarea-se" placeholder="Es: Milano Centro -> Monza -> Ritorno a Milano"></textarea>
+                    </div>
+
+                    <div class="checkbox-group">
+                        <input type="checkbox" id="ecc_chk_hub" class="checkbox-input">
+                        <label for="ecc_chk_hub" class="checkbox-label">Il servizio prevede la partenza o l'arrivo in Aeroporto, Stazione o Porto?</label>
+                    </div>
+
+                    <div id="sezione_ecc_hub" class="gruppo-dinamico hidden">
+                        <div class="form-group">
+                            <label class="label" for="ecc_info_trasporto">Numero del Volo, Treno o Nave</label>
+                            <input type="text" id="ecc_info_trasporto" class="input" placeholder="Es. AZ204 / Frecciarossa 9512">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="label" for="ecc_nome_passeggero">Nome Passeggero *</label>
+                        <input type="text" id="ecc_nome_passeggero" class="input" placeholder="Andrea" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="label" for="ecc_cognome_passeggero">Cognome Passeggero</label>
+                        <input type="text" id="ecc_cognome_passeggero" class="input" placeholder="Bianchi">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="label" for="ecc_tel_passeggero">Telefono Passeggero</label>
+                        <input type="tel" id="ecc_tel_passeggero" class="input">
+                    </div>
+
+                    <div class="checkbox-group">
+                        <input type="checkbox" id="ecc_chk_referente" class="checkbox-input">
+                        <label for="ecc_chk_referente" class="checkbox-label">La prenotazione viene effettuata da un referente? (es. Hotel, Azienda)</label>
+                    </div>
+
+                    <div id="sezione_ecc_referente" class="gruppo-dinamico hidden">
+                        <div class="form-group">
+                            <label class="label" for="ecc_nome_referente">Nome Referente</label>
+                            <input type="text" id="ecc_nome_referente" class="input" placeholder="Es. Studio Bianchi / Hotel Vista">
+                        </div>
+                        <div class="form-group">
+                            <label class="label" for="ecc_tel_referente">Telefono Referente</label>
+                            <input type="tel" id="ecc_tel_referente" class="input">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="label" for="ecc_passeggeri">Numero Passeggeri</label>
+                        <select id="ecc_passeggeri" class="input">
+                            <option value="1">1 Passeggero</option>
+                            <option value="2">2 Passeggeri</option>
+                            <option value="3">3 Passeggeri</option>
+                            <option value="4">4 Passeggeri</option>
+                            <option value="5">5 Passeggeri</option>
+                            <option value="6">6 Passeggeri</option>
+                            <option value="7">7 Passeggeri</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="label" for="ecc_bagagli_grandi">Valigie Grandi (Da Stiva)</label>
+                        <select id="ecc_bagagli_grandi" class="input">
+                            <option value="0">0 Valigie Grandi</option>
+                            <option value="1">1 Valigia Grande</option>
+                            <option value="2">2 Valigie Grandi</option>
+                            <option value="3">3 Valigie Grandi</option>
+                            <option value="4">4 Valigie Grandi</option>
+                            <option value="5">5 Valigie Grandi</option>
+                            <option value="6">6 Valigie Grandi</option>
+                            <option value="7">7 Valigie Grandi</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="label" for="ecc_bagagli_mano">Trolley (Bagaglio a Mano)</label>
+                        <select id="ecc_bagagli_mano" class="input">
+                            <option value="0">0 Trolley</option>
+                            <option value="1">1 Trolley</option>
+                            <option value="2">2 Trolley</option>
+                            <option value="3">3 Trolley</option>
+                            <option value="4">4 Trolley</option>
+                            <option value="5">5 Trolley</option>
+                            <option value="6">6 Trolley</option>
+                            <option value="7">7 Trolley</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="label" for="ecc_vettura_selezionata">Vettura Richiesta *</label>
+                        <select id="ecc_vettura_selezionata" class="input" required>
+                            <option value="" disabled selected>Seleziona...</option>
+                            <option value="CLASSE V">Mercedes Classe V</option>
+                            <option value="CLASSE E">Mercedes Classe E</option>
+                            <option value="CLASSE S">Mercedes Classe S</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="label" for="ecc_compenso_esecutore">Compenso per chi esegue (€) *</label>
+                        <input type="text" id="ecc_compenso_esecutore" class="input" inputmode="decimal" placeholder="Es. 150,00" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="label" for="ecc_modalita_pagamento">Modalità di Pagamento *</label>
+                        <select id="ecc_modalita_pagamento" class="input" required>
+                            <option value="" disabled selected>Seleziona...</option>
+                            <option value="PAGATO_CEDENTE">Pagato dal cedente</option>
+                            <option value="INCASSO_BORDO">Incasso a bordo</option>
+                        </select>
+                    </div>
+
+                    <div id="campo_ecc_incasso_bordo" class="form-group hidden">
+                        <label class="label" for="ecc_incasso_bordo">Importo da incassare a bordo (€) *</label>
+                        <input type="text" id="ecc_incasso_bordo" class="input" inputmode="decimal" placeholder="Es. 200,00">
+                        <div id="ecc_anteprima_differenza" class="label-nota hidden"></div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="label" for="ecc_termini_pagamento">Termini / Dettagli Regolamento</label>
+                        <input type="text" id="ecc_termini_pagamento" class="input" placeholder="Es. Contanti a bordo, POS, fattura 30gg...">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="label" for="ecc_note_servizio">Note e Richieste Particolari</label>
+                        <textarea id="ecc_note_servizio" class="input textarea-se" placeholder="Es: Richiesto seggiolino bimbo 15-36 kg..."></textarea>
+                    </div>
+
+                    <div class="label-nota margine-inferiore-20">Costo servizio DriverButler: 6,50 € (IVA e commissioni incluse), addebitato su carta salvata solo al momento dell'accettazione da parte di un altro partner. Non rimborsabile in caso di annullamento del cliente.</div>
+
+                    <div id="msg_stato_ecc" class="error-message msg-centrato-spaziato"></div>
+
+                    <button type="submit" id="btn_salva_ecc" class="btn">PUBBLICA ECCEDENZA</button>
+                    <div id="gruppo_bottoni_modifica_ecc" class="btn-coppia-compatta hidden">
+                        <button type="button" id="btn_annulla_modifica_ecc" class="btn">ANNULLA</button>
+                        <button type="submit" id="btn_salva_modifiche_ecc" class="btn">SALVA</button>
+                    </div>
+                </form>
+            </div>
+
+            <div id="vista_ecc_attesa" class="hidden">
+                <div id="lista_eccedenze_attesa" class="sezione-vetture"></div>
+            </div>
+
+            <div id="vista_ecc_prese" class="hidden">
+                <div id="lista_eccedenze_prese" class="sezione-vetture"></div>
+            </div>
+
+            <template id="template_eccedenza_card">
+                <div class="card-bacheca-minimal">
+                    <div class="bacheca-header-touch" data-bind-action="toggle">
+                        <div class="bacheca-info-sintesi">
+                            <div class="bacheca-riga-intestazione">
+                                <div class="bacheca-dati-servizio">
+                                    <span class="bacheca-data-evidenziata" data-bind="intestazione_unificata"></span>
+                                </div>
+                                <div class="bacheca-prezzo-sintesi">
+                                    <span class="cal-badge-stato cal-stato-da-assegnare" data-bind="badge_stato"></span>
+                                </div>
+                            </div>
+                            <div class="calendario-riga-indirizzo">
+                                <span class="bacheca-label-indirizzo">DA:</span> <span class="bacheca-valore-indirizzo" data-bind="partenza_sintesi"></span>
+                            </div>
+                            <div class="calendario-riga-indirizzo hidden" data-bind-container="arrivo_sintesi_riga">
+                                <span class="bacheca-label-indirizzo">A:</span> <span class="bacheca-valore-indirizzo" data-bind="arrivo_sintesi"></span>
+                            </div>
+                            <div class="calendario-riga-indirizzo">
+                                <span class="bacheca-label-indirizzo">PAX:</span> <span class="bacheca-valore-indirizzo" data-bind="pax_sintesi"></span>
+                            </div>
+                        </div>
+                        <svg class="icona-tendina-mini" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                    </div>
+
+                    <div class="bacheca-body-dettaglio">
+                        <div class="checkout-style-block margine-bacheca-dettaglio hidden" data-bind-container="esecutore_block">
+                            <div class="bacheca-sezione-titolo">PARTNER ESECUTORE</div>
+                            <div class="checkout-style-row">
+                                <span class="checkout-style-label">Azienda</span>
+                                <span class="checkout-style-value" data-bind="esecutore_ragione_sociale"></span>
+                            </div>
+                            <div class="checkout-style-row">
+                                <span class="checkout-style-label">Referente</span>
+                                <span class="checkout-style-value" data-bind="esecutore_referente"></span>
+                            </div>
+                            <div class="checkout-style-row">
+                                <span class="checkout-style-label">Telefono</span>
+                                <span class="checkout-style-value" data-bind="esecutore_telefono"></span>
+                            </div>
+                            <div class="checkout-style-row">
+                                <span class="checkout-style-label">Email</span>
+                                <span class="checkout-style-value" data-bind="esecutore_email"></span>
+                            </div>
+                        </div>
+
+                        <div class="checkout-style-block margine-bacheca-dettaglio">
+                            <div class="bacheca-sezione-titolo">PASSEGGERO</div>
+                            <div class="checkout-style-row">
+                                <span class="checkout-style-label">Nome e Cognome</span>
+                                <span class="checkout-style-value" data-bind="nome_passeggero"></span>
+                            </div>
+                            <div class="checkout-style-row">
+                                <span class="checkout-style-label">Telefono Passeggero</span>
+                                <span class="checkout-style-value" data-bind="tel_passeggero"></span>
+                            </div>
+                        </div>
+
+                        <div class="checkout-style-block hidden" data-bind-container="referente_block">
+                            <div class="bacheca-sezione-titolo">REFERENTE PRENOTAZIONE</div>
+                            <div class="checkout-style-row">
+                                <span class="checkout-style-label">Nome Azienda / Referente</span>
+                                <span class="checkout-style-value" data-bind="nome_referente"></span>
+                            </div>
+                            <div class="checkout-style-row">
+                                <span class="checkout-style-label">Telefono Referente</span>
+                                <span class="checkout-style-value" data-bind="tel_referente"></span>
+                            </div>
+                        </div>
+
+                        <div class="checkout-style-block">
+                            <div class="bacheca-sezione-titolo">DETTAGLI SERVIZIO</div>
+                            <div class="checkout-style-row">
+                                <span class="checkout-style-label">Tipologia Servizio</span>
+                                <span class="checkout-style-value" data-bind="tipo_servizio_full"></span>
+                            </div>
+                            <div class="checkout-style-row hidden" data-bind-container="durata_block">
+                                <span class="checkout-style-label">Durata Disposizione</span>
+                                <span class="checkout-style-value" data-bind="durata"></span>
+                            </div>
+                            <div class="checkout-style-row">
+                                <span class="checkout-style-label">Vettura Richiesta</span>
+                                <span class="checkout-style-value" data-bind="vettura_full"></span>
+                            </div>
+                            <div class="checkout-style-row">
+                                <span class="checkout-style-label">Data e Ora Partenza</span>
+                                <span class="checkout-style-value" data-bind="data_ora_dettaglio"></span>
+                            </div>
+                        </div>
+
+                        <div class="checkout-style-block">
+                            <div class="bacheca-sezione-titolo">ITINERARIO</div>
+                            <div class="checkout-style-row">
+                                <span class="checkout-style-label">Luogo di Partenza</span>
+                                <span class="checkout-style-value" data-bind="partenza_full"></span>
+                            </div>
+                            <div class="checkout-style-row hidden" data-bind-container="arrivo_full_block">
+                                <span class="checkout-style-label">Luogo di Destinazione</span>
+                                <span class="checkout-style-value" data-bind="arrivo_full"></span>
+                            </div>
+                            <div class="checkout-style-row hidden" data-bind-container="itinerario_previsto_block">
+                                <span class="checkout-style-label">Itinerario Previsto</span>
+                                <span class="checkout-style-value" data-bind="itinerario_previsto"></span>
+                            </div>
+                        </div>
+
+                        <div class="checkout-style-block hidden" data-bind-container="hub_block">
+                            <div class="bacheca-sezione-titolo">MONITORAGGIO</div>
+                            <div class="checkout-style-row">
+                                <span class="checkout-style-label">Volo / Treno / Nave</span>
+                                <span class="checkout-style-value" data-bind="info_trasporto"></span>
+                            </div>
+                        </div>
+
+                        <div class="checkout-style-block">
+                            <div class="bacheca-sezione-titolo">LOGISTICA E NOTE</div>
+                            <div class="checkout-style-row">
+                                <span class="checkout-style-label">Passeggeri e Bagagli</span>
+                                <span class="checkout-style-value"><span data-bind="pax"></span><br><span data-bind="grandi"></span><br><span data-bind="mano"></span> Trolley</span>
+                            </div>
+                            <div class="checkout-style-row">
+                                <span class="checkout-style-label">Note e Richieste Particolari</span>
+                                <span class="checkout-style-value" data-bind="note_servizio"></span>
+                            </div>
+                        </div>
+
+                        <div class="checkout-style-block">
+                            <div class="bacheca-sezione-titolo">DETTAGLI ECONOMICI</div>
+                            <div class="checkout-style-row">
+                                <span class="checkout-style-label">Modalità di Pagamento</span>
+                                <span class="checkout-style-value" data-bind="modalita_pagamento_val"></span>
+                            </div>
+                            <div class="checkout-style-row hidden" data-bind-container="incasso_bordo_row">
+                                <span class="checkout-style-label">Importo da incassare a bordo</span>
+                                <span class="checkout-style-value" data-bind="incasso_bordo_val"></span>
+                            </div>
+                            <div class="checkout-style-row">
+                                <span class="checkout-style-label">Compenso per chi esegue</span>
+                                <span class="checkout-style-value bacheca-valore-prezzo" data-bind="compenso_esecutore_val"></span>
+                            </div>
+                            <div class="checkout-style-row hidden" data-bind-container="differenza_cedente_row">
+                                <span class="checkout-style-label">Differenza da girare al cedente</span>
+                                <span class="checkout-style-value" data-bind="differenza_cedente_val"></span>
+                            </div>
+                            <div class="checkout-style-row hidden" data-bind-container="termini_pagamento_row">
+                                <span class="checkout-style-label">Termini / Dettagli Regolamento</span>
+                                <span class="checkout-style-value" data-bind="termini_pagamento_val"></span>
+                            </div>
+                            <div class="checkout-style-row hidden" data-bind-container="fee_row">
+                                <span class="checkout-style-label">Costo Servizio DriverButler</span>
+                                <span class="checkout-style-value" data-bind="fee_val"></span>
+                            </div>
+                        </div>
+
+                        <div class="checkout-style-block">
+                            <div class="checkout-style-row bacheca-riga-codice">
+                                <span class="checkout-style-label">CODICE SERVIZIO:</span>
+                                <span class="checkout-style-value bacheca-valore-codice" data-bind="codice_prenotazione_dettaglio"></span>
+                            </div>
+                        </div>
+
+                        <div class="btn-coppia-compatta hidden" data-bind-container="azioni_attesa_block">
+                            <button type="button" class="btn" data-bind-action="modifica">MODIFICA</button>
+                            <button type="button" class="btn" data-bind-action="elimina">ELIMINA</button>
+                        </div>
+                    </div>
+                </div>
+            </template>
+        </div>
+    </main>
+
+    <div id="modale_conferma_elimina_ecc" class="modale-overlay hidden">
+        <div class="modale-box">
+            <h3 class="modale-titolo">Elimina Eccedenza</h3>
+            <p class="modale-testo">Vuoi davvero eliminare questa eccedenza? Verrà rimossa dalla Bacheca e non ti verrà addebitato nulla.</p>
+            <div class="modale-bottoni-container">
+                <button type="button" id="btn_elimina_ecc_no" class="btn-modale-bianco">NO</button>
+                <button type="button" id="btn_elimina_ecc_si" class="btn-modale-bianco">SI</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/intl-tel-input/17.0.19/js/intlTelInput.min.js"></script>
+    <script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyDYtn-SaUnB4JjkC9fKYEGBKfUDRxiVRMM&libraries=places"></script>
+    <script src="script_prt.js"></script>
+    <script src="eccedenze_prt.js"></script>
+</body>
+</html>

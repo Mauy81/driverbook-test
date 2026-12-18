@@ -210,6 +210,10 @@ document.addEventListener("DOMContentLoaded", function() {
         inizializzaServiziExtra();
     }
 
+    if (document.getElementById('card_eccedenze')) {
+        inizializzaEccedenze();
+    }
+
     if (document.getElementById('card_turni')) {
         inizializzaTurni();
     }
@@ -2482,7 +2486,7 @@ function mostraSchermataFeedback(tipo, containerId, htmlTitolo, htmlMessaggio, h
 }
 
 window.applicaBozze = function() {
-    const blacklistPagineAutosave = ['login_prt.html', 'pwreset_prt.html', 'index.html', 'dipendenti_prt.html', 'flotta_prt.html', 'turni_prt.html', 'bacheca_prt.html', 'calendario_prt.html', 'planning_prt.html', 'serviziextra_prt.html', 'imieiservizi_prt.html'];
+    const blacklistPagineAutosave = ['login_prt.html', 'pwreset_prt.html', 'index.html', 'dipendenti_prt.html', 'flotta_prt.html', 'turni_prt.html', 'bacheca_prt.html', 'calendario_prt.html', 'planning_prt.html', 'serviziextra_prt.html', 'eccedenze_prt.html', 'imieiservizi_prt.html'];
     const paginaAutosave = (window.location.pathname.split('/').pop() || 'index.html').split('?')[0].split('#')[0];
     const prefix = 'prt_';
 
@@ -2518,7 +2522,7 @@ window.applicaBozze = function() {
 };
 
 document.addEventListener("DOMContentLoaded", function() {
-    const blacklistPagineAutosave = ['login_prt.html', 'pwreset_prt.html', 'index.html', 'dipendenti_prt.html', 'flotta_prt.html', 'turni_prt.html', 'bacheca_prt.html', 'calendario_prt.html', 'planning_prt.html', 'serviziextra_prt.html', 'imieiservizi_prt.html'];
+    const blacklistPagineAutosave = ['login_prt.html', 'pwreset_prt.html', 'index.html', 'dipendenti_prt.html', 'flotta_prt.html', 'turni_prt.html', 'bacheca_prt.html', 'calendario_prt.html', 'planning_prt.html', 'serviziextra_prt.html', 'eccedenze_prt.html', 'imieiservizi_prt.html'];
     const paginaAutosave = (window.location.pathname.split('/').pop() || 'index.html').split('?')[0].split('#')[0];
     const prefix = 'prt_';
 
@@ -3153,6 +3157,8 @@ async function avviaConnessioneRealtime(token) {
                     caricaDatiPlanning(true, true);
                 } else if (document.getElementById('card_servizi_extra')) {
                     caricaServiziExtra(true);
+                } else if (document.getElementById('card_eccedenze')) {
+                    caricaEccedenze(true);
                 } else if (document.getElementById('card_turni')) {
                     caricaDatiTurniDb(true);
                 } else if (document.getElementById('card_miei_servizi')) {
@@ -3283,6 +3289,8 @@ document.addEventListener('visibilitychange', async () => {
                 caricaDatiPlanning(true, true);
             } else if (document.getElementById('card_servizi_extra')) {
                 caricaServiziExtra(true);
+            } else if (document.getElementById('card_eccedenze')) {
+                caricaEccedenze(true);
             } else if (document.getElementById('card_turni')) {
                 caricaDatiTurniDb(true);
             } else if (document.getElementById('card_miei_servizi')) {
@@ -3760,6 +3768,7 @@ function inizializzaMenuPartner() {
                 <a id="link_menu_calendario" class="menu-item">Calendario Servizi</a>
                 <a id="link_menu_planning" class="menu-item">Planning Giornaliero</a>
                 <a id="link_menu_servizi_extra" class="menu-item">Servizi Extra</a>
+                <a id="link_menu_eccedenze" class="menu-item">Eccedenze</a>
                 <a id="link_menu_turni" class="menu-item">Gestione Turni</a>
                 <a id="link_menu_dipendenti" class="menu-item">Gestione Dipendenti</a>
                 <a id="link_menu_flotta" class="menu-item">Gestione Flotta</a>
@@ -3784,6 +3793,7 @@ function inizializzaMenuPartner() {
         'link_menu_calendario': 'calendario_prt.html',
         'link_menu_planning': 'planning_prt.html',
         'link_menu_servizi_extra': 'serviziextra_prt.html',
+        'link_menu_eccedenze': 'eccedenze_prt.html',
         'link_menu_turni': 'turni_prt.html',
         'link_menu_dipendenti': 'dipendenti_prt.html',
         'link_menu_flotta': 'flotta_prt.html',

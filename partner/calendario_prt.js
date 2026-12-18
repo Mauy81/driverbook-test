@@ -97,7 +97,47 @@ function aggiornaUISelezioneData() {
     aggiornaContatoreBachecaPerData(dataIso, 'badge_cal_bacheca_data');
 }
 
-function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDisponibili, dataQuery, token, chiaveAnon, mappaStoricoConducenti = {}, veicoliFlotta = [], statiTurniGiorno = {}) {
+function apriModaleContattoCedenteCal(telefono) {
+    const telPulito = String(telefono || '').replace(/\s+/g, '');
+    const waNumero = telPulito.replace(/[^0-9]/g, '');
+
+    let overlay = document.getElementById('modale_contatto_cedente_cal');
+    if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'modale_contatto_cedente_cal';
+        overlay.className = 'modale-overlay';
+        document.body.appendChild(overlay);
+    }
+
+    overlay.innerHTML = `
+        <div class="modale-box">
+            <h3 class="modale-titolo">Contatta Partner Cedente</h3>
+            <p class="modale-testo">Scegli come vuoi contattare il numero:</p>
+            <div class="modale-bottoni-container">
+                <a href="tel:${telPulito}" id="btn_chiama_ced_cal" class="btn-modale-bianco btn-modale-link">Chiama</a>
+                <a href="https://wa.me/${waNumero}" target="_blank" rel="noopener noreferrer" id="btn_wa_ced_cal" class="btn-modale-bianco btn-modale-link">WhatsApp</a>
+            </div>
+        </div>
+    `;
+
+    overlay.classList.remove('hidden');
+
+    overlay.onclick = function(e) {
+        if (e.target === overlay) {
+            overlay.classList.add('hidden');
+        }
+    };
+
+    document.getElementById('btn_chiama_ced_cal').onclick = function() {
+        overlay.classList.add('hidden');
+    };
+
+    document.getElementById('btn_wa_ced_cal').onclick = function() {
+        overlay.classList.add('hidden');
+    };
+}
+
+function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDisponibili, dataQuery, token, chiaveAnon, mappaStoricoConducenti = {}, veicoliFlotta = [], statiTurniGiorno = {}, mappaContattiEcc = {}) {
     const listaTotali = Array.isArray(serviziTotali) ? serviziTotali : [];
     const listaVeicoli = Array.isArray(veicoliFlotta) ? veicoliFlotta : [];
     const serviziAttivi = listaTotali.filter(s => !['COMPLETATO', 'NO_SHOW', 'ANNULLATO'].includes(s.stato));
@@ -130,21 +170,21 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
             btnCalAttivi.onclick = function() {
                 this.blur();
                 schedaCalendarioAttiva = 'attivi';
-                renderizzaElencoCalendario(contenitore, listaTotali, conducentiDisponibili, dataQuery, token, chiaveAnon, mappaStoricoConducenti, listaVeicoli, statiTurniGiorno);
+                renderizzaElencoCalendario(contenitore, listaTotali, conducentiDisponibili, dataQuery, token, chiaveAnon, mappaStoricoConducenti, listaVeicoli, statiTurniGiorno, mappaContattiEcc);
             };
         }
         if (btnCalCompletati) {
             btnCalCompletati.onclick = function() {
                 this.blur();
                 schedaCalendarioAttiva = 'completati';
-                renderizzaElencoCalendario(contenitore, listaTotali, conducentiDisponibili, dataQuery, token, chiaveAnon, mappaStoricoConducenti, listaVeicoli, statiTurniGiorno);
+                renderizzaElencoCalendario(contenitore, listaTotali, conducentiDisponibili, dataQuery, token, chiaveAnon, mappaStoricoConducenti, listaVeicoli, statiTurniGiorno, mappaContattiEcc);
             };
         }
         if (btnCalAnnullati) {
             btnCalAnnullati.onclick = function() {
                 this.blur();
                 schedaCalendarioAttiva = 'annullati';
-                renderizzaElencoCalendario(contenitore, listaTotali, conducentiDisponibili, dataQuery, token, chiaveAnon, mappaStoricoConducenti, listaVeicoli, statiTurniGiorno);
+                renderizzaElencoCalendario(contenitore, listaTotali, conducentiDisponibili, dataQuery, token, chiaveAnon, mappaStoricoConducenti, listaVeicoli, statiTurniGiorno, mappaContattiEcc);
             };
         }
     }
@@ -245,7 +285,10 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
         };
 
         const isProprio = servizio.origine_corsa === 'PROPRIO';
-        const committenteTag = isProprio && servizio.committente ? ` • ${servizio.committente.toUpperCase()}` : '';
+        const isEccedenza = servizio.origine_corsa === 'ECCEDENZA';
+        const committenteTag = isProprio && servizio.committente
+            ? ` • ${servizio.committente.toUpperCase()}`
+            : (isEccedenza ? ' • ECCEDENZA' : '');
         const tipoServizioStr = servizio.tipo_servizio === 'TRANSFER' ? 'TRANSFER' : 'DISPOSIZIONE';
         const vetturaPulita = servizio.vettura_selezionata || '';
         const spanIntestazione = clone.querySelector('[data-bind="intestazione_unificata"]');
@@ -288,6 +331,40 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
             const elComm = clone.querySelector('[data-bind="committente_cal"]');
             if (bloccoComm) bloccoComm.classList.remove('hidden');
             if (elComm) elComm.textContent = servizio.committente;
+        }
+
+        if (isEccedenza) {
+            const contattoCed = mappaContattiEcc ? mappaContattiEcc[servizio.codice_prenotazione] : null;
+            if (contattoCed) {
+                const bloccoCed = clone.querySelector('[data-bind-container="cedente_ecc_block"]');
+                if (bloccoCed) bloccoCed.classList.remove('hidden');
+                clone.querySelector('[data-bind="cedente_ragione_sociale"]').textContent = contattoCed.ragione_sociale || '-';
+                clone.querySelector('[data-bind="cedente_referente"]').textContent = contattoCed.nome_referente || '-';
+
+                const spanTelCed = clone.querySelector('[data-bind="cedente_telefono"]');
+                if (contattoCed.telefono) {
+                    spanTelCed.textContent = contattoCed.telefono;
+                    spanTelCed.classList.add('link-navigatore');
+                    spanTelCed.onclick = function(e) {
+                        e.stopPropagation();
+                        apriModaleContattoCedenteCal(contattoCed.telefono);
+                    };
+                } else {
+                    spanTelCed.textContent = '-';
+                }
+
+                const spanEmailCed = clone.querySelector('[data-bind="cedente_email"]');
+                if (contattoCed.email) {
+                    spanEmailCed.textContent = contattoCed.email;
+                    spanEmailCed.classList.add('link-navigatore');
+                    spanEmailCed.onclick = function(e) {
+                        e.stopPropagation();
+                        window.location.href = `mailto:${contattoCed.email}`;
+                    };
+                } else {
+                    spanEmailCed.textContent = '-';
+                }
+            }
         }
 
         const nomeCompletoPaxCal = `${servizio.nome_passeggero || ''} ${servizio.cognome_passeggero || ''}`.trim();
@@ -442,7 +519,32 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
                 if (elAddNsCal) elAddNsCal.textContent = `100% (su ${importoFormattato} €)`;
             }
             const rowPrezzo = clone.querySelector('[data-bind-container="prezzo_dettaglio_row"]');
-            if (isProprio && !haPrezzo) {
+            if (isEccedenza) {
+                const bloccoEco = clone.querySelector('[data-bind-container="ecc_economico_block"]');
+                if (bloccoEco) bloccoEco.classList.remove('hidden');
+                const isIncassoBordo = servizio.ecc_modalita_pagamento === 'INCASSO_BORDO';
+                clone.querySelector('[data-bind="ecc_cal_modalita"]').textContent = isIncassoBordo ? 'Incasso a bordo' : 'Pagato dal cedente';
+                clone.querySelector('[data-bind="ecc_cal_compenso"]').textContent = `${importoFormattato} €`;
+
+                if (isIncassoBordo && servizio.ecc_incasso_bordo !== null && servizio.ecc_incasso_bordo !== undefined) {
+                    const incassoNum = Number(servizio.ecc_incasso_bordo);
+                    const compensoNum = Number(servizio.prezzo_totale || 0);
+                    const diffNum = Math.round((incassoNum - compensoNum) * 100) / 100;
+
+                    clone.querySelector('[data-bind-container="ecc_cal_incasso_row"]').classList.remove('hidden');
+                    clone.querySelector('[data-bind="ecc_cal_incasso"]').textContent = `${incassoNum.toFixed(2).replace('.', ',')} €`;
+
+                    clone.querySelector('[data-bind-container="ecc_cal_differenza_row"]').classList.remove('hidden');
+                    clone.querySelector('[data-bind="ecc_cal_differenza"]').textContent = `${diffNum.toFixed(2).replace('.', ',')} €`;
+                }
+
+                if (servizio.ecc_termini_pagamento) {
+                    clone.querySelector('[data-bind-container="ecc_cal_termini_row"]').classList.remove('hidden');
+                    clone.querySelector('[data-bind="ecc_cal_termini"]').textContent = servizio.ecc_termini_pagamento;
+                }
+
+                if (rowPrezzo) rowPrezzo.classList.add('hidden');
+            } else if (isProprio && !haPrezzo) {
                 if (rowPrezzo) rowPrezzo.classList.add('hidden');
             } else {
                 clone.querySelector('[data-bind="prezzo_dettaglio"]').textContent = `${importoFormattato} €`;
@@ -502,7 +604,8 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
                         conducenti: conducentiDisponibili,
                         storico: mappaStoricoConducenti,
                         veicoli: listaVeicoli,
-                        statiTurni: statiTurniGiorno
+                        statiTurni: statiTurniGiorno,
+                        contattiEcc: mappaContattiEcc
                     });
                 } catch (e) {
                     inputOraFine.value = getOraFineServizio(servizio);
@@ -733,9 +836,10 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
                         conducenti: conducentiDisponibili,
                         storico: mappaStoricoConducenti,
                         veicoli: listaVeicoli,
-                        statiTurni: statiTurniGiorno
+                        statiTurni: statiTurniGiorno,
+                        contattiEcc: mappaContattiEcc
                     });
-                    renderizzaElencoCalendario(contenitore, listaTotali, conducentiDisponibili, dataQuery, token, chiaveAnon, mappaStoricoConducenti, listaVeicoli, statiTurniGiorno);
+                    renderizzaElencoCalendario(contenitore, listaTotali, conducentiDisponibili, dataQuery, token, chiaveAnon, mappaStoricoConducenti, listaVeicoli, statiTurniGiorno, mappaContattiEcc);
                 } catch (err) {
                     selectVeicolo.value = prevTarga;
                     selectAutista.value = prevAutista;
@@ -832,9 +936,10 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
                         conducenti: conducentiDisponibili,
                         storico: mappaStoricoConducenti,
                         veicoli: listaVeicoli,
-                        statiTurni: statiTurniGiorno
+                        statiTurni: statiTurniGiorno,
+                        contattiEcc: mappaContattiEcc
                     });
-                    renderizzaElencoCalendario(contenitore, listaTotali, conducentiDisponibili, dataQuery, token, chiaveAnon, mappaStoricoConducenti, listaVeicoli, statiTurniGiorno);
+                    renderizzaElencoCalendario(contenitore, listaTotali, conducentiDisponibili, dataQuery, token, chiaveAnon, mappaStoricoConducenti, listaVeicoli, statiTurniGiorno, mappaContattiEcc);
                 } catch (err) {
                     selectVeicolo.value = prevTarga;
                     selectAutista.value = prevAutista;
@@ -932,7 +1037,7 @@ async function caricaServiziCalendario(silenzioso = false) {
     const cacheCal = leggiCachePartner(`cal_${dataQuery}`);
     if (!silenzioso) {
         if (cacheCal && Array.isArray(cacheCal.servizi)) {
-            renderizzaElencoCalendario(contenitore, cacheCal.servizi, cacheCal.conducenti || [], dataQuery, localStorage.getItem('driverbutler_auth_token'), chiaveAnon, cacheCal.storico || {}, cacheCal.veicoli || [], cacheCal.statiTurni || {});
+            renderizzaElencoCalendario(contenitore, cacheCal.servizi, cacheCal.conducenti || [], dataQuery, localStorage.getItem('driverbutler_auth_token'), chiaveAnon, cacheCal.storico || {}, cacheCal.veicoli || [], cacheCal.statiTurni || {}, cacheCal.contattiEcc || {});
         } else {
             const boxFiltroCal = document.getElementById('box_filtro_calendario');
             if (boxFiltroCal) boxFiltroCal.classList.add('hidden');
@@ -1020,17 +1125,43 @@ async function caricaServiziCalendario(silenzioso = false) {
             mappaStoricoConducenti[p.codice_partner] = `${p.cognome || ''} ${p.nome || ''}`.trim() || p.codice_partner;
         }
 
+        const codiciEccCal = (servizi || [])
+            .filter(s => s.origine_corsa === 'ECCEDENZA' && s.codice_prenotazione)
+            .map(s => s.codice_prenotazione);
+
+        let mappaContattiEcc = {};
+        if (codiciEccCal.length > 0) {
+            const contattiEccRes = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/rpc/get_contatti_eccedenze", {
+                method: "POST",
+                headers: {
+                    "apikey": chiaveAnon,
+                    "Authorization": "Bearer " + token,
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ p_codici: codiciEccCal })
+            });
+            if (contattiEccRes.ok) {
+                const rowsContattiEcc = await contattiEccRes.json();
+                (rowsContattiEcc || []).forEach(c => {
+                    if (c && c.codice_prenotazione) {
+                        mappaContattiEcc[c.codice_prenotazione] = c;
+                    }
+                });
+            }
+        }
+
         const nuovoPayloadCal = {
             servizi: servizi,
             conducenti: conducentiDisponibili,
             storico: mappaStoricoConducenti,
             veicoli: veicoliFlotta,
-            statiTurni: statiTurniGiorno
+            statiTurni: statiTurniGiorno,
+            contattiEcc: mappaContattiEcc
         };
 
         if (JSON.stringify(nuovoPayloadCal) !== JSON.stringify(cacheCal)) {
             salvaCachePartner(`cal_${dataQuery}`, nuovoPayloadCal);
-            renderizzaElencoCalendario(contenitore, servizi, conducentiDisponibili, dataQuery, token, chiaveAnon, mappaStoricoConducenti, veicoliFlotta, statiTurniGiorno);
+            renderizzaElencoCalendario(contenitore, servizi, conducentiDisponibili, dataQuery, token, chiaveAnon, mappaStoricoConducenti, veicoliFlotta, statiTurniGiorno, mappaContattiEcc);
         }
         
     } catch (errore) {

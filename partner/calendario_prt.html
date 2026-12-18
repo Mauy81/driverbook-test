@@ -69,6 +69,26 @@
                             </div>
                         </div>
 
+                        <div class="checkout-style-block margine-bacheca-dettaglio hidden" data-bind-container="cedente_ecc_block">
+                            <div class="bacheca-sezione-titolo">PARTNER CEDENTE</div>
+                            <div class="checkout-style-row">
+                                <span class="checkout-style-label">Azienda</span>
+                                <span class="checkout-style-value" data-bind="cedente_ragione_sociale"></span>
+                            </div>
+                            <div class="checkout-style-row">
+                                <span class="checkout-style-label">Referente</span>
+                                <span class="checkout-style-value" data-bind="cedente_referente"></span>
+                            </div>
+                            <div class="checkout-style-row">
+                                <span class="checkout-style-label">Telefono</span>
+                                <span class="checkout-style-value" data-bind="cedente_telefono"></span>
+                            </div>
+                            <div class="checkout-style-row">
+                                <span class="checkout-style-label">Email</span>
+                                <span class="checkout-style-value" data-bind="cedente_email"></span>
+                            </div>
+                        </div>
+
                         <div class="checkout-style-block margine-bacheca-dettaglio">
                             <div class="bacheca-sezione-titolo">PASSEGGERO</div>
                             <div class="checkout-style-row">
@@ -204,6 +224,30 @@
                             <div class="checkout-style-row">
                                 <span class="checkout-style-label">Addebito Applicato</span>
                                 <span class="checkout-style-value" data-bind="addebito_noshow_cal"></span>
+                            </div>
+                        </div>
+
+                        <div class="checkout-style-block hidden" data-bind-container="ecc_economico_block">
+                            <div class="bacheca-sezione-titolo">DETTAGLI ECONOMICI</div>
+                            <div class="checkout-style-row">
+                                <span class="checkout-style-label">Modalità di Pagamento</span>
+                                <span class="checkout-style-value" data-bind="ecc_cal_modalita"></span>
+                            </div>
+                            <div class="checkout-style-row hidden" data-bind-container="ecc_cal_incasso_row">
+                                <span class="checkout-style-label">Importo da incassare a bordo</span>
+                                <span class="checkout-style-value" data-bind="ecc_cal_incasso"></span>
+                            </div>
+                            <div class="checkout-style-row">
+                                <span class="checkout-style-label">Compenso per chi esegue</span>
+                                <span class="checkout-style-value bacheca-valore-prezzo" data-bind="ecc_cal_compenso"></span>
+                            </div>
+                            <div class="checkout-style-row hidden" data-bind-container="ecc_cal_differenza_row">
+                                <span class="checkout-style-label">Differenza da girare al cedente</span>
+                                <span class="checkout-style-value" data-bind="ecc_cal_differenza"></span>
+                            </div>
+                            <div class="checkout-style-row hidden" data-bind-container="ecc_cal_termini_row">
+                                <span class="checkout-style-label">Termini / Dettagli Regolamento</span>
+                                <span class="checkout-style-value" data-bind="ecc_cal_termini"></span>
                             </div>
                         </div>
 

@@ -10,6 +10,8 @@ const urlsToCache = [
     './flotta_prt.js',
     './imieiservizi_prt.js',
     './planning_prt.js',
+    './serviziextra_prt.js',
+    './eccedenze_prt.js',
     './turni_prt.js',
     './valutazioni_prt.js',
     '../logo/icona-pwa-prt.png',
@@ -165,6 +167,21 @@ self.addEventListener('push', event => {
                     tag: 'driverbutler-valutazioni',
                     renotify: true,
                     vibrate: [200, 100, 200]
+                });
+                return;
+            }
+
+            if (payloadDati.tipo === 'ECCEDENZA_AGGIORNAMENTO') {
+                await self.registration.showNotification(payloadDati.title || "Aggiornamento Eccedenza", {
+                    body: payloadDati.body || "Controlla la sezione Eccedenze per i dettagli.",
+                    icon: '../logo/icona-pwa-prt.png',
+                    badge: '../logo/badge-bianco.png',
+                    data: {
+                        url: urlDestinazione
+                    },
+                    tag: payloadDati.tag || ('driverbutler-eccedenza-' + Date.now()),
+                    renotify: false,
+                    silent: true
                 });
                 return;
             }

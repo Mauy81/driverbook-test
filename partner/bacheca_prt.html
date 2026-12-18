@@ -61,6 +61,7 @@
                                 <div class="bacheca-dati-servizio">
                                     <span class="bacheca-data-evidenziata" data-bind="data_ora"></span>
                                     <span data-bind="tipo_vettura"></span>
+                                    <span class="badge-nuova-bacheca hidden" data-bind="badge_eccedenza">ECCEDENZA</span>
                                 </div>
                                 <div class="bacheca-prezzo-sintesi" data-bind="prezzo"></div>
                             </div>
@@ -75,7 +76,23 @@
                     </div>
 
                     <div class="bacheca-body-dettaglio">
-                        <div class="checkout-style-block margine-bacheca-dettaglio">
+                        <div class="checkout-style-block margine-bacheca-dettaglio hidden" data-bind-container="eccedenza_info_block">
+                            <div class="bacheca-sezione-titolo">ECCEDENZA PARTNER</div>
+                            <div class="checkout-style-row">
+                                <span class="checkout-style-label">Modalità di Pagamento</span>
+                                <span class="checkout-style-value" data-bind="ecc_modalita_pagamento"></span>
+                            </div>
+                            <div class="checkout-style-row hidden" data-bind-container="ecc_termini_block">
+                                <span class="checkout-style-label">Termini / Dettagli Regolamento</span>
+                                <span class="checkout-style-value" data-bind="ecc_termini_pagamento"></span>
+                            </div>
+                            <div class="checkout-style-row">
+                                <span class="checkout-style-label">Nota</span>
+                                <span class="checkout-style-value testo-nota-grigia">Regolamento diretto tra partner (nessuno split Stripe). Contatti del cedente, dati passeggero ed eventuale importo da incassare a bordo saranno visibili dopo l'accettazione.</span>
+                            </div>
+                        </div>
+
+                        <div class="checkout-style-block margine-bacheca-dettaglio" data-bind-container="passeggero_block">
                             <div class="bacheca-sezione-titolo">PASSEGGERO</div>
                             <div class="checkout-style-row">
                                 <span class="checkout-style-label">Nome e Cognome</span>

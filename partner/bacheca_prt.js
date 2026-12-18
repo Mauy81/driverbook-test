@@ -258,7 +258,13 @@ function popolaUIBacheca(richiesteFiltrate, ultimoAccessoMs, verificaSnapshot = 
             p: v.prezzo_totale,
             v: v.vettura_selezionata,
             u: isCorsaInScadenza(v),
-            sa: v.scadenza_attesa || null
+            sa: v.scadenza_attesa || null,
+            orig: v.origine_corsa || 'DRIVERBUTLER',
+            mp: v.ecc_modalita_pagamento || null,
+            tp: v.ecc_termini_pagamento || null,
+            pt: v.partenza || null,
+            ar: v.arrivo || null,
+            nt: v.note_servizio || null
         }))
     });
 
@@ -414,36 +420,57 @@ function popolaUIBacheca(richiesteFiltrate, ultimoAccessoMs, verificaSnapshot = 
             spanDataOra.classList.add('bacheca-data-scadenza');
         }
 
-        clone.querySelector('[data-bind="prezzo"]').textContent = `${viaggio.prezzo_totale.toFixed(2).replace('.', ',')} €`;
+        const isEccedenza = viaggio.origine_corsa === 'ECCEDENZA';
+        const prezzoNum = Number(viaggio.prezzo_totale || 0);
+        const badgeEcc = clone.querySelector('[data-bind="badge_eccedenza"]');
+        if (badgeEcc && isEccedenza) {
+            badgeEcc.classList.remove('hidden');
+        }
+
+        clone.querySelector('[data-bind="prezzo"]').textContent = `${prezzoNum.toFixed(2).replace('.', ',')} €`;
         clone.querySelector('[data-bind="tipo_vettura"]').textContent = `${tipoServizioLeggibile} - ${vetturaPulita}`;
 
         let stringaPartenza = (viaggio.partenza_citta && viaggio.partenza_via) ? `${viaggio.partenza_citta}, ${viaggio.partenza_via}` : viaggio.partenza;
         clone.querySelector('[data-bind="partenza_sintesi"]').textContent = stringaPartenza;
         
-        if (viaggio.tipo_servizio === 'TRANSFER') {
+        if (viaggio.tipo_servizio === 'TRANSFER' || viaggio.arrivo) {
             let stringaArrivo = (viaggio.arrivo_citta && viaggio.arrivo_via) ? `${viaggio.arrivo_citta}, ${viaggio.arrivo_via}` : (viaggio.arrivo || '-');
             clone.querySelector('[data-bind="arrivo_sintesi"]').textContent = stringaArrivo;
             clone.querySelector('[data-bind-container="arrivo_sintesi_riga"]').classList.remove('hidden');
         }
 
-        const nomeCompletoPax = `${viaggio.nome_passeggero || ''} ${viaggio.cognome_passeggero || ''}`.trim();
-        clone.querySelector('[data-bind="nome_passeggero"]').textContent = nomeCompletoPax || '-';
-        
-        let telPaxFormattato = viaggio.tel_passeggero || '-';
-        if (viaggio.tel_passeggero && window.intlTelInputUtils) {
-            telPaxFormattato = window.intlTelInputUtils.formatNumber(viaggio.tel_passeggero, null, window.intlTelInputUtils.numberFormat.INTERNATIONAL);
-        }
-        clone.querySelector('[data-bind="tel_passeggero"]').textContent = telPaxFormattato;
-
-        if (viaggio.chk_referente && (viaggio.nome_referente || viaggio.tel_referente)) {
-            clone.querySelector('[data-bind-container="referente_block"]').classList.remove('hidden');
-            clone.querySelector('[data-bind="nome_referente"]').textContent = viaggio.nome_referente || '-';
-            
-            let telRefFormattato = viaggio.tel_referente || '-';
-            if (viaggio.tel_referente && window.intlTelInputUtils) {
-                telRefFormattato = window.intlTelInputUtils.formatNumber(viaggio.tel_referente, null, window.intlTelInputUtils.numberFormat.INTERNATIONAL);
+        if (isEccedenza) {
+            const paxBlock = clone.querySelector('[data-bind-container="passeggero_block"]');
+            if (paxBlock) paxBlock.classList.add('hidden');
+            const eccBlock = clone.querySelector('[data-bind-container="eccedenza_info_block"]');
+            if (eccBlock) eccBlock.classList.remove('hidden');
+            clone.querySelector('[data-bind="ecc_modalita_pagamento"]').textContent = viaggio.ecc_modalita_pagamento === 'INCASSO_BORDO'
+                ? 'Incasso a bordo'
+                : 'Pagato dal cedente';
+            if (viaggio.ecc_termini_pagamento) {
+                clone.querySelector('[data-bind-container="ecc_termini_block"]').classList.remove('hidden');
+                clone.querySelector('[data-bind="ecc_termini_pagamento"]').textContent = viaggio.ecc_termini_pagamento;
             }
-            clone.querySelector('[data-bind="tel_referente"]').textContent = telRefFormattato;
+        } else {
+            const nomeCompletoPax = `${viaggio.nome_passeggero || ''} ${viaggio.cognome_passeggero || ''}`.trim();
+            clone.querySelector('[data-bind="nome_passeggero"]').textContent = nomeCompletoPax || '-';
+            
+            let telPaxFormattato = viaggio.tel_passeggero || '-';
+            if (viaggio.tel_passeggero && window.intlTelInputUtils) {
+                telPaxFormattato = window.intlTelInputUtils.formatNumber(viaggio.tel_passeggero, null, window.intlTelInputUtils.numberFormat.INTERNATIONAL);
+            }
+            clone.querySelector('[data-bind="tel_passeggero"]').textContent = telPaxFormattato;
+
+            if (viaggio.chk_referente && (viaggio.nome_referente || viaggio.tel_referente)) {
+                clone.querySelector('[data-bind-container="referente_block"]').classList.remove('hidden');
+                clone.querySelector('[data-bind="nome_referente"]').textContent = viaggio.nome_referente || '-';
+                
+                let telRefFormattato = viaggio.tel_referente || '-';
+                if (viaggio.tel_referente && window.intlTelInputUtils) {
+                    telRefFormattato = window.intlTelInputUtils.formatNumber(viaggio.tel_referente, null, window.intlTelInputUtils.numberFormat.INTERNATIONAL);
+                }
+                clone.querySelector('[data-bind="tel_referente"]').textContent = telRefFormattato;
+            }
         }
 
         clone.querySelector('[data-bind="tipo_servizio_full"]').textContent = tipoServizioLeggibile;
@@ -475,7 +502,7 @@ function popolaUIBacheca(richiesteFiltrate, ultimoAccessoMs, verificaSnapshot = 
             spanPartenza.textContent = '-';
         }
 
-        if (viaggio.tipo_servizio === 'TRANSFER') {
+        if (viaggio.tipo_servizio === 'TRANSFER' || viaggio.arrivo) {
             clone.querySelector('[data-bind-container="arrivo_full_block"]').classList.remove('hidden');
             const spanArrivo = clone.querySelector('[data-bind="arrivo_full"]');
             if (viaggio.arrivo) {
@@ -488,7 +515,8 @@ function popolaUIBacheca(richiesteFiltrate, ultimoAccessoMs, verificaSnapshot = 
             } else {
                 spanArrivo.textContent = '-';
             }
-        } else {
+        }
+        if (viaggio.tipo_servizio !== 'TRANSFER') {
             clone.querySelector('[data-bind-container="itinerario_previsto_block"]').classList.remove('hidden');
             clone.querySelector('[data-bind="itinerario_previsto"]').textContent = viaggio.itinerario_previsto || '-';
         }
@@ -508,7 +536,7 @@ function popolaUIBacheca(richiesteFiltrate, ultimoAccessoMs, verificaSnapshot = 
         clone.querySelector('[data-bind="note_servizio"]').textContent = viaggio.note_servizio || 'Nessuna nota';
 
         clone.querySelector('[data-bind="codice_prenotazione_dettaglio"]').textContent = viaggio.codice_prenotazione;
-        clone.querySelector('[data-bind="prezzo_dettaglio"]').textContent = `${viaggio.prezzo_totale.toFixed(2).replace('.', ',')} €`;
+        clone.querySelector('[data-bind="prezzo_dettaglio"]').textContent = `${prezzoNum.toFixed(2).replace('.', ',')} €`;
 
         const msgStatoCorsa = clone.querySelector('[data-bind="msg_stato_corsa"]');
         if (msgStatoCorsa) {
@@ -655,7 +683,7 @@ async function accettaCorsa(codice, bottone) {
             fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/veicoli_flotta?id_partner=eq.${idPartnerTarget}`, {
                 headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
             }),
-            fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/prenotazioni?codice_prenotazione=eq.${encodeURIComponent(codice)}&select=vettura_selezionata,passeggeri`, {
+            fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/prenotazioni?codice_prenotazione=eq.${encodeURIComponent(codice)}&select=vettura_selezionata,passeggeri,origine_corsa,data_partenza`, {
                 headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
             })
         ]);
@@ -739,7 +767,19 @@ async function accettaCorsa(codice, bottone) {
             }).catch(() => {});
         }
 
-        mostraModaleEsito("Servizio acquisito", "Ti è stato assegnato con successo, lo trovi nel calendario servizi.");
+        try {
+            const userIdCache = localStorage.getItem('driverbutler_last_user');
+            if (userIdCache && corsaInfo && corsaInfo.data_partenza) {
+                localStorage.removeItem(`prt_cache_${userIdCache}_cal_${corsaInfo.data_partenza}`);
+                localStorage.removeItem(`prt_cache_${userIdCache}_plan_${corsaInfo.data_partenza}`);
+                localStorage.removeItem(`prt_cache_${userIdCache}_ms_${corsaInfo.data_partenza}`);
+            }
+        } catch (e) {}
+
+        const msgEsitoAcc = (corsaInfo && corsaInfo.origine_corsa === 'ECCEDENZA')
+            ? "Eccedenza acquisita con successo. Nel Calendario Servizi trovi ora i dati del passeggero, i contatti del partner cedente e il riepilogo economico completo."
+            : "Ti è stato assegnato con successo, lo trovi nel calendario servizi.";
+        mostraModaleEsito("Servizio acquisito", msgEsitoAcc);
         
         if (document.getElementById('contenitore_bacheca')) {
             caricaBachecaRichieste();
