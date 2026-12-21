@@ -193,6 +193,7 @@ function aggiornaCampiTipoServizioEcc() {
     const tipo = document.getElementById('ecc_tipo_servizio').value;
     const campoOre = document.getElementById('campo_ecc_ore');
     const selectOre = document.getElementById('ecc_ore');
+    const campoArrivo = document.getElementById('campo_ecc_arrivo');
     const labelArrivo = document.getElementById('label_ecc_arrivo');
     const inputArrivo = document.getElementById('ecc_arrivo');
     const bloccoItinerario = document.getElementById('blocco_ecc_itinerario');
@@ -200,12 +201,13 @@ function aggiornaCampiTipoServizioEcc() {
     if (tipo === 'DISPOSIZIONE') {
         if (campoOre) campoOre.classList.remove('hidden');
         if (selectOre) selectOre.required = true;
-        if (labelArrivo) labelArrivo.textContent = 'Luogo di Destinazione';
+        if (campoArrivo) campoArrivo.classList.add('hidden');
         if (inputArrivo) inputArrivo.required = false;
         if (bloccoItinerario) bloccoItinerario.classList.remove('hidden');
     } else {
         if (campoOre) campoOre.classList.add('hidden');
         if (selectOre) selectOre.required = false;
+        if (campoArrivo) campoArrivo.classList.remove('hidden');
         if (labelArrivo) labelArrivo.textContent = 'Luogo di Destinazione *';
         if (inputArrivo) inputArrivo.required = (tipo === 'TRANSFER');
         if (bloccoItinerario) bloccoItinerario.classList.add('hidden');
@@ -387,10 +389,17 @@ async function preparaESalvaEccedenza(event) {
         return;
     }
 
-    if (tipoServizio === 'TRANSFER' && !arrivo) {
-        mostraMessaggioBottone('msg_stato_ecc', 'Per i Transfer il luogo di destinazione è obbligatorio.', 'errore');
+    if (!latLngEccPartenza) {
+        mostraMessaggioBottone('msg_stato_ecc', 'Seleziona il luogo di partenza dai suggerimenti di Google.', 'errore');
         return;
     }
+
+    if (tipoServizio === 'TRANSFER' && (!arrivo || !latLngEccArrivo)) {
+        mostraMessaggioBottone('msg_stato_ecc', 'Per i Transfer seleziona anche il luogo di destinazione dai suggerimenti di Google.', 'errore');
+        return;
+    }
+
+    const arrivoFinale = tipoServizio === 'TRANSFER' ? arrivo : null;
 
     const compensoVal = parseImportoEcc(document.getElementById('ecc_compenso_esecutore').value);
     if (compensoVal === null || isNaN(compensoVal) || compensoVal <= 0) {
@@ -413,30 +422,6 @@ async function preparaESalvaEccedenza(event) {
     mostraMessaggioBottone('msg_stato_ecc', codiceModifica ? 'Salvataggio modifiche...' : 'Pubblicazione in corso...', 'neutro');
 
     try {
-        if (!latLngEccPartenza && partenza) {
-            const geoP = await geocodificaIndirizzoEcc(partenza);
-            if (geoP) {
-                latLngEccPartenza = { lat: geoP.lat, lng: geoP.lng };
-                if (!strutturaleEccPartenzaCitta) strutturaleEccPartenzaCitta = geoP.citta;
-                if (!strutturaleEccPartenzaVia) strutturaleEccPartenzaVia = geoP.via;
-            }
-        }
-
-        if (!latLngEccArrivo && arrivo) {
-            const geoA = await geocodificaIndirizzoEcc(arrivo);
-            if (geoA) {
-                latLngEccArrivo = { lat: geoA.lat, lng: geoA.lng };
-                if (!strutturaleEccArrivoCitta) strutturaleEccArrivoCitta = geoA.citta;
-                if (!strutturaleEccArrivoVia) strutturaleEccArrivoVia = geoA.via;
-            }
-        }
-
-        if (!latLngEccPartenza && !latLngEccArrivo) {
-            btnSalva.disabled = false;
-            mostraMessaggioBottone('msg_stato_ecc', 'Seleziona almeno il luogo di partenza o destinazione dai suggerimenti di Google per consentire la pubblicazione in Bacheca.', 'errore');
-            return;
-        }
-
         const oreDisp = tipoServizio === 'DISPOSIZIONE' ? (parseInt(document.getElementById('ecc_ore').value, 10) || 3) : null;
         let durataStimata = tipoServizio === 'DISPOSIZIONE' ? oreDisp * 60 : 60;
 
@@ -444,14 +429,12 @@ async function preparaESalvaEccedenza(event) {
             const indirizziInvariati = eccedenzaInModificaOrig &&
                 eccedenzaInModificaOrig.tipo_servizio === 'TRANSFER' &&
                 eccedenzaInModificaOrig.partenza === partenza &&
-                (eccedenzaInModificaOrig.arrivo || '') === arrivo;
+                (eccedenzaInModificaOrig.arrivo || '') === arrivoFinale;
 
             if (indirizziInvariati && eccedenzaInModificaOrig.durata_stimata_minuti) {
                 durataStimata = Number(eccedenzaInModificaOrig.durata_stimata_minuti);
-            } else if (partenza && arrivo) {
-                const origineCalc = latLngEccPartenza || partenza;
-                const destCalc = latLngEccArrivo || arrivo;
-                const durataCalc = await calcolaDurataStimataTransferEcc(origineCalc, destCalc, dataPartenza, oraPartenza);
+            } else if (latLngEccPartenza && latLngEccArrivo) {
+                const durataCalc = await calcolaDurataStimataTransferEcc(latLngEccPartenza, latLngEccArrivo, dataPartenza, oraPartenza);
                 if (durataCalc) durataStimata = durataCalc;
             }
         }
@@ -485,11 +468,11 @@ async function preparaESalvaEccedenza(event) {
             partenza_lng: latLngEccPartenza ? latLngEccPartenza.lng : null,
             partenza_citta: strutturaleEccPartenzaCitta,
             partenza_via: strutturaleEccPartenzaVia,
-            arrivo: arrivo || null,
-            arrivo_lat: arrivo && latLngEccArrivo ? latLngEccArrivo.lat : null,
-            arrivo_lng: arrivo && latLngEccArrivo ? latLngEccArrivo.lng : null,
-            arrivo_citta: arrivo ? strutturaleEccArrivoCitta : null,
-            arrivo_via: arrivo ? strutturaleEccArrivoVia : null,
+            arrivo: arrivoFinale,
+            arrivo_lat: arrivoFinale && latLngEccArrivo ? latLngEccArrivo.lat : null,
+            arrivo_lng: arrivoFinale && latLngEccArrivo ? latLngEccArrivo.lng : null,
+            arrivo_citta: arrivoFinale ? strutturaleEccArrivoCitta : null,
+            arrivo_via: arrivoFinale ? strutturaleEccArrivoVia : null,
             itinerario_previsto: tipoServizio === 'DISPOSIZIONE' ? (document.getElementById('ecc_itinerario_previsto').value.trim() || null) : null,
             chk_hub: chkHub,
             info_trasporto: infoTrasporto,
@@ -893,7 +876,7 @@ function renderizzaCardListaEccedenze(contenitore, lista, isPrese, mappaContatti
         clone.querySelector('[data-bind="note_servizio"]').textContent = servizio.note_servizio || 'Nessuna nota';
 
         const isIncassoBordo = servizio.ecc_modalita_pagamento === 'INCASSO_BORDO';
-        clone.querySelector('[data-bind="modalita_pagamento_val"]').textContent = isIncassoBordo ? 'Incasso a bordo' : 'Pagato dal cedente';
+        clone.querySelector('[data-bind="modalita_pagamento_val"]').textContent = isIncassoBordo ? 'Incasso a bordo' : 'Già pagato (nessun incasso a bordo)';
         clone.querySelector('[data-bind="compenso_esecutore_val"]').textContent = formattaEuroEcc(servizio.prezzo_totale || 0);
 
         if (isIncassoBordo && servizio.ecc_incasso_bordo !== null && servizio.ecc_incasso_bordo !== undefined) {

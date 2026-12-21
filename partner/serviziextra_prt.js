@@ -160,6 +160,7 @@ function aggiornaCampiTipoServizioSe() {
     const tipo = document.getElementById('se_tipo_servizio').value;
     const campoOre = document.getElementById('campo_se_ore');
     const selectOre = document.getElementById('se_ore');
+    const campoArrivo = document.getElementById('campo_se_arrivo');
     const labelArrivo = document.getElementById('label_se_arrivo');
     const inputArrivo = document.getElementById('se_arrivo');
     const bloccoItinerario = document.getElementById('blocco_se_itinerario');
@@ -167,12 +168,13 @@ function aggiornaCampiTipoServizioSe() {
     if (tipo === 'DISPOSIZIONE') {
         if (campoOre) campoOre.classList.remove('hidden');
         if (selectOre) selectOre.required = true;
-        if (labelArrivo) labelArrivo.textContent = 'Luogo di Destinazione';
+        if (campoArrivo) campoArrivo.classList.add('hidden');
         if (inputArrivo) inputArrivo.required = false;
         if (bloccoItinerario) bloccoItinerario.classList.remove('hidden');
     } else {
         if (campoOre) campoOre.classList.add('hidden');
         if (selectOre) selectOre.required = false;
+        if (campoArrivo) campoArrivo.classList.remove('hidden');
         if (labelArrivo) labelArrivo.textContent = 'Luogo di Destinazione *';
         if (inputArrivo) inputArrivo.required = (tipo === 'TRANSFER');
         if (bloccoItinerario) bloccoItinerario.classList.add('hidden');
@@ -576,10 +578,17 @@ async function preparaESalvaServizioExtra(event) {
         return;
     }
 
-    if (tipoServizio === 'TRANSFER' && !arrivo) {
-        mostraMessaggioBottone('msg_stato_se', 'Per i Transfer il luogo di destinazione è obbligatorio.', 'errore');
+    if (!latLngSePartenza) {
+        mostraMessaggioBottone('msg_stato_se', 'Seleziona il luogo di partenza dai suggerimenti di Google.', 'errore');
         return;
     }
+
+    if (tipoServizio === 'TRANSFER' && (!arrivo || !latLngSeArrivo)) {
+        mostraMessaggioBottone('msg_stato_se', 'Per i Transfer seleziona anche il luogo di destinazione dai suggerimenti di Google.', 'errore');
+        return;
+    }
+
+    const arrivoFinale = tipoServizio === 'TRANSFER' ? arrivo : null;
 
     const targaScelta = document.getElementById('se_veicolo_assegnato').value;
     const autistaScelto = document.getElementById('se_autista_assegnato').value;
@@ -616,10 +625,8 @@ async function preparaESalvaServizioExtra(event) {
 
         if (indirizziInvariati && servizioInModificaOrig.durata_stimata_minuti) {
             durataStimata = Number(servizioInModificaOrig.durata_stimata_minuti);
-        } else if (partenza && arrivo) {
-            const origineCalc = latLngSePartenza || partenza;
-            const destCalc = latLngSeArrivo || arrivo;
-            const durataCalc = await calcolaDurataStimataTransferSe(origineCalc, destCalc, dataPartenza, oraPartenza);
+        } else if (latLngSePartenza && latLngSeArrivo) {
+            const durataCalc = await calcolaDurataStimataTransferSe(latLngSePartenza, latLngSeArrivo, dataPartenza, oraPartenza);
             if (durataCalc) durataStimata = durataCalc;
         }
     }
@@ -656,11 +663,11 @@ async function preparaESalvaServizioExtra(event) {
         partenza_lng: latLngSePartenza ? latLngSePartenza.lng : null,
         partenza_citta: strutturaleSePartenzaCitta,
         partenza_via: strutturaleSePartenzaVia,
-        arrivo: arrivo || null,
-        arrivo_lat: arrivo && latLngSeArrivo ? latLngSeArrivo.lat : null,
-        arrivo_lng: arrivo && latLngSeArrivo ? latLngSeArrivo.lng : null,
-        arrivo_citta: arrivo ? strutturaleSeArrivoCitta : null,
-        arrivo_via: arrivo ? strutturaleSeArrivoVia : null,
+        arrivo: arrivoFinale,
+        arrivo_lat: arrivoFinale && latLngSeArrivo ? latLngSeArrivo.lat : null,
+        arrivo_lng: arrivoFinale && latLngSeArrivo ? latLngSeArrivo.lng : null,
+        arrivo_citta: arrivoFinale ? strutturaleSeArrivoCitta : null,
+        arrivo_via: arrivoFinale ? strutturaleSeArrivoVia : null,
         itinerario_previsto: tipoServizio === 'DISPOSIZIONE' ? (document.getElementById('se_itinerario_previsto').value.trim() || null) : null,
         chk_hub: chkHub,
         info_trasporto: infoTrasporto,

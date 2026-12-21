@@ -446,7 +446,7 @@ function popolaUIBacheca(richiesteFiltrate, ultimoAccessoMs, verificaSnapshot = 
             if (eccBlock) eccBlock.classList.remove('hidden');
             clone.querySelector('[data-bind="ecc_modalita_pagamento"]').textContent = viaggio.ecc_modalita_pagamento === 'INCASSO_BORDO'
                 ? 'Incasso a bordo'
-                : 'Pagato dal cedente';
+                : 'Già pagato (nessun incasso a bordo)';
             if (viaggio.ecc_termini_pagamento) {
                 clone.querySelector('[data-bind-container="ecc_termini_block"]').classList.remove('hidden');
                 clone.querySelector('[data-bind="ecc_termini_pagamento"]').textContent = viaggio.ecc_termini_pagamento;

@@ -523,7 +523,7 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
                 const bloccoEco = clone.querySelector('[data-bind-container="ecc_economico_block"]');
                 if (bloccoEco) bloccoEco.classList.remove('hidden');
                 const isIncassoBordo = servizio.ecc_modalita_pagamento === 'INCASSO_BORDO';
-                clone.querySelector('[data-bind="ecc_cal_modalita"]').textContent = isIncassoBordo ? 'Incasso a bordo' : 'Pagato dal cedente';
+                clone.querySelector('[data-bind="ecc_cal_modalita"]').textContent = isIncassoBordo ? 'Incasso a bordo' : 'Già pagato (nessun incasso a bordo)';
                 clone.querySelector('[data-bind="ecc_cal_compenso"]').textContent = `${importoFormattato} €`;
 
                 if (isIncassoBordo && servizio.ecc_incasso_bordo !== null && servizio.ecc_incasso_bordo !== undefined) {
