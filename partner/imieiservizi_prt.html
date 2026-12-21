@@ -83,6 +83,10 @@
                                 <span class="checkout-style-label">Telefono Passeggero</span>
                                 <span class="checkout-style-value" data-bind="tel_passeggero"></span>
                             </div>
+                            <div class="checkout-style-row hidden" data-bind-container="pax_pos_row">
+                                <span class="checkout-style-label">Posizione Passeggero</span>
+                                <span class="checkout-style-value"><span class="link-navigatore" data-bind="pax_pos_link"></span></span>
+                            </div>
                         </div>
 
                         <div class="checkout-style-block hidden" data-bind-container="referente_block">
@@ -177,6 +181,12 @@
 
                             <div class="ms-container-bottone-cartello">
                                 <button type="button" data-bind-action="cartello" class="btn btn-compatto">CARTELLO DI BENVENUTO</button>
+                            </div>
+
+                            <div class="ms-container-bottone-cartello hidden" data-bind-container="invia_pos_drv_container">
+                                <button type="button" data-bind-action="invia_pos_drv" class="btn btn-compatto">INVIA LA MIA POSIZIONE</button>
+                                <div class="checkout-style-label msg-centrato-spaziato hidden" data-bind="nota_pos_drv"></div>
+                                <div class="error-message msg-centrato-spaziato" data-bind="msg_pos_drv"></div>
                             </div>
 
                             <div class="ms-container-bottone-cartello hidden" data-bind-container="completa_extra_container">

@@ -663,6 +663,39 @@ async function caricaViaggiProgrammati(silenzioso = false) {
                     ? `<span data-action="contatta_autista" data-tel="${telAutista}" class="link-navigatore">${telAutista}</span>`
                     : "-";
 
+                const isDriverButler = !viaggio.origine_corsa || viaggio.origine_corsa === 'DRIVERBUTLER';
+                const haPosizioneAutista = isDriverButler
+                    && viaggio.stato === 'SUL_POSTO'
+                    && viaggio.drv_pos_lat !== null && viaggio.drv_pos_lat !== undefined
+                    && viaggio.drv_pos_lng !== null && viaggio.drv_pos_lng !== undefined;
+
+                let rigaPosizioneAutistaHtml = "";
+                if (haPosizioneAutista) {
+                    const oraDrv = formattaOraPosizioneItalia(viaggio.drv_pos_ts);
+                    const testoLinkDrv = (dict.link_posizione_autista || 'Posizione autista (ore {ORA}) — Apri navigatore').replace('{ORA}', oraDrv);
+                    rigaPosizioneAutistaHtml = `
+                        <div class="checkout-style-row">
+                            <span class="checkout-style-label">${dict.lbl_posizione_autista || 'Posizione Autista'}</span>
+                            <span class="checkout-style-value"><span data-action="apri_pos_autista" data-lat="${viaggio.drv_pos_lat}" data-lng="${viaggio.drv_pos_lng}" class="link-navigatore">${testoLinkDrv}</span></span>
+                        </div>
+                    `;
+                }
+
+                let bloccoInviaPosPaxHtml = "";
+                if (isDriverButler && ['IN_STRADA', 'SUL_POSTO'].includes(viaggio.stato)) {
+                    const oraUltimaPosPax = viaggio.pax_pos_ts ? formattaOraPosizioneItalia(viaggio.pax_pos_ts) : '';
+                    const testoNotaUltimaPos = oraUltimaPosPax
+                        ? (dict.js_pos_inviata_nota || 'Ultima posizione inviata alle ore {ORA}').replace('{ORA}', oraUltimaPosPax)
+                        : '';
+                    bloccoInviaPosPaxHtml = `
+                        <div class="checkout-style-row note-row-margine">
+                            <button type="button" data-action="invia_posizione_pax" data-codice="${viaggio.codice_prenotazione}" class="btn btn-compatto">${dict.btn_invia_posizione || 'INVIA LA MIA POSIZIONE'}</button>
+                            <div id="nota_pos_pax_${viaggio.codice_prenotazione}" class="label-nota${testoNotaUltimaPos ? '' : ' hidden'}">${testoNotaUltimaPos}</div>
+                            <div id="msg_pos_pax_${viaggio.codice_prenotazione}" class="error-message error-message-centered"></div>
+                        </div>
+                    `;
+                }
+
                 bloccoAutistaHtml = `
                     <div class="checkout-style-block">
                         <div class="checkout-style-title">${(dict.h2_autista_assegnato || 'AUTISTA ASSEGNATO').toUpperCase()}</div>
@@ -678,6 +711,8 @@ async function caricaViaggiProgrammati(silenzioso = false) {
                             <span class="checkout-style-label">${dict.lbl_veicolo_assegnato || 'Veicolo Assegnato'}</span>
                             <span class="checkout-style-value">${veicoloAutista}</span>
                         </div>
+                        ${rigaPosizioneAutistaHtml}
+                        ${bloccoInviaPosPaxHtml}
                     </div>
                 `;
             }
@@ -804,6 +839,23 @@ async function caricaViaggiProgrammati(silenzioso = false) {
                 e.stopPropagation();
                 const tel = this.getAttribute('data-tel');
                 if (tel) apriModaleContattoAutista(tel);
+            });
+        });
+
+        contenitore.querySelectorAll('[data-action="apri_pos_autista"]').forEach(el => {
+            el.addEventListener('click', function(e) {
+                e.stopPropagation();
+                const lat = this.getAttribute('data-lat');
+                const lng = this.getAttribute('data-lng');
+                apriNavigatoreCoordinate(lat, lng);
+            });
+        });
+
+        contenitore.querySelectorAll('[data-action="invia_posizione_pax"]').forEach(btn => {
+            btn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                const codice = this.getAttribute('data-codice');
+                if (codice) inviaPosizionePasseggero(codice, this);
             });
         });
         
@@ -1018,5 +1070,94 @@ async function eseguiAnnullamento(codice, percentualePenale, importoPenale) {
             dict.modale_uscita_titolo || "Attenzione",
             dict.js_annulla_error || "Impossibile cancellare il servizio al momento. Riprova più tardi."
         );
+    }
+}
+
+async function inviaPosizionePasseggero(codice, btnEl) {
+    const viaggio = mappaViaggiProgrammati[codice];
+    if (!viaggio || (viaggio.origine_corsa && viaggio.origine_corsa !== 'DRIVERBUTLER')) return;
+    if (!['IN_STRADA', 'SUL_POSTO'].includes(viaggio.stato)) return;
+
+    const linguaAttuale = localStorage.getItem('driverbutler_lang') || 'it';
+    const dict = traduzioni[linguaAttuale] || traduzioni['it'];
+    const msgId = `msg_pos_pax_${codice}`;
+
+    if (btnEl) btnEl.disabled = true;
+    mostraMessaggioBottone(msgId, dict.js_pos_rilevamento || 'Rilevamento posizione in corso...', 'neutro');
+
+    const esitoGps = await rilevaPosizioneStaticaPax();
+
+    if (esitoGps.stato === 'annullato' || esitoGps.stato === 'bloccato') {
+        nascondiMessaggioBottone(msgId);
+        if (btnEl) btnEl.disabled = false;
+        return;
+    }
+
+    if (esitoGps.stato !== 'ok') {
+        mostraMessaggioBottone(msgId, dict.js_pos_err_gps || 'Impossibile rilevare la posizione GPS. Riprova.', 'errore');
+        if (btnEl) btnEl.disabled = false;
+        return;
+    }
+
+    const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
+
+    try {
+        await rinnovaSessioneSilenziosa(false);
+        const token = localStorage.getItem('driverbutler_auth_token');
+        if (!token) throw new Error('Sessione scaduta');
+
+        const adessoIso = new Date().toISOString();
+        const payloadPos = {
+            pax_pos_lat: esitoGps.lat,
+            pax_pos_lng: esitoGps.lng,
+            pax_pos_ts: adessoIso
+        };
+
+        const res = await fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/prenotazioni?codice_prenotazione=eq.${encodeURIComponent(codice)}&stato=in.(IN_STRADA,SUL_POSTO)`, {
+            method: 'PATCH',
+            headers: {
+                'apikey': chiaveAnon,
+                'Authorization': 'Bearer ' + token,
+                'Content-Type': 'application/json',
+                'Prefer': 'return=representation'
+            },
+            body: JSON.stringify(payloadPos)
+        });
+
+        if (!res.ok) throw new Error('Errore salvataggio posizione');
+
+        const righe = await res.json();
+        if (!righe || righe.length === 0) {
+            nascondiMessaggioBottone(msgId);
+            caricaViaggiProgrammati(true);
+            return;
+        }
+
+        const rigaAggiornata = righe[0];
+        mappaViaggiProgrammati[codice] = rigaAggiornata;
+
+        const cacheViaggi = leggiCachePax('viaggi_programmati');
+        if (cacheViaggi && Array.isArray(cacheViaggi.viaggi)) {
+            cacheViaggi.viaggi = cacheViaggi.viaggi.map(v => v.codice_prenotazione === codice ? rigaAggiornata : v);
+            salvaCachePax('viaggi_programmati', cacheViaggi);
+        }
+
+        const oraFmt = formattaOraPosizioneItalia(rigaAggiornata.pax_pos_ts || adessoIso);
+        const notaEl = document.getElementById(`nota_pos_pax_${codice}`);
+        if (notaEl && oraFmt) {
+            notaEl.textContent = (dict.js_pos_inviata_nota || 'Ultima posizione inviata alle ore {ORA}').replace('{ORA}', oraFmt);
+            notaEl.classList.remove('hidden');
+        }
+
+        mostraMessaggioBottone(
+            msgId,
+            (dict.js_pos_inviata || 'Posizione inviata all\'autista alle ore {ORA}.').replace('{ORA}', oraFmt),
+            'neutro'
+        );
+        setTimeout(() => nascondiMessaggioBottone(msgId), 5000);
+    } catch (e) {
+        mostraMessaggioBottone(msgId, dict.js_pos_err_salvataggio || 'Errore durante l\'invio della posizione. Riprova.', 'errore');
+    } finally {
+        if (btnEl) btnEl.disabled = false;
     }
 }

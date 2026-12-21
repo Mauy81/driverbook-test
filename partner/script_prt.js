@@ -3938,55 +3938,198 @@ document.addEventListener('invalid', function(e) {
 
 let promptGpsPartnerMostrato = false;
 
+function formattaOraPosizioneItalia(tsIso) {
+    if (!tsIso) return '';
+    const dt = new Date(tsIso);
+    if (isNaN(dt.getTime())) return '';
+    return dt.toLocaleTimeString('it-IT', {
+        timeZone: 'Europe/Rome',
+        hour: '2-digit',
+        minute: '2-digit'
+    });
+}
+
+function apriNavigatoreCoordinate(lat, lng) {
+    if (lat === null || lat === undefined || lng === null || lng === undefined) return;
+    const coords = `${Number(lat)},${Number(lng)}`;
+    const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+    if (isMobile) {
+        window.location.href = `geo:0,0?q=${coords}`;
+    } else {
+        window.open(`https://www.google.com/maps/search/?api=1&query=${coords}`, '_blank');
+    }
+}
+
+async function verificaStatoPermessoGpsPartner() {
+    if (!('geolocation' in navigator)) return 'unsupported';
+    if (navigator.permissions && navigator.permissions.query) {
+        try {
+            const res = await navigator.permissions.query({ name: 'geolocation' });
+            return res.state;
+        } catch (e) {
+            return 'prompt';
+        }
+    }
+    return 'prompt';
+}
+
+function mostraModaleGpsBloccataPartner() {
+    let overlay = document.getElementById('modale_tecnica_gps_prt');
+    if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'modale_tecnica_gps_prt';
+        overlay.className = 'modale-overlay';
+        overlay.innerHTML = `
+            <div class="modale-box">
+                <h3 class="modale-titolo">Posizione Bloccata</h3>
+                <p class="modale-testo">Per inviare la tua posizione esatta al momento del pickup, DriverButler ha bisogno di accedere al GPS del dispositivo. Attualmente la posizione risulta bloccata dal sistema.<br><br>Per riattivarla, vai nelle impostazioni, cerca l'app DriverButler e consenti l'accesso alla posizione. Inoltre, assicurati di consentirla anche sui tuoi browser.</p>
+                <div class="modale-bottoni-container btn-singolo-container">
+                    <button type="button" id="btn_gps_bloccata_prt_ok" class="btn-modale-bianco">HO CAPITO</button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(overlay);
+
+        document.getElementById('btn_gps_bloccata_prt_ok').addEventListener('click', function() {
+            overlay.classList.add('hidden');
+        });
+    }
+
+    overlay.classList.remove('hidden');
+}
+
+function mostraModaleSoftPromptGpsPartner(onAttiva, onRifiuta) {
+    let overlay = document.getElementById('modale_soft_prompt_gps_prt');
+    if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'modale_soft_prompt_gps_prt';
+        overlay.className = 'modale-overlay';
+        overlay.innerHTML = `
+            <div class="modale-box">
+                <h3 class="modale-titolo">Posizione Dispositivo</h3>
+                <p class="modale-testo">Attiva l'accesso alla posizione per facilitare la ricerca degli indirizzi e inviare il punto esatto al momento del pickup. Clicca su 'Consenti' alla prossima schermata.</p>
+                <div class="modale-bottoni-container">
+                    <button type="button" id="btn_gps_prt_no" class="btn-modale-bianco">NON ORA</button>
+                    <button type="button" id="btn_gps_prt_si" class="btn-modale-bianco">ATTIVA</button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(overlay);
+    }
+
+    overlay.classList.remove('hidden');
+
+    document.getElementById('btn_gps_prt_no').onclick = function() {
+        overlay.classList.add('hidden');
+        if (typeof onRifiuta === 'function') onRifiuta();
+    };
+
+    document.getElementById('btn_gps_prt_si').onclick = function() {
+        overlay.classList.add('hidden');
+        if (typeof onAttiva === 'function') {
+            onAttiva();
+        } else if ('geolocation' in navigator) {
+            navigator.geolocation.getCurrentPosition(function() {}, function(err) {
+                if (err && err.code === 1) {
+                    mostraModaleGpsBloccataPartner();
+                }
+            }, {
+                enableHighAccuracy: false,
+                timeout: 5000,
+                maximumAge: 300000
+            });
+        }
+    };
+}
+
+function leggiCoordinateGpsSingolePartner() {
+    return new Promise(resolve => {
+        if (!('geolocation' in navigator)) {
+            resolve({ stato: 'bloccato' });
+            return;
+        }
+
+        const leggi = (altaPrecisione, timeoutMs, maxAgeMs) => {
+            return new Promise((resOk, resErr) => {
+                navigator.geolocation.getCurrentPosition(
+                    pos => resOk({
+                        stato: 'ok',
+                        lat: Number(pos.coords.latitude.toFixed(6)),
+                        lng: Number(pos.coords.longitude.toFixed(6))
+                    }),
+                    err => resErr(err),
+                    {
+                        enableHighAccuracy: altaPrecisione,
+                        timeout: timeoutMs,
+                        maximumAge: maxAgeMs
+                    }
+                );
+            });
+        };
+
+        leggi(true, 6000, 15000)
+            .then(dati => resolve(dati))
+            .catch(err => {
+                if (err && err.code === 1) {
+                    mostraModaleGpsBloccataPartner();
+                    resolve({ stato: 'bloccato' });
+                    return;
+                }
+                leggi(false, 6000, 60000)
+                    .then(datiRete => resolve(datiRete))
+                    .catch(errRete => {
+                        if (errRete && errRete.code === 1) {
+                            mostraModaleGpsBloccataPartner();
+                            resolve({ stato: 'bloccato' });
+                            return;
+                        }
+                        resolve({ stato: 'errore' });
+                    });
+            });
+    });
+}
+
+async function rilevaPosizioneStaticaPartner() {
+    const statoPermesso = await verificaStatoPermessoGpsPartner();
+
+    if (statoPermesso === 'unsupported' || statoPermesso === 'denied') {
+        mostraModaleGpsBloccataPartner();
+        return { stato: 'bloccato' };
+    }
+
+    if (statoPermesso === 'prompt') {
+        return new Promise(resolve => {
+            mostraModaleSoftPromptGpsPartner(
+                async () => {
+                    const esito = await leggiCoordinateGpsSingolePartner();
+                    resolve(esito);
+                },
+                () => {
+                    resolve({ stato: 'annullato' });
+                }
+            );
+        });
+    }
+
+    return await leggiCoordinateGpsSingolePartner();
+}
+
 function inizializzaSoftPromptGpsPartner(campiTarget) {
-    if (!('geolocation' in navigator)) return;
     const campiValidi = (campiTarget || []).filter(Boolean);
     if (campiValidi.length === 0) return;
 
     const gestisciFocusZona = async () => {
         if (promptGpsPartnerMostrato) return;
-        let statoPermesso = 'prompt';
-        if (navigator.permissions && navigator.permissions.query) {
-            try {
-                const resPerm = await navigator.permissions.query({ name: 'geolocation' });
-                statoPermesso = resPerm.state;
-            } catch (e) {}
-        }
-        if (statoPermesso !== 'prompt') return;
+        const statoPermesso = await verificaStatoPermessoGpsPartner();
+        if (statoPermesso === 'granted') return;
         promptGpsPartnerMostrato = true;
 
-        let overlay = document.getElementById('modale_soft_prompt_gps_prt');
-        if (!overlay) {
-            overlay = document.createElement('div');
-            overlay.id = 'modale_soft_prompt_gps_prt';
-            overlay.className = 'modale-overlay';
-            overlay.innerHTML = `
-                <div class="modale-box">
-                    <h3 class="modale-titolo">Posizione Dispositivo</h3>
-                    <p class="modale-testo">Attiva l'accesso alla posizione per facilitare la ricerca e l'impostazione della tua zona operativa.</p>
-                    <div class="modale-bottoni-container">
-                        <button type="button" id="btn_gps_prt_no" class="btn-modale-bianco">NON ORA</button>
-                        <button type="button" id="btn_gps_prt_si" class="btn-modale-bianco">ATTIVA</button>
-                    </div>
-                </div>
-            `;
-            document.body.appendChild(overlay);
+        if (statoPermesso === 'denied' || statoPermesso === 'unsupported') {
+            mostraModaleGpsBloccataPartner();
+            return;
         }
 
-        overlay.classList.remove('hidden');
-
-        document.getElementById('btn_gps_prt_no').onclick = function() {
-            overlay.classList.add('hidden');
-        };
-
-        document.getElementById('btn_gps_prt_si').onclick = function() {
-            overlay.classList.add('hidden');
-            navigator.geolocation.getCurrentPosition(function() {}, function() {}, {
-                enableHighAccuracy: false,
-                timeout: 5000,
-                maximumAge: 300000
-            });
-        };
+        mostraModaleSoftPromptGpsPartner();
     };
 
     campiValidi.forEach(campo => {

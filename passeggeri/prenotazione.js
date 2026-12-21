@@ -70,57 +70,21 @@ function calcolaDistanzaAria(lat1, lon1, lat2, lon2) {
 let promptGpsPaxMostrato = false;
 
 function inizializzaSoftPromptGpsPax(campiTarget) {
-    if (!('geolocation' in navigator)) return;
     const campiValidi = (campiTarget || []).filter(Boolean);
     if (campiValidi.length === 0) return;
 
     const gestisciFocusIndirizzo = async () => {
         if (promptGpsPaxMostrato) return;
-        let statoPermesso = 'prompt';
-        if (navigator.permissions && navigator.permissions.query) {
-            try {
-                const resPerm = await navigator.permissions.query({ name: 'geolocation' });
-                statoPermesso = resPerm.state;
-            } catch (e) {}
-        }
-        if (statoPermesso !== 'prompt') return;
+        const statoPermesso = await verificaStatoPermessoGpsPax();
+        if (statoPermesso === 'granted') return;
         promptGpsPaxMostrato = true;
 
-        const linguaAttuale = localStorage.getItem('driverbutler_lang') || 'it';
-        const dict = traduzioni[linguaAttuale] || traduzioni['it'];
-
-        let overlay = document.getElementById('modale_soft_prompt_gps_pax');
-        if (!overlay) {
-            overlay = document.createElement('div');
-            overlay.id = 'modale_soft_prompt_gps_pax';
-            overlay.className = 'modale-overlay';
-            overlay.innerHTML = `
-                <div class="modale-box">
-                    <h3 class="modale-titolo">${dict.modale_gps_titolo}</h3>
-                    <p class="modale-testo">${dict.modale_gps_testo}</p>
-                    <div class="modale-bottoni-container">
-                        <button type="button" id="btn_gps_pax_no" class="btn-modale-bianco">${dict.modale_gps_btn_no}</button>
-                        <button type="button" id="btn_gps_pax_si" class="btn-modale-bianco">${dict.modale_gps_btn_si}</button>
-                    </div>
-                </div>
-            `;
-            document.body.appendChild(overlay);
+        if (statoPermesso === 'denied' || statoPermesso === 'unsupported') {
+            mostraModaleGpsBloccataPax();
+            return;
         }
 
-        overlay.classList.remove('hidden');
-
-        document.getElementById('btn_gps_pax_no').onclick = function() {
-            overlay.classList.add('hidden');
-        };
-
-        document.getElementById('btn_gps_pax_si').onclick = function() {
-            overlay.classList.add('hidden');
-            navigator.geolocation.getCurrentPosition(function() {}, function() {}, {
-                enableHighAccuracy: false,
-                timeout: 5000,
-                maximumAge: 300000
-            });
-        };
+        mostraModaleSoftPromptGpsPax();
     };
 
     campiValidi.forEach(campo => {

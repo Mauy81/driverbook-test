@@ -1019,6 +1019,26 @@ function renderizzaElencoMieiServizi(contenitore, serviziTotali, dataQuery) {
             spanTelPax.textContent = '-';
         }
 
+        const isDriverButler = !isProprio && !isEccedenza;
+        const paxPosRow = clone.querySelector('[data-bind-container="pax_pos_row"]');
+        const paxPosLink = clone.querySelector('[data-bind="pax_pos_link"]');
+        const haPosizionePax = isDriverButler
+            && ['IN_STRADA', 'SUL_POSTO'].includes(servizio.stato)
+            && servizio.pax_pos_lat !== null && servizio.pax_pos_lat !== undefined
+            && servizio.pax_pos_lng !== null && servizio.pax_pos_lng !== undefined;
+
+        if (haPosizionePax && paxPosRow && paxPosLink) {
+            const oraPax = formattaOraPosizioneItalia(servizio.pax_pos_ts);
+            paxPosLink.textContent = oraPax
+                ? `Posizione passeggero (ore ${oraPax}) — Apri navigatore`
+                : 'Posizione passeggero — Apri navigatore';
+            paxPosLink.onclick = function(e) {
+                e.stopPropagation();
+                apriNavigatoreCoordinate(servizio.pax_pos_lat, servizio.pax_pos_lng);
+            };
+            paxPosRow.classList.remove('hidden');
+        }
+
         if (servizio.chk_referente && (servizio.nome_referente || servizio.tel_referente)) {
             clone.querySelector('[data-bind-container="referente_block"]').classList.remove('hidden');
             clone.querySelector('[data-bind="nome_referente"]').textContent = servizio.nome_referente || '-';
@@ -1127,6 +1147,31 @@ function renderizzaElencoMieiServizi(contenitore, serviziTotali, dataQuery) {
                     apriCartelloBenvenuto(servizio.nome_passeggero || '', servizio.cognome_passeggero || '');
                 };
             }
+        }
+
+        const inviaPosDrvContainer = clone.querySelector('[data-bind-container="invia_pos_drv_container"]');
+        const btnInviaPosDrv = clone.querySelector('[data-bind-action="invia_pos_drv"]');
+        const notaPosDrv = clone.querySelector('[data-bind="nota_pos_drv"]');
+        const msgPosDrv = clone.querySelector('[data-bind="msg_pos_drv"]');
+
+        if (isDriverButler && servizio.stato === 'SUL_POSTO' && inviaPosDrvContainer && btnInviaPosDrv) {
+            const notaPosId = `nota_pos_drv_${servizio.codice_prenotazione}`;
+            const msgPosId = `msg_pos_drv_${servizio.codice_prenotazione}`;
+            if (notaPosDrv) {
+                notaPosDrv.id = notaPosId;
+                const oraDrv = formattaOraPosizioneItalia(servizio.drv_pos_ts);
+                if (oraDrv) {
+                    notaPosDrv.textContent = `Ultima posizione inviata alle ore ${oraDrv}`;
+                    notaPosDrv.classList.remove('hidden');
+                }
+            }
+            if (msgPosDrv) msgPosDrv.id = msgPosId;
+            inviaPosDrvContainer.classList.remove('hidden');
+
+            btnInviaPosDrv.onclick = function(e) {
+                e.stopPropagation();
+                inviaPosizioneConducentePrt(servizio, btnInviaPosDrv, notaPosId, msgPosId, dataQuery);
+            };
         }
 
         const configStep = CONFIG_SWIPE_SERVIZIO[servizio.stato];
@@ -1294,5 +1339,97 @@ async function caricaMieiServizi(silenzioso = false) {
         if (!cacheMs) {
             contenitore.innerHTML = '<div class="msg-errore-viaggi">Impossibile caricare i servizi. Riprova.</div>';
         }
+    }
+}
+
+async function inviaPosizioneConducentePrt(servizio, btnEl, notaId, msgId, dataQuery) {
+    if (!servizio || (servizio.origine_corsa && servizio.origine_corsa !== 'DRIVERBUTLER') || servizio.stato !== 'SUL_POSTO') {
+        return;
+    }
+
+    if (btnEl) btnEl.disabled = true;
+    mostraMessaggioBottone(msgId, 'Rilevamento posizione in corso...', 'neutro');
+
+    const esitoGps = await rilevaPosizioneStaticaPartner();
+
+    if (esitoGps.stato === 'bloccato') {
+        statoPermessoGpsMieiServizi = 'denied';
+        aggiornaBoxPermessoGpsMieiServizi();
+        nascondiMessaggioBottone(msgId);
+        if (btnEl) btnEl.disabled = false;
+        return;
+    }
+
+    if (esitoGps.stato === 'annullato') {
+        nascondiMessaggioBottone(msgId);
+        if (btnEl) btnEl.disabled = false;
+        return;
+    }
+
+    if (esitoGps.stato !== 'ok') {
+        mostraMessaggioBottone(msgId, 'Impossibile rilevare la posizione GPS. Riprova.', 'errore');
+        if (btnEl) btnEl.disabled = false;
+        return;
+    }
+
+    if (statoPermessoGpsMieiServizi !== 'granted') {
+        statoPermessoGpsMieiServizi = 'granted';
+        aggiornaBoxPermessoGpsMieiServizi();
+    }
+
+    const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
+
+    try {
+        await rinnovaSessioneSilenziosa(false);
+        const token = localStorage.getItem('driverbutler_auth_token');
+        if (!token) throw new Error('Sessione scaduta');
+
+        const adessoIso = new Date().toISOString();
+        const payloadPos = {
+            drv_pos_lat: esitoGps.lat,
+            drv_pos_lng: esitoGps.lng,
+            drv_pos_ts: adessoIso
+        };
+
+        const res = await fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/prenotazioni?codice_prenotazione=eq.${encodeURIComponent(servizio.codice_prenotazione)}&stato=eq.SUL_POSTO`, {
+            method: 'PATCH',
+            headers: {
+                'apikey': chiaveAnon,
+                'Authorization': 'Bearer ' + token,
+                'Content-Type': 'application/json',
+                'Prefer': 'return=representation'
+            },
+            body: JSON.stringify(payloadPos)
+        });
+
+        if (!res.ok) throw new Error('Errore salvataggio posizione');
+
+        const righe = await res.json();
+        if (!righe || righe.length === 0) {
+            nascondiMessaggioBottone(msgId);
+            caricaMieiServizi(true);
+            return;
+        }
+
+        const rigaAggiornata = righe[0];
+        const cacheMs = leggiCachePartner(`ms_${dataQuery}`);
+        if (cacheMs && Array.isArray(cacheMs.servizi)) {
+            const listaAggiornata = cacheMs.servizi.map(s => s.codice_prenotazione === servizio.codice_prenotazione ? { ...s, ...payloadPos } : s);
+            salvaCachePartner(`ms_${dataQuery}`, { abilitatoGuida: true, servizi: listaAggiornata });
+        }
+
+        const oraFmt = formattaOraPosizioneItalia(rigaAggiornata.drv_pos_ts || adessoIso);
+        const notaEl = document.getElementById(notaId);
+        if (notaEl && oraFmt) {
+            notaEl.textContent = `Ultima posizione inviata alle ore ${oraFmt}`;
+            notaEl.classList.remove('hidden');
+        }
+
+        mostraMessaggioBottone(msgId, `Posizione inviata al passeggero alle ore ${oraFmt}.`, 'neutro');
+        setTimeout(() => nascondiMessaggioBottone(msgId), 5000);
+    } catch (e) {
+        mostraMessaggioBottone(msgId, 'Errore durante l\'invio della posizione. Riprova.', 'errore');
+    } finally {
+        if (btnEl) btnEl.disabled = false;
     }
 }
