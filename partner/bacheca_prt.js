@@ -521,7 +521,7 @@ function popolaUIBacheca(richiesteFiltrate, ultimoAccessoMs, verificaSnapshot = 
             clone.querySelector('[data-bind="itinerario_previsto"]').textContent = viaggio.itinerario_previsto || '-';
         }
 
-        if (viaggio.chk_hub && viaggio.info_trasporto) {
+        if (!isEccedenza && viaggio.chk_hub && viaggio.info_trasporto) {
             clone.querySelector('[data-bind-container="hub_block"]').classList.remove('hidden');
             clone.querySelector('[data-bind="info_trasporto"]').textContent = viaggio.info_trasporto;
         }
