@@ -17,7 +17,7 @@ self.addEventListener('install', event => {
     event.waitUntil(
         caches.open(CACHE_NAME).then(cache => cache.addAll(urlsToCache))
     );
-    self.skipWaiting(); 
+    self.skipWaiting();
 });
 
 self.addEventListener('activate', event => {
@@ -61,11 +61,11 @@ self.addEventListener('push', event => {
         try {
             const cache = await caches.open('driverbutler-pax-session');
             const res = await cache.match('/auth-status');
-            
+
             if (res) {
                 const authStatus = await res.json();
                 const tutteLeFinestre = await clients.matchAll({ type: 'window', includeUncontrolled: true });
-                const finestrePax = tutteLeFinestre.filter(c => c.url.includes('/passeggeri/'));
+                const finestrePax = tutteLeFinestre.filter(c => c.url && c.url.startsWith(self.registration.scope));
 
                 if (authStatus.ricordami === false && finestrePax.length === 0) {
                     const sub = await self.registration.pushManager.getSubscription();
@@ -78,7 +78,7 @@ self.addEventListener('push', event => {
             let urlDestinazione = './viaggiprogrammati.html';
             let titoloNotifica = "Aggiornamento Viaggio";
             let corpoNotifica = "Controlla i tuoi viaggi in programma per i dettagli.";
-            let tagNotifica = 'driverbutler-pax-' + Date.now();
+            let tagNotifica = 'db-pax-' + Date.now();
 
             if (event.data) {
                 try {
@@ -94,17 +94,17 @@ self.addEventListener('push', event => {
                 navigator.setAppBadge(1).catch(() => {});
             }
 
-            const opzioni = {
+            await self.registration.showNotification(titoloNotifica, {
                 body: corpoNotifica,
                 icon: '../logo/icona-pwa.png',
                 badge: '../logo/badge-bianco.png',
-                data: { 
+                data: {
                     url: urlDestinazione
                 },
-                tag: tagNotifica
-            };
-
-            await self.registration.showNotification(titoloNotifica, opzioni);
+                tag: tagNotifica,
+                renotify: true,
+                vibrate: [200, 100, 200]
+            });
 
         } catch (e) {
             console.error(e);
@@ -114,20 +114,34 @@ self.addEventListener('push', event => {
 
 self.addEventListener('notificationclick', event => {
     event.notification.close();
-    const urlDestinazione = event.notification.data.url || './viaggiprogrammati.html';
+    const urlRelativo = (event.notification.data && event.notification.data.url)
+        ? event.notification.data.url
+        : './viaggiprogrammati.html';
+    const scopeApp = self.registration.scope;
+    const urlAssoluto = new URL(urlRelativo, scopeApp).href;
 
-    event.waitUntil(
-        clients.matchAll({ type: 'window', includeUncontrolled: true }).then(finestre => {
-            for (let i = 0; i < finestre.length; i++) {
-                const client = finestre[i];
-                if (client.url.includes('passeggeri') && 'focus' in client) {
-                    client.navigate(urlDestinazione);
-                    return client.focus();
+    event.waitUntil((async () => {
+        if ('clearAppBadge' in navigator) {
+            navigator.clearAppBadge().catch(() => {});
+        }
+
+        const finestre = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+        const finestreApp = finestre.filter(c => c.url && c.url.startsWith(scopeApp));
+
+        for (const client of finestreApp) {
+            try {
+                if ('focus' in client) {
+                    await client.focus();
                 }
-            }
-            if (clients.openWindow) {
-                return clients.openWindow(urlDestinazione);
-            }
-        })
-    );
+                if ('navigate' in client) {
+                    await client.navigate(urlAssoluto);
+                }
+                return;
+            } catch (e) {}
+        }
+
+        if (clients.openWindow) {
+            await clients.openWindow(urlAssoluto);
+        }
+    })());
 });

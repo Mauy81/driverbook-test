@@ -62,7 +62,7 @@ self.addEventListener('push', event => {
             if (res) {
                 const authStatus = await res.json();
                 const tutteLeFinestre = await clients.matchAll({ type: 'window', includeUncontrolled: true });
-                const finestreAutisti = tutteLeFinestre.filter(c => c.url.includes('/autisti/'));
+                const finestreAutisti = tutteLeFinestre.filter(c => c.url && c.url.startsWith(self.registration.scope));
 
                 if (authStatus.ricordami === false && finestreAutisti.length === 0) {
                     const sub = await self.registration.pushManager.getSubscription();
@@ -82,15 +82,30 @@ self.addEventListener('push', event => {
                 } catch (e) {}
             }
 
+            if (payloadDati.tipo === 'POSIZIONE_PASSEGGERO') {
+                await self.registration.showNotification(payloadDati.title || "Autista • Posizione passeggero", {
+                    body: payloadDati.body || "Il passeggero ti ha inviato la sua posizione esatta. Tocca per aprire il servizio.",
+                    icon: '../logo/icona-pwa-drv.png',
+                    badge: '../logo/badge-bianco.png',
+                    data: {
+                        url: urlDestinazione
+                    },
+                    tag: payloadDati.tag || ('db-drv-pos-' + Date.now()),
+                    renotify: true,
+                    vibrate: [200, 100, 200]
+                });
+                return;
+            }
+
             if (payloadDati.tipo === 'PROMEMORIA_SERVIZIO') {
-                await self.registration.showNotification(payloadDati.title || "Promemoria Servizio", {
+                await self.registration.showNotification(payloadDati.title || "Autista • Promemoria servizio", {
                     body: payloadDati.body || "Controlla lo stato del servizio.",
                     icon: '../logo/icona-pwa-drv.png',
                     badge: '../logo/badge-bianco.png',
                     data: {
                         url: urlDestinazione
                     },
-                    tag: payloadDati.tag || ('driverbutler-promemoria-drv-' + Date.now()),
+                    tag: payloadDati.tag || ('db-drv-prm-' + Date.now()),
                     renotify: true,
                     vibrate: [200, 100, 200]
                 });
@@ -98,50 +113,66 @@ self.addEventListener('push', event => {
             }
 
             if (payloadDati.tipo === 'ALLERTA_VALUTAZIONE') {
-                await self.registration.showNotification(payloadDati.title || "Aggiornamento Valutazioni", {
+                await self.registration.showNotification(payloadDati.title || "Autista • Aggiornamento valutazioni", {
                     body: payloadDati.body || "Controlla la sezione Valutazioni nel tuo pannello.",
                     icon: '../logo/icona-pwa-drv.png',
                     badge: '../logo/badge-bianco.png',
                     data: {
                         url: urlDestinazione
                     },
-                    tag: 'driverbutler-valutazioni-drv',
+                    tag: payloadDati.tag || 'db-drv-val',
                     renotify: true,
                     vibrate: [200, 100, 200]
                 });
                 return;
             }
 
-            const notifiche = await self.registration.getNotifications({ tag: 'driverbutler-assegnazione-drv' });
-            let conteggio = 1;
+            if (payloadDati.tipo === 'NUOVA_ASSEGNAZIONE' || (!payloadDati.tipo && !payloadDati.title)) {
+                const tagAss = payloadDati.tag || 'db-drv-ass';
+                const notifiche = await self.registration.getNotifications({ tag: tagAss });
+                let conteggio = 1;
 
-            if (notifiche && notifiche.length > 0) {
-                const vecchia = notifiche[0];
-                if (vecchia.data && vecchia.data.conteggio) {
-                    conteggio = vecchia.data.conteggio + 1;
+                if (notifiche && notifiche.length > 0) {
+                    const vecchia = notifiche[0];
+                    if (vecchia.data && vecchia.data.conteggio) {
+                        conteggio = vecchia.data.conteggio + 1;
+                    }
                 }
+
+                const titoloNotifica = conteggio === 1
+                    ? "Autista • 1 nuovo servizio assegnato"
+                    : `Autista • ${conteggio} nuovi servizi assegnati`;
+
+                if ('setAppBadge' in navigator) {
+                    navigator.setAppBadge(conteggio).catch(() => {});
+                }
+
+                await self.registration.showNotification(titoloNotifica, {
+                    body: payloadDati.body || "Controlla la sezione I Miei Servizi per i dettagli.",
+                    icon: '../logo/icona-pwa-drv.png',
+                    badge: '../logo/badge-bianco.png',
+                    data: {
+                        url: urlDestinazione,
+                        conteggio: conteggio
+                    },
+                    tag: tagAss,
+                    renotify: true,
+                    vibrate: [200, 100, 200]
+                });
+                return;
             }
 
-            const titoloNotifica = conteggio === 1 ? "1 nuovo servizio assegnato" : `${conteggio} nuovi servizi assegnati`;
-
-            if ('setAppBadge' in navigator) {
-                navigator.setAppBadge(conteggio).catch(() => {});
-            }
-
-            const opzioni = {
-                body: payloadDati.body || "Controlla la sezione I Miei Servizi per i dettagli.",
+            await self.registration.showNotification(payloadDati.title || "Autista • Aggiornamento", {
+                body: payloadDati.body || "Apri l'app per i dettagli.",
                 icon: '../logo/icona-pwa-drv.png',
                 badge: '../logo/badge-bianco.png',
                 data: {
-                    url: './imieiservizi_drv.html',
-                    conteggio: conteggio
+                    url: urlDestinazione
                 },
-                tag: 'driverbutler-assegnazione-drv',
+                tag: payloadDati.tag || ('db-drv-gen-' + Date.now()),
                 renotify: true,
                 vibrate: [200, 100, 200]
-            };
-
-            await self.registration.showNotification(titoloNotifica, opzioni);
+            });
 
         } catch (e) {
             console.error(e);
@@ -151,20 +182,34 @@ self.addEventListener('push', event => {
 
 self.addEventListener('notificationclick', event => {
     event.notification.close();
-    const urlDestinazione = (event.notification.data && event.notification.data.url) ? event.notification.data.url : './imieiservizi_drv.html';
+    const urlRelativo = (event.notification.data && event.notification.data.url)
+        ? event.notification.data.url
+        : './imieiservizi_drv.html';
+    const scopeApp = self.registration.scope;
+    const urlAssoluto = new URL(urlRelativo, scopeApp).href;
 
-    event.waitUntil(
-        clients.matchAll({ type: 'window', includeUncontrolled: true }).then(finestre => {
-            for (let i = 0; i < finestre.length; i++) {
-                const client = finestre[i];
-                if (client.url.includes('/autisti/') && 'focus' in client) {
-                    client.navigate(urlDestinazione);
-                    return client.focus();
+    event.waitUntil((async () => {
+        if ('clearAppBadge' in navigator) {
+            navigator.clearAppBadge().catch(() => {});
+        }
+
+        const finestre = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+        const finestreApp = finestre.filter(c => c.url && c.url.startsWith(scopeApp));
+
+        for (const client of finestreApp) {
+            try {
+                if ('focus' in client) {
+                    await client.focus();
                 }
-            }
-            if (clients.openWindow) {
-                return clients.openWindow(urlDestinazione);
-            }
-        })
-    );
+                if ('navigate' in client) {
+                    await client.navigate(urlAssoluto);
+                }
+                return;
+            } catch (e) {}
+        }
+
+        if (clients.openWindow) {
+            await clients.openWindow(urlAssoluto);
+        }
+    })());
 });

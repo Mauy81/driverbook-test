@@ -22,7 +22,7 @@ self.addEventListener('install', event => {
     event.waitUntil(
         caches.open(CACHE_NAME).then(cache => cache.addAll(urlsToCache))
     );
-    self.skipWaiting(); 
+    self.skipWaiting();
 });
 
 self.addEventListener('activate', event => {
@@ -66,11 +66,11 @@ self.addEventListener('push', event => {
         try {
             const cache = await caches.open('driverbutler-partner-session');
             const res = await cache.match('/auth-status');
-            
+
             if (res) {
                 const authStatus = await res.json();
                 const tutteLeFinestre = await clients.matchAll({ type: 'window', includeUncontrolled: true });
-                const finestrePartner = tutteLeFinestre.filter(c => c.url.includes('/partner/'));
+                const finestrePartner = tutteLeFinestre.filter(c => c.url && c.url.startsWith(self.registration.scope));
 
                 if (authStatus.ricordami === false && finestrePartner.length === 0) {
                     const sub = await self.registration.pushManager.getSubscription();
@@ -90,15 +90,30 @@ self.addEventListener('push', event => {
                 } catch (e) {}
             }
 
+            if (payloadDati.tipo === 'POSIZIONE_PASSEGGERO') {
+                await self.registration.showNotification(payloadDati.title || "Partner • Posizione passeggero", {
+                    body: payloadDati.body || "Il passeggero ti ha inviato la sua posizione esatta. Tocca per aprire il servizio.",
+                    icon: '../logo/icona-pwa-prt.png',
+                    badge: '../logo/badge-bianco.png',
+                    data: {
+                        url: urlDestinazione
+                    },
+                    tag: payloadDati.tag || ('db-prt-pos-' + Date.now()),
+                    renotify: true,
+                    vibrate: [200, 100, 200]
+                });
+                return;
+            }
+
             if (payloadDati.tipo === 'PROMEMORIA_SERVIZIO') {
-                await self.registration.showNotification(payloadDati.title || "Promemoria Servizio", {
+                await self.registration.showNotification(payloadDati.title || "Partner • Promemoria servizio", {
                     body: payloadDati.body || "Controlla lo stato del servizio.",
                     icon: '../logo/icona-pwa-prt.png',
                     badge: '../logo/badge-bianco.png',
                     data: {
                         url: urlDestinazione
                     },
-                    tag: payloadDati.tag || ('driverbutler-promemoria-' + Date.now()),
+                    tag: payloadDati.tag || ('db-prt-prm-' + Date.now()),
                     renotify: true,
                     vibrate: [200, 100, 200]
                 });
@@ -121,7 +136,7 @@ self.addEventListener('push', event => {
                     data: {
                         url: urlDestinazione
                     },
-                    tag: payloadDati.tag || ('driverbutler-sollecito-' + Date.now()),
+                    tag: payloadDati.tag || ('db-prt-sol-' + Date.now()),
                     renotify: true,
                     silent: isNotte
                 };
@@ -130,7 +145,7 @@ self.addEventListener('push', event => {
                     opzioniSollecito.vibrate = [200, 100, 200];
                 }
 
-                await self.registration.showNotification(payloadDati.title || "Richiesta in scadenza", opzioniSollecito);
+                await self.registration.showNotification(payloadDati.title || "Partner • Richiesta in scadenza", opzioniSollecito);
                 return;
             }
 
@@ -143,7 +158,7 @@ self.addEventListener('push', event => {
                     data: {
                         url: urlDestinazione
                     },
-                    tag: payloadDati.tag || 'driverbutler-annullamento',
+                    tag: payloadDati.tag || 'db-prt-ann',
                     renotify: !isSilenziosa,
                     silent: isSilenziosa
                 };
@@ -152,19 +167,19 @@ self.addEventListener('push', event => {
                     opzioniAnnullamento.vibrate = [200, 100, 200];
                 }
 
-                await self.registration.showNotification(payloadDati.title || "Servizio Annullato", opzioniAnnullamento);
+                await self.registration.showNotification(payloadDati.title || "Partner • Servizio annullato", opzioniAnnullamento);
                 return;
             }
 
             if (payloadDati.tipo === 'ALLERTA_VALUTAZIONE') {
-                await self.registration.showNotification(payloadDati.title || "Aggiornamento Valutazioni", {
+                await self.registration.showNotification(payloadDati.title || "Partner • Aggiornamento valutazioni", {
                     body: payloadDati.body || "Controlla la sezione Valutazioni nel tuo pannello.",
                     icon: '../logo/icona-pwa-prt.png',
                     badge: '../logo/badge-bianco.png',
                     data: {
                         url: urlDestinazione
                     },
-                    tag: 'driverbutler-valutazioni',
+                    tag: payloadDati.tag || 'db-prt-val',
                     renotify: true,
                     vibrate: [200, 100, 200]
                 });
@@ -172,49 +187,65 @@ self.addEventListener('push', event => {
             }
 
             if (payloadDati.tipo === 'ECCEDENZA_AGGIORNAMENTO') {
-                await self.registration.showNotification(payloadDati.title || "Aggiornamento Eccedenza", {
+                await self.registration.showNotification(payloadDati.title || "Partner • Aggiornamento eccedenza", {
                     body: payloadDati.body || "Controlla la sezione Eccedenze per i dettagli.",
                     icon: '../logo/icona-pwa-prt.png',
                     badge: '../logo/badge-bianco.png',
                     data: {
                         url: urlDestinazione
                     },
-                    tag: payloadDati.tag || ('driverbutler-eccedenza-' + Date.now()),
+                    tag: payloadDati.tag || ('db-prt-ecc-' + Date.now()),
                     renotify: false,
                     silent: true
                 });
                 return;
             }
 
-            const notifiche = await self.registration.getNotifications({ tag: 'driverbutler-notifiche' });
-            let conteggio = 1;
-            
-            if (notifiche && notifiche.length > 0) {
-                const vecchia = notifiche[0];
-                if (vecchia.data && vecchia.data.conteggio) {
-                    conteggio = vecchia.data.conteggio + 1;
+            if (payloadDati.tipo === 'NUOVA_CORSA' || (!payloadDati.tipo && !payloadDati.title)) {
+                const tagCorse = payloadDati.tag || 'db-prt-corse';
+                const notifiche = await self.registration.getNotifications({ tag: tagCorse });
+                let conteggio = 1;
+
+                if (notifiche && notifiche.length > 0) {
+                    const vecchia = notifiche[0];
+                    if (vecchia.data && vecchia.data.conteggio) {
+                        conteggio = vecchia.data.conteggio + 1;
+                    }
                 }
+
+                const titoloNotifica = conteggio === 1
+                    ? "Partner • 1 nuovo servizio disponibile"
+                    : `Partner • ${conteggio} nuovi servizi disponibili`;
+
+                if ('setAppBadge' in navigator) {
+                    navigator.setAppBadge(conteggio).catch(() => {});
+                }
+
+                await self.registration.showNotification(titoloNotifica, {
+                    body: payloadDati.body || "Controlla la bacheca per i dettagli.",
+                    icon: '../logo/icona-pwa-prt.png',
+                    badge: '../logo/badge-bianco.png',
+                    data: {
+                        url: urlDestinazione,
+                        conteggio: conteggio
+                    },
+                    tag: tagCorse,
+                    silent: true
+                });
+                return;
             }
 
-            let titoloNotifica = conteggio === 1 ? "1 nuovo servizio disponibile" : `${conteggio} nuovi servizi disponibili`;
-
-            if ('setAppBadge' in navigator) {
-                navigator.setAppBadge(conteggio).catch(() => {});
-            }
-
-            const opzioni = {
-                body: "Controlla la bacheca per i dettagli.",
+            await self.registration.showNotification(payloadDati.title || "Partner • Aggiornamento", {
+                body: payloadDati.body || "Apri l'app per i dettagli.",
                 icon: '../logo/icona-pwa-prt.png',
                 badge: '../logo/badge-bianco.png',
-                data: { 
-                    url: urlDestinazione,
-                    conteggio: conteggio 
+                data: {
+                    url: urlDestinazione
                 },
-                tag: 'driverbutler-notifiche',
-                silent: true
-            };
-
-            await self.registration.showNotification(titoloNotifica, opzioni);
+                tag: payloadDati.tag || ('db-prt-gen-' + Date.now()),
+                renotify: true,
+                vibrate: [200, 100, 200]
+            });
 
         } catch (e) {
             console.error(e);
@@ -224,20 +255,34 @@ self.addEventListener('push', event => {
 
 self.addEventListener('notificationclick', event => {
     event.notification.close();
-    const urlDestinazione = event.notification.data.url || './bacheca_prt.html';
+    const urlRelativo = (event.notification.data && event.notification.data.url)
+        ? event.notification.data.url
+        : './bacheca_prt.html';
+    const scopeApp = self.registration.scope;
+    const urlAssoluto = new URL(urlRelativo, scopeApp).href;
 
-    event.waitUntil(
-        clients.matchAll({ type: 'window', includeUncontrolled: true }).then(finestre => {
-            for (let i = 0; i < finestre.length; i++) {
-                const client = finestre[i];
-                if (client.url.includes('partner') && 'focus' in client) {
-                    client.navigate(urlDestinazione);
-                    return client.focus();
+    event.waitUntil((async () => {
+        if ('clearAppBadge' in navigator) {
+            navigator.clearAppBadge().catch(() => {});
+        }
+
+        const finestre = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+        const finestreApp = finestre.filter(c => c.url && c.url.startsWith(scopeApp));
+
+        for (const client of finestreApp) {
+            try {
+                if ('focus' in client) {
+                    await client.focus();
                 }
-            }
-            if (clients.openWindow) {
-                return clients.openWindow(urlDestinazione);
-            }
-        })
-    );
+                if ('navigate' in client) {
+                    await client.navigate(urlAssoluto);
+                }
+                return;
+            } catch (e) {}
+        }
+
+        if (clients.openWindow) {
+            await clients.openWindow(urlAssoluto);
+        }
+    })());
 });
