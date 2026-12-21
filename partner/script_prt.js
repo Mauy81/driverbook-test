@@ -3265,7 +3265,7 @@ function azzeraNotifichePWA() {
         navigator.serviceWorker.ready.then(registration => {
             registration.getNotifications().then(notifiche => {
                 notifiche.forEach(notifica => {
-                    if (notifica.tag && (notifica.tag === 'driverbutler-notifiche' || notifica.tag.startsWith('driverbutler-sollecito') || notifica.tag.startsWith('driverbutler-promemoria'))) {
+                    if (notifica.tag && (notifica.tag === 'db-prt-corse' || notifica.tag.startsWith('db-prt-sol') || notifica.tag.startsWith('db-prt-prm') || notifica.tag.startsWith('db-prt-pos') || notifica.tag === 'driverbutler-notifiche' || notifica.tag.startsWith('driverbutler-sollecito') || notifica.tag.startsWith('driverbutler-promemoria'))) {
                         notifica.close();
                     }
                 });

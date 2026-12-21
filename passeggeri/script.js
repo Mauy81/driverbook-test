@@ -2634,7 +2634,7 @@ function azzeraNotifichePWAPax() {
         navigator.serviceWorker.ready.then(registration => {
             registration.getNotifications().then(notifiche => {
                 notifiche.forEach(notifica => {
-                    if (notifica.tag && notifica.tag.startsWith('driverbutler-pax')) {
+                    if (notifica.tag && (notifica.tag.startsWith('db-pax-') || notifica.tag.startsWith('driverbutler-pax'))) {
                         notifica.close();
                     }
                 });

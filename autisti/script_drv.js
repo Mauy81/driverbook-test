@@ -2293,7 +2293,7 @@ function azzeraNotifichePWA() {
         navigator.serviceWorker.ready.then(registration => {
             registration.getNotifications().then(notifiche => {
                 notifiche.forEach(notifica => {
-                    if (notifica.tag && (notifica.tag === 'driverbutler-assegnazione-drv' || notifica.tag.startsWith('driverbutler-promemoria-drv'))) {
+                    if (notifica.tag && (notifica.tag === 'db-drv-ass' || notifica.tag.startsWith('db-drv-prm') || notifica.tag.startsWith('db-drv-pos') || notifica.tag === 'driverbutler-assegnazione-drv' || notifica.tag.startsWith('driverbutler-promemoria-drv'))) {
                         notifica.close();
                     }
                 });

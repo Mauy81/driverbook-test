@@ -21,7 +21,14 @@ self.addEventListener('install', event => {
 });
 
 self.addEventListener('activate', event => {
-    const cacheConsentite = [CACHE_NAME, 'driverbutler-pax-session'];
+    const cacheConsentite = [
+        'driverbutler-pax-cache',
+        'driverbutler-pax-session',
+        'partner-driverbutler-cache',
+        'driverbutler-partner-session',
+        'driver-driverbutler-cache',
+        'driverbutler-driver-session'
+    ];
     event.waitUntil(
         caches.keys().then(cacheNames => {
             return Promise.all(
