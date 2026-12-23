@@ -2723,8 +2723,20 @@ body.page-turni .login-wrapper,
 
 .tabs-vista-turni {
     display: flex;
-    gap: 20px;
+    flex-wrap: wrap;
+    column-gap: 18px;
+    row-gap: 10px;
     margin-bottom: 14px;
+}
+
+@media (max-width: 450px) {
+    .tabs-vista-turni {
+        column-gap: 12px;
+    }
+    .tab-voce {
+        font-size: 0.68rem;
+        letter-spacing: 0.4px;
+    }
 }
 
 .tab-voce {

@@ -224,6 +224,21 @@ self.addEventListener('push', event => {
                 return;
             }
 
+            if (payloadDati.tipo === 'ECCEDENZA_SCADUTA') {
+                await self.registration.showNotification(payloadDati.title || "Partner • Eccedenza scaduta", {
+                    body: payloadDati.body || "Nessuna azienda ha preso in carico il servizio. L'eccedenza è stata rimossa dalla Bacheca e spostata in \"Scadute\".",
+                    icon: '../logo/icona-pwa-prt.png',
+                    badge: '../logo/badge-bianco.png',
+                    data: {
+                        url: urlDestinazione || './eccedenze_prt.html?tab=scadute'
+                    },
+                    tag: payloadDati.tag || ('db-prt-ecc-scad-' + Date.now()),
+                    renotify: true,
+                    vibrate: [200, 100, 200]
+                });
+                return;
+            }
+
             if (payloadDati.tipo === 'NUOVA_CORSA' || (!payloadDati.tipo && !payloadDati.title)) {
                 const tagCorse = payloadDati.tag || 'db-prt-corse';
                 const notifiche = await self.registration.getNotifications({ tag: tagCorse });

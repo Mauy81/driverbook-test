@@ -176,17 +176,21 @@ function passaATabEccedenze(tab) {
     const btnNuovo = document.getElementById('tab_ecc_nuovo');
     const btnAttesa = document.getElementById('tab_ecc_attesa');
     const btnPrese = document.getElementById('tab_ecc_prese');
+    const btnScadute = document.getElementById('tab_ecc_scadute');
     const vistaNuovo = document.getElementById('vista_ecc_nuovo');
     const vistaAttesa = document.getElementById('vista_ecc_attesa');
     const vistaPrese = document.getElementById('vista_ecc_prese');
+    const vistaScadute = document.getElementById('vista_ecc_scadute');
 
     if (btnNuovo) btnNuovo.classList.toggle('attivo', tab === 'nuovo');
     if (btnAttesa) btnAttesa.classList.toggle('attivo', tab === 'attesa');
     if (btnPrese) btnPrese.classList.toggle('attivo', tab === 'prese');
+    if (btnScadute) btnScadute.classList.toggle('attivo', tab === 'scadute');
 
     if (vistaNuovo) vistaNuovo.classList.toggle('hidden', tab !== 'nuovo');
     if (vistaAttesa) vistaAttesa.classList.toggle('hidden', tab !== 'attesa');
     if (vistaPrese) vistaPrese.classList.toggle('hidden', tab !== 'prese');
+    if (vistaScadute) vistaScadute.classList.toggle('hidden', tab !== 'scadute');
 }
 
 function aggiornaCampiTipoServizioEcc() {
@@ -520,8 +524,14 @@ async function preparaESalvaEccedenza(event) {
             svuotaCacheEccedenze();
             resetFormEccedenza(false);
             await caricaEccedenze(true);
-            passaATabEccedenze('prese');
-            mostraMessaggioBottone('msg_stato_ecc', 'Questa eccedenza è già stata presa da un altro partner e non è più modificabile.', 'errore');
+            const aggiornata = eccedenzeDb.find(s => s.codice_prenotazione === codiceModifica);
+            if (aggiornata && aggiornata.stato === 'ANNULLATO') {
+                passaATabEccedenze('scadute');
+                mostraMessaggioBottone('msg_stato_ecc', 'Questa eccedenza è scaduta e non è più modificabile.', 'errore');
+            } else {
+                passaATabEccedenze('prese');
+                mostraMessaggioBottone('msg_stato_ecc', 'Questa eccedenza è già stata presa da un altro partner e non è più modificabile.', 'errore');
+            }
             return;
         }
 
@@ -669,13 +679,17 @@ function getEtichettaStatoEccedenza(stato) {
         IN_STRADA: 'IN STRADA',
         SUL_POSTO: 'SUL POSTO',
         A_BORDO: 'A BORDO',
-        COMPLETATO: 'COMPLETATO'
+        COMPLETATO: 'COMPLETATO',
+        ANNULLATO: 'SCADUTA'
     };
     return mappa[stato] || stato || '-';
 }
 
-function renderizzaCardListaEccedenze(contenitore, lista, isPrese, mappaContatti) {
+function renderizzaCardListaEccedenze(contenitore, lista, tipoLista, mappaContatti) {
     if (!contenitore) return;
+
+    const isPrese = tipoLista === 'prese';
+    const isScadute = tipoLista === 'scadute';
 
     const codiciAperti = [];
     contenitore.querySelectorAll('.card-bacheca-minimal.aperta').forEach(card => {
@@ -692,7 +706,7 @@ function renderizzaCardListaEccedenze(contenitore, lista, isPrese, mappaContatti
     if (!Array.isArray(lista) || lista.length === 0) {
         const msgVuoto = isPrese
             ? 'Nessuna eccedenza presa in carico.'
-            : 'Nessuna eccedenza in attesa di accettazione.';
+            : (isScadute ? 'Nessuna eccedenza scaduta.' : 'Nessuna eccedenza in attesa di accettazione.');
         contenitore.innerHTML = `<div class="msg-lista-info">${msgVuoto}</div>`;
         return;
     }
@@ -738,7 +752,7 @@ function renderizzaCardListaEccedenze(contenitore, lista, isPrese, mappaContatti
         const spanIntestazione = clone.querySelector('[data-bind="intestazione_unificata"]');
         spanIntestazione.textContent = `${dataBreve} ${String(servizio.ora_partenza || '').slice(0, 5)} - ${tipoStr} - ${vetturaPulita}`;
 
-        if (servizio.stato === 'COMPLETATO') {
+        if (servizio.stato === 'COMPLETATO' || servizio.stato === 'ANNULLATO') {
             spanIntestazione.classList.remove('bacheca-data-evidenziata');
             spanIntestazione.classList.add('bacheca-data-scadenza');
         }
@@ -904,7 +918,7 @@ function renderizzaCardListaEccedenze(contenitore, lista, isPrese, mappaContatti
 
         clone.querySelector('[data-bind="codice_prenotazione_dettaglio"]').textContent = servizio.codice_prenotazione || '-';
 
-        if (!isPrese && servizio.stato === 'IN_ATTESA') {
+        if (tipoLista === 'attesa' && servizio.stato === 'IN_ATTESA') {
             const azioniBlock = clone.querySelector('[data-bind-container="azioni_attesa_block"]');
             if (azioniBlock) azioniBlock.classList.remove('hidden');
             clone.querySelector('[data-bind-action="modifica"]').onclick = function(e) {
@@ -932,28 +946,32 @@ function renderizzaEccedenze(listaTotale, mappaContatti) {
     const lista = Array.isArray(listaTotale) ? listaTotale : [];
     const inAttesa = lista.filter(s => s.stato === 'IN_ATTESA');
     const preseAttive = lista.filter(s => ['CONFERMATO', 'ASSEGNATO', 'IN_STRADA', 'SUL_POSTO', 'A_BORDO'].includes(s.stato));
-    const preseCompletate = lista
-        .filter(s => s.stato === 'COMPLETATO')
-        .sort((a, b) => {
-            const cmpData = String(b.data_partenza || '').localeCompare(String(a.data_partenza || ''));
-            if (cmpData !== 0) return cmpData;
-            return String(b.ora_partenza || '').localeCompare(String(a.ora_partenza || ''));
-        });
+    const ordinaPiuRecentiPrima = (a, b) => {
+        const cmpData = String(b.data_partenza || '').localeCompare(String(a.data_partenza || ''));
+        if (cmpData !== 0) return cmpData;
+        return String(b.ora_partenza || '').localeCompare(String(a.ora_partenza || ''));
+    };
+    const preseCompletate = lista.filter(s => s.stato === 'COMPLETATO').sort(ordinaPiuRecentiPrima);
     const prese = [...preseAttive, ...preseCompletate];
+    const scadute = lista.filter(s => s.stato === 'ANNULLATO').sort(ordinaPiuRecentiPrima);
 
     const tabAttesa = document.getElementById('tab_ecc_attesa');
     const tabPrese = document.getElementById('tab_ecc_prese');
+    const tabScadute = document.getElementById('tab_ecc_scadute');
     if (tabAttesa) tabAttesa.textContent = `In attesa (${inAttesa.length})`;
     if (tabPrese) tabPrese.textContent = `Prese (${prese.length})`;
+    if (tabScadute) tabScadute.textContent = `Scadute (${scadute.length})`;
 
-    renderizzaCardListaEccedenze(document.getElementById('lista_eccedenze_attesa'), inAttesa, false, mappaContatti);
-    renderizzaCardListaEccedenze(document.getElementById('lista_eccedenze_prese'), prese, true, mappaContatti);
+    renderizzaCardListaEccedenze(document.getElementById('lista_eccedenze_attesa'), inAttesa, 'attesa', mappaContatti);
+    renderizzaCardListaEccedenze(document.getElementById('lista_eccedenze_prese'), prese, 'prese', mappaContatti);
+    renderizzaCardListaEccedenze(document.getElementById('lista_eccedenze_scadute'), scadute, 'scadute', mappaContatti);
 }
 
 async function caricaEccedenze(silenzioso = false) {
     const contAttesa = document.getElementById('lista_eccedenze_attesa');
     const contPrese = document.getElementById('lista_eccedenze_prese');
-    if (!contAttesa || !contPrese) return;
+    const contScadute = document.getElementById('lista_eccedenze_scadute');
+    if (!contAttesa || !contPrese || !contScadute) return;
 
     const cacheEcc = leggiCachePartner('eccedenze');
     if (!silenzioso) {
@@ -964,6 +982,7 @@ async function caricaEccedenze(silenzioso = false) {
         } else {
             contAttesa.innerHTML = '<div class="msg-lista-info">Caricamento in corso...</div>';
             contPrese.innerHTML = '<div class="msg-lista-info">Caricamento in corso...</div>';
+            contScadute.innerHTML = '<div class="msg-lista-info">Caricamento in corso...</div>';
         }
     }
 
@@ -982,7 +1001,7 @@ async function caricaEccedenze(silenzioso = false) {
         if (!contesto) throw new Error('Utente non autorizzato');
         contestoEccCorrente = contesto;
 
-        const res = await fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/prenotazioni?id_partner_cedente=eq.${encodeURIComponent(contesto.idPartnerAzienda)}&origine_corsa=eq.ECCEDENZA&stato=in.(IN_ATTESA,CONFERMATO,ASSEGNATO,IN_STRADA,SUL_POSTO,A_BORDO,COMPLETATO)&order=data_partenza.asc,ora_partenza.asc`, {
+        const res = await fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/prenotazioni?id_partner_cedente=eq.${encodeURIComponent(contesto.idPartnerAzienda)}&origine_corsa=eq.ECCEDENZA&stato=in.(IN_ATTESA,CONFERMATO,ASSEGNATO,IN_STRADA,SUL_POSTO,A_BORDO,COMPLETATO,ANNULLATO)&order=data_partenza.asc,ora_partenza.asc`, {
             headers: { "apikey": CHIAVE_ANON_ECC, "Authorization": "Bearer " + token }
         });
 
@@ -990,7 +1009,7 @@ async function caricaEccedenze(silenzioso = false) {
         const servizi = await res.json();
 
         const codiciPrese = servizi
-            .filter(s => s.stato !== 'IN_ATTESA' && s.codice_prenotazione)
+            .filter(s => s.stato !== 'IN_ATTESA' && s.stato !== 'ANNULLATO' && s.codice_prenotazione)
             .map(s => s.codice_prenotazione);
 
         let mappaContatti = {};
@@ -1030,6 +1049,7 @@ async function caricaEccedenze(silenzioso = false) {
         if (!cacheEcc) {
             contAttesa.innerHTML = '<div class="msg-lista-errore">Impossibile caricare le eccedenze. Riprova.</div>';
             contPrese.innerHTML = '<div class="msg-lista-errore">Impossibile caricare le eccedenze. Riprova.</div>';
+            contScadute.innerHTML = '<div class="msg-lista-errore">Impossibile caricare le eccedenze. Riprova.</div>';
         }
     }
 }
@@ -1044,7 +1064,7 @@ function inizializzaEccedenze() {
     if (codiceParam) {
         codiceTargetScrollEcc = codiceParam;
     }
-    if (tabParam === 'attesa' || tabParam === 'prese') {
+    if (tabParam === 'attesa' || tabParam === 'prese' || tabParam === 'scadute') {
         passaATabEccedenze(tabParam);
     }
 
@@ -1142,6 +1162,8 @@ function inizializzaEccedenze() {
     document.getElementById('tab_ecc_nuovo').addEventListener('click', () => passaATabEccedenze('nuovo'));
     document.getElementById('tab_ecc_attesa').addEventListener('click', () => passaATabEccedenze('attesa'));
     document.getElementById('tab_ecc_prese').addEventListener('click', () => passaATabEccedenze('prese'));
+    const btnTabScadute = document.getElementById('tab_ecc_scadute');
+    if (btnTabScadute) btnTabScadute.addEventListener('click', () => passaATabEccedenze('scadute'));
 
     document.getElementById('ecc_tipo_servizio').addEventListener('change', aggiornaCampiTipoServizioEcc);
     document.getElementById('ecc_chk_hub').addEventListener('change', aggiornaSezioneHubEcc);
