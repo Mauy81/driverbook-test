@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Abbonamento - DriverButler</title>
+    <link rel="stylesheet" href="style_prt.css">
+    <link rel="manifest" href="manifest_prt.json">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <link rel="apple-touch-icon" href="../logo/icona-pwa-prt.png">
+</head>
+<body class="page-abbonamento">
+    <div id="menu-principale"></div>
+
+    <main class="login-wrapper">
+        <div class="auth-card" id="card_abbonamento">
+            <div class="auth-header">
+                <h1>Abbonamento</h1>
+            </div>
+
+            <div id="msg_abb_loading" class="messaggio-stato-bacheca">
+                Verifica abbonamento in corso...
+            </div>
+
+            <div id="box_abb_solo_titolare" class="hidden">
+                <div class="schermata-feedback">
+                    <svg class="feedback-icona feedback-icona-errore" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                        <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                    </svg>
+                    <h2 class="feedback-titolo">Area riservata al Titolare</h2>
+                    <p class="feedback-testo">Solo il titolare dell'account aziendale può visualizzare e gestire l'abbonamento DriverButler Pro.</p>
+                    <a data-href="dashboard_prt.html" class="btn link-cliccabile">Torna al Pannello Utente</a>
+                </div>
+            </div>
+
+            <div id="contenitore_abbonamento" class="hidden">
+                <div class="box-sezione-turni">
+                    <div class="bacheca-sezione-titolo">STATO ATTUALE</div>
+                    <div class="checkout-style-block">
+                        <div class="checkout-style-row">
+                            <span class="checkout-style-label">Stato Piano Pro</span>
+                            <span class="checkout-style-value abb-stato-valore" id="abb_badge_stato">-</span>
+                        </div>
+                        <div class="checkout-style-row">
+                            <span class="checkout-style-label">Piano Selezionato</span>
+                            <span class="checkout-style-value" id="abb_val_piano">-</span>
+                        </div>
+                        <div class="checkout-style-row">
+                            <span class="checkout-style-label">Scadenza / Prossimo Rinnovo</span>
+                            <span class="checkout-style-value" id="abb_val_scadenza">-</span>
+                        </div>
+                        <div class="checkout-style-row">
+                            <span class="checkout-style-label">Giorni Rimanenti</span>
+                            <span class="checkout-style-value" id="abb_val_giorni">-</span>
+                        </div>
+                        <div class="checkout-style-row">
+                            <span class="checkout-style-label">Rinnovo Automatico</span>
+                            <span class="checkout-style-value" id="abb_val_rinnovo">-</span>
+                        </div>
+                    </div>
+                    <div id="abb_nota_stato" class="testo-nota-grigia margine-top-10 hidden"></div>
+                </div>
+
+                <div class="box-sezione-turni">
+                    <div class="bacheca-sezione-titolo">COSA INCLUDE IL PIANO PRO</div>
+                    <div class="lista-ottimizzazione-item">- Planning Giornaliero completo</div>
+                    <div class="lista-ottimizzazione-item">- Gestione Servizi Extra</div>
+                    <div class="lista-ottimizzazione-item">- Gestione Turni, Riposi e App Autisti</div>
+                    <div class="lista-ottimizzazione-item">- Gestione Dipendenti e Operativi</div>
+                    <div class="lista-ottimizzazione-item">- Gestione Flotta illimitata (oltre i 2 mezzi inclusi)</div>
+                </div>
+
+                <div class="box-sezione-turni">
+                    <div class="bacheca-sezione-titolo">SCEGLI IL PIANO</div>
+                    <div class="abb-griglia-piani">
+                        <button type="button" id="opt_piano_mensile" class="abb-piano-card" data-piano="MENSILE">
+                            <span class="abb-piano-riga">
+                                <span class="abb-piano-titolo">Mensile</span>
+                            </span>
+                            <span class="abb-piano-prezzo">69 € <span class="abb-piano-iva">+ IVA / mese</span></span>
+                            <span class="label-nota">Rinnovo automatico mensile. Disdici quando vuoi.</span>
+                        </button>
+
+                        <button type="button" id="opt_piano_annuale" class="abb-piano-card selezionato" data-piano="ANNUALE">
+                            <span class="abb-piano-riga">
+                                <span class="abb-piano-titolo">Annuale</span>
+                                <span class="abb-piano-tag">2 MESI GRATIS</span>
+                            </span>
+                            <span class="abb-piano-prezzo">690 € <span class="abb-piano-iva">+ IVA / anno</span></span>
+                            <span class="label-nota">Risparmi 138 € + IVA l'anno. Disdici quando vuoi.</span>
+                        </button>
+                    </div>
+
+                    <div class="label-nota">
+                        Riceverai sempre un avviso automatico (notifica push ed email) 10, 5 e 2 giorni prima di ogni scadenza o rinnovo.
+                    </div>
+
+                    <div id="msg_stato_abb" class="error-message msg-centrato-spaziato"></div>
+
+                    <button type="button" id="btn_azione_principale_abb" class="btn">ATTIVA PIANO PRO</button>
+                </div>
+
+                <div class="box-sezione-turni" id="box_test_abbonamento">
+                    <div class="bacheca-sezione-titolo">MODALITÀ TEST (PRE-STRIPE)</div>
+                    <div class="label-nota">Stripe non è ancora collegato: i pulsanti qui sopra simulano l'attivazione senza addebiti. Usa questi comandi rapidi per provare scadenze e blocchi.</div>
+                    <div class="abb-test-bottoni">
+                        <button type="button" id="btn_test_prova_90" class="btn-mini">PROVA 90 GG</button>
+                        <button type="button" id="btn_test_scadenza_5" class="btn-mini">SCADE TRA 5 GG</button>
+                        <button type="button" id="btn_test_scaduto" class="btn-mini">SIMULA SCADUTO</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div id="modale_conferma_abb" class="modale-overlay hidden">
+        <div class="modale-box">
+            <h3 class="modale-titolo" id="titolo_modale_abb">Conferma</h3>
+            <p class="modale-testo" id="testo_modale_abb"></p>
+            <div class="modale-bottoni-container">
+                <button type="button" id="btn_modale_abb_no" class="btn-modale-bianco">NO</button>
+                <button type="button" id="btn_modale_abb_si" class="btn-modale-bianco">SI</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="script_prt.js"></script>
+    <script src="abbonamento_prt.js"></script>
+</body>
+</html>

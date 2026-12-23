@@ -131,6 +131,7 @@ document.addEventListener("DOMContentLoaded", function() {
 
     if (localStorage.getItem('driverbutler_auth_token')) {
         verificaBadgeValutazioni();
+        recuperaStatoAbbonamentoAutista(true);
     }
 
     if (document.getElementById('contenitore_valutazioni')) {
@@ -2268,6 +2269,8 @@ async function avviaConnessioneRealtime(token) {
             } else if (typeof verificaBadgeValutazioni === 'function') {
                 verificaBadgeValutazioni();
             }
+
+            recuperaStatoAbbonamentoAutista(true);
         }, 400);
     };
 
@@ -2318,6 +2321,7 @@ document.addEventListener('visibilitychange', async () => {
             } else {
                 if (typeof verificaBadgeValutazioni === 'function') verificaBadgeValutazioni();
             }
+            recuperaStatoAbbonamentoAutista(true);
         }
     }
 });
@@ -2871,4 +2875,76 @@ async function rilevaPosizioneStaticaAutista() {
     }
 
     return await leggiCoordinateGpsSingoleAutista();
+}
+
+window._statoAbbonamentoAutistaCache = null;
+window._promessaAbbonamentoAutista = null;
+
+async function recuperaStatoAbbonamentoAutista(forzaRefresh = false) {
+    if (!localStorage.getItem('driverbutler_auth_token')) return null;
+
+    if (!forzaRefresh && window._statoAbbonamentoAutistaCache) {
+        return window._statoAbbonamentoAutistaCache;
+    }
+
+    if (!forzaRefresh && window._promessaAbbonamentoAutista) {
+        return window._promessaAbbonamentoAutista;
+    }
+
+    const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
+
+    window._promessaAbbonamentoAutista = (async () => {
+        try {
+            await rinnovaSessioneSilenziosa(false);
+            const token = localStorage.getItem('driverbutler_auth_token');
+            if (!token) return null;
+
+            const res = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/rpc/get_stato_abbonamento", {
+                method: "POST",
+                headers: {
+                    "apikey": chiaveAnon,
+                    "Authorization": "Bearer " + token,
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({})
+            });
+
+            if (!res.ok) {
+                const fallback = leggiCacheAutista('abbonamento');
+                if (fallback) window._statoAbbonamentoAutistaCache = fallback;
+                return fallback;
+            }
+
+            const dati = await res.json();
+            if (dati) {
+                window._statoAbbonamentoAutistaCache = dati;
+                salvaCacheAutista('abbonamento', dati);
+            }
+            return dati;
+        } catch (e) {
+            const fallback = leggiCacheAutista('abbonamento');
+            if (fallback) window._statoAbbonamentoAutistaCache = fallback;
+            return fallback;
+        } finally {
+            window._promessaAbbonamentoAutista = null;
+        }
+    })();
+
+    return window._promessaAbbonamentoAutista;
+}
+
+function costruisciHtmlBloccoProAutista(titolo, messaggio) {
+    const titoloFinale = titolo || 'Turni e Riposi non disponibili';
+    const testoFinale = messaggio || 'La sezione Turni e Riposi è temporaneamente sospesa perché il Piano Pro aziendale è scaduto. Contatta la tua azienda per informazioni.';
+
+    return `
+        <div class="schermata-feedback">
+            <svg class="feedback-icona feedback-icona-errore" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+            <h2 class="feedback-titolo">${titoloFinale}</h2>
+            <p class="feedback-testo">${testoFinale}</p>
+        </div>
+    `;
 }

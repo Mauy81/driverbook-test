@@ -246,6 +246,7 @@ function renderizzaElencoCalendario(contenitore, serviziTotali, conducentiDispon
 
     const mappaVeicoloPerAutistaFisso = {};
     listaVeicoli.forEach(v => {
+        if (v.disponibile === false || v.sospeso_piano === true) return;
         const condFissoAttivo = getConducenteFissoAttivoVeicolo(v);
         if (condFissoAttivo) {
             mappaVeicoloPerAutistaFisso[condFissoAttivo.codice] = v;
@@ -1059,7 +1060,7 @@ async function caricaServiziCalendario(silenzioso = false) {
         if (!contesto) throw new Error("Errore partner");
         const codicePartner = contesto.codicePartnerAzienda;
 
-        const [res, conducentiDisponibili, tuttiDipRes, prtStoricoRes, flottaRes, statiTurniGiorno, pianiUsciteRes] = await Promise.all([
+        const [res, conducentiDisponibili, tuttiDipRes, prtStoricoRes, flottaRes, statiTurniGiorno, pianiUsciteRes, statoAbb] = await Promise.all([
             fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/prenotazioni?codice_partner_assegnato=eq.${codicePartner}&data_partenza=eq.${dataQuery}&order=ora_partenza.asc`, {
                 headers: {
                     "apikey": chiaveAnon,
@@ -1091,15 +1092,31 @@ async function caricaServiziCalendario(silenzioso = false) {
                     "apikey": chiaveAnon,
                     "Authorization": "Bearer " + token
                 }
-            })
+            }),
+            recuperaStatoAbbonamentoPartner(true)
         ]);
         
         if (!res.ok) throw new Error("Errore recupero prenotazioni");
-        const servizi = await res.json();
+        const serviziRaw = await res.json();
         const tuttiDip = tuttiDipRes.ok ? await tuttiDipRes.json() : [];
         const prtStorico = prtStoricoRes.ok ? await prtStoricoRes.json() : [];
         const veicoliFlottaRaw = flottaRes.ok ? await flottaRes.json() : [];
         const pianiUscite = pianiUsciteRes.ok ? await pianiUsciteRes.json() : [];
+
+        const proAttivo = !(statoAbb && statoAbb.pro_attivo === false);
+        const dataLimitePro = (!proAttivo && statoAbb && statoAbb.data_scadenza_italia)
+            ? String(statoAbb.data_scadenza_italia).slice(0, 10)
+            : '';
+
+        const servizi = (!proAttivo && dataLimitePro && dataQuery > dataLimitePro)
+            ? (serviziRaw || []).filter(s => s.origine_corsa !== 'PROPRIO')
+            : serviziRaw;
+
+        const conducentiOperativi = proAttivo
+            ? conducentiDisponibili
+            : (conducentiDisponibili || []).filter(c => c.tipo === 'partner');
+
+        const statiTurniEffettivi = proAttivo ? statiTurniGiorno : {};
 
         const setTargheProgrammateFuoriServizio = new Set();
         (pianiUscite || []).forEach(p => {
@@ -1152,16 +1169,17 @@ async function caricaServiziCalendario(silenzioso = false) {
 
         const nuovoPayloadCal = {
             servizi: servizi,
-            conducenti: conducentiDisponibili,
+            conducenti: conducentiOperativi,
             storico: mappaStoricoConducenti,
             veicoli: veicoliFlotta,
-            statiTurni: statiTurniGiorno,
-            contattiEcc: mappaContattiEcc
+            statiTurni: statiTurniEffettivi,
+            contattiEcc: mappaContattiEcc,
+            pro_attivo: proAttivo
         };
 
         if (JSON.stringify(nuovoPayloadCal) !== JSON.stringify(cacheCal)) {
             salvaCachePartner(`cal_${dataQuery}`, nuovoPayloadCal);
-            renderizzaElencoCalendario(contenitore, servizi, conducentiDisponibili, dataQuery, token, chiaveAnon, mappaStoricoConducenti, veicoliFlotta, statiTurniGiorno, mappaContattiEcc);
+            renderizzaElencoCalendario(contenitore, servizi, conducentiOperativi, dataQuery, token, chiaveAnon, mappaStoricoConducenti, veicoliFlotta, statiTurniEffettivi, mappaContattiEcc);
         }
         
     } catch (errore) {

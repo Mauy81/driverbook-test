@@ -3531,3 +3531,88 @@ body.planning-fullscreen .fullscreen-toolbar {
         text-align: left;
     }
 }
+
+.abb-stato-valore {
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+}
+
+.abb-griglia-piani {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 12px 0;
+}
+
+.abb-piano-card {
+    width: 100%;
+    background-color: #000000;
+    border: 1px solid #333333;
+    border-radius: 4px;
+    padding: 14px;
+    text-align: left;
+    color: #ffffff;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    transition: border-color 0.2s ease;
+}
+
+.abb-piano-card:hover {
+    border-color: #888888;
+}
+
+.abb-piano-card.selezionato {
+    border: 2px solid #ffffff;
+}
+
+.abb-piano-riga {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.abb-piano-titolo {
+    font-size: 0.85rem;
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: #ffffff;
+}
+
+.abb-piano-tag {
+    font-size: 0.68rem;
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: #aaaaaa;
+}
+
+.abb-piano-prezzo {
+    font-size: 1.15rem;
+    font-weight: bold;
+    color: #ffffff;
+}
+
+.abb-piano-iva {
+    font-size: 0.75rem;
+    font-weight: normal;
+    color: #888888;
+}
+
+.abb-test-bottoni {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.abb-test-bottoni .btn-mini {
+    flex: 1;
+    min-width: 110px;
+    padding: 8px 6px;
+    text-align: center;
+}

@@ -1,6 +1,52 @@
 let idDipendenteInModifica = null;
 let emailOriginaleDipendenteInModifica = null;
 let funzioneApriModificaDipendente = null;
+let accessoProDipendentiAttivo = false;
+let listaDipendentiRenderizzata = false;
+
+function applicaStatoProDipendenti(statoAbb) {
+    const contenutoEl = document.getElementById('contenuto_pro_dipendenti');
+    const bloccoEl = document.getElementById('blocco_pro_dipendenti');
+    const bottomBar = document.getElementById('bottom_bar_dipendenti');
+    const formContainer = document.getElementById('form_container_dipendente');
+    const elencoEl = document.getElementById('sezione_elenco_dipendenti');
+    if (!contenutoEl || !bloccoEl) return false;
+
+    if (!statoAbb) {
+        contenutoEl.classList.add('hidden');
+        bloccoEl.classList.add('hidden');
+        if (bottomBar) bottomBar.classList.add('hidden');
+        accessoProDipendentiAttivo = false;
+        return false;
+    }
+
+    if (statoAbb.pro_attivo === true) {
+        accessoProDipendentiAttivo = true;
+        bloccoEl.classList.add('hidden');
+        bloccoEl.innerHTML = '';
+        contenutoEl.classList.remove('hidden');
+        const formAperto = formContainer && !formContainer.classList.contains('hidden');
+        if (bottomBar) bottomBar.classList.toggle('hidden', formAperto);
+        return true;
+    }
+
+    accessoProDipendentiAttivo = false;
+    listaDipendentiRenderizzata = false;
+    contenutoEl.classList.add('hidden');
+    if (bottomBar) bottomBar.classList.add('hidden');
+    if (formContainer) formContainer.classList.add('hidden');
+    if (elencoEl) elencoEl.classList.remove('hidden');
+
+    const listaEl = document.getElementById('lista_dipendenti');
+    if (listaEl) listaEl.innerHTML = '';
+
+    const msgPersonalizzato = statoAbb.is_titolare === true
+        ? 'Il tuo periodo gratuito o abbonamento Pro è scaduto. Attiva o rinnova il Piano Pro per gestire e far lavorare i tuoi dipendenti.'
+        : 'Il Piano Pro aziendale è scaduto. Contatta il titolare per riattivare la gestione dei dipendenti.';
+    bloccoEl.innerHTML = costruisciHtmlBloccoPro(statoAbb, 'Gestione Dipendenti — Piano Pro', msgPersonalizzato);
+    bloccoEl.classList.remove('hidden');
+    return false;
+}
 
 document.addEventListener("DOMContentLoaded", function() {
     const btnApriDip = document.getElementById('bottom_bar_dipendenti');
@@ -166,6 +212,7 @@ document.addEventListener("DOMContentLoaded", function() {
     };
 
     btnApriDip.addEventListener('click', () => {
+        if (!accessoProDipendentiAttivo) return;
         formGestioneDip.reset();
         titoloFormDip.textContent = 'Nuovo Dipendente';
         aggiornaCampiGuida();
@@ -183,6 +230,9 @@ document.addEventListener("DOMContentLoaded", function() {
 
     formGestioneDip.addEventListener('submit', async function(e) {
         e.preventDefault();
+
+        const statoAbbCheck = await recuperaStatoAbbonamentoPartner(false);
+        if (!applicaStatoProDipendenti(statoAbbCheck)) return;
 
         const isModifica = idDipendenteInModifica !== null;
 
@@ -528,11 +578,20 @@ async function caricaDipendenti() {
     const contenitore = document.getElementById('lista_dipendenti');
     if (!contenitore) return;
 
+    const cacheAbb = leggiCachePartner('abbonamento');
     const cacheDip = leggiCachePartner('dipendenti');
-    if (cacheDip && Array.isArray(cacheDip.dipendenti)) {
-        renderizzaElencoDipendenti(contenitore, cacheDip.dipendenti, cacheDip.currentUserId);
+    if (cacheAbb) {
+        const okCache = applicaStatoProDipendenti(cacheAbb);
+        if (okCache) {
+            if (cacheDip && Array.isArray(cacheDip.dipendenti)) {
+                renderizzaElencoDipendenti(contenitore, cacheDip.dipendenti, cacheDip.currentUserId);
+                listaDipendentiRenderizzata = true;
+            } else {
+                contenitore.innerHTML = '<div class="msg-lista-info">Caricamento dipendenti...</div>';
+            }
+        }
     } else {
-        contenitore.innerHTML = '<div class="msg-lista-info">Caricamento dipendenti...</div>';
+        applicaStatoProDipendenti(null);
     }
 
     const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
@@ -540,6 +599,10 @@ async function caricaDipendenti() {
     try {
         await rinnovaSessioneSilenziosa(false);
         const token = localStorage.getItem('driverbutler_auth_token');
+        if (!token) return;
+
+        const statoAbb = await recuperaStatoAbbonamentoPartner(true);
+        if (!applicaStatoProDipendenti(statoAbb)) return;
 
         let currentUserId = localStorage.getItem('driverbutler_last_user') || null;
         const [userRes, res] = await Promise.all([
@@ -570,19 +633,21 @@ async function caricaDipendenti() {
             currentUserId: currentUserId
         };
 
-        if (JSON.stringify(nuovoPayloadDip) !== JSON.stringify(cacheDip)) {
+        if (JSON.stringify(nuovoPayloadDip) !== JSON.stringify(cacheDip) || !listaDipendentiRenderizzata) {
             salvaCachePartner('dipendenti', nuovoPayloadDip);
             renderizzaElencoDipendenti(contenitore, dipendenti, currentUserId);
+            listaDipendentiRenderizzata = true;
         }
         
     } catch (e) {
-        if (!cacheDip) {
+        if (!cacheDip && !listaDipendentiRenderizzata) {
             contenitore.innerHTML = '<div class="msg-lista-errore">Errore di caricamento.</div>';
         }
     }
 }
 
 async function reinviaVerificaDipendente(id_dipendente, btn, msgEl) {
+    if (!accessoProDipendentiAttivo) return;
     btn.disabled = true;
     const testoOriginale = btn.textContent;
     btn.textContent = "INVIO...";
@@ -634,6 +699,7 @@ async function reinviaVerificaDipendente(id_dipendente, btn, msgEl) {
 }
 
 async function cambiaStatoDipendente(id_dipendente, nuovoStato, btn) {
+    if (!accessoProDipendentiAttivo) return;
     btn.disabled = true;
     btn.textContent = "...";
     

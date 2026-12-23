@@ -1,4 +1,80 @@
 let dataPlanningAttuale = new Date();
+let statoAbbPlanningCorrente = null;
+let planningRenderizzato = false;
+let ultimaDataRenderizzataPlanning = '';
+let ultimoSoloLetturaPlanning = null;
+
+function valutaAccessoDataPlanning(statoAbb, dataQuery) {
+    if (!statoAbb) {
+        return { consentito: false, soloLettura: false, dataLimite: '', attesa: true };
+    }
+    if (statoAbb.pro_attivo === true) {
+        return { consentito: true, soloLettura: false, dataLimite: '', attesa: false };
+    }
+    const dataLimite = String(statoAbb.data_scadenza_italia || '').slice(0, 10);
+    if (dataLimite && dataQuery <= dataLimite) {
+        return { consentito: true, soloLettura: true, dataLimite: dataLimite, attesa: false };
+    }
+    return { consentito: false, soloLettura: false, dataLimite: dataLimite, attesa: false };
+}
+
+function applicaStatoProPlanning(statoAbb, dataQuery) {
+    const contenutoEl = document.getElementById('contenuto_pro_planning');
+    const bloccoEl = document.getElementById('blocco_pro_planning');
+    const btnFull = document.getElementById('btn_apri_fullscreen_planning');
+    const avvisoEl = document.getElementById('avviso_sola_lettura_planning');
+    const grid = document.getElementById('planning_grid_content');
+
+    const esito = valutaAccessoDataPlanning(statoAbb, dataQuery);
+    if (!contenutoEl || !bloccoEl) return esito;
+
+    if (esito.attesa) {
+        contenutoEl.classList.add('hidden');
+        bloccoEl.classList.add('hidden');
+        if (btnFull) btnFull.classList.add('hidden');
+        if (avvisoEl) avvisoEl.classList.add('hidden');
+        return esito;
+    }
+
+    if (esito.consentito) {
+        bloccoEl.classList.add('hidden');
+        bloccoEl.innerHTML = '';
+        contenutoEl.classList.remove('hidden');
+        if (btnFull) btnFull.classList.remove('hidden');
+
+        if (esito.soloLettura) {
+            const dataIt = formattaDataAbbonamentoItalia(esito.dataLimite);
+            if (avvisoEl) {
+                avvisoEl.textContent = `Piano Pro scaduto il ${dataIt}. Archivio consultabile in sola lettura fino a tale data.`;
+                avvisoEl.classList.remove('hidden');
+            }
+        } else if (avvisoEl) {
+            avvisoEl.textContent = '';
+            avvisoEl.classList.add('hidden');
+        }
+        return esito;
+    }
+
+    document.body.classList.remove('planning-fullscreen');
+    planningRenderizzato = false;
+    ultimaDataRenderizzataPlanning = '';
+    ultimoSoloLetturaPlanning = null;
+    contenutoEl.classList.add('hidden');
+    if (btnFull) btnFull.classList.add('hidden');
+    if (avvisoEl) {
+        avvisoEl.textContent = '';
+        avvisoEl.classList.add('hidden');
+    }
+    if (grid) grid.innerHTML = '';
+
+    const dataIt = formattaDataAbbonamentoItalia(esito.dataLimite);
+    const msgPersonalizzato = statoAbb.is_titolare === true
+        ? `Il Piano Pro è scaduto il ${dataIt}. Le date successive sono bloccate: puoi scorrere indietro per consultare lo storico in sola lettura, oppure rinnovare il Piano Pro.`
+        : `Il Piano Pro aziendale è scaduto il ${dataIt}. Le date successive sono bloccate: puoi scorrere indietro per consultare lo storico in sola lettura, oppure contatta il titolare per il rinnovo.`;
+    bloccoEl.innerHTML = costruisciHtmlBloccoPro(statoAbb, 'Planning Giornaliero — Piano Pro', msgPersonalizzato);
+    bloccoEl.classList.remove('hidden');
+    return esito;
+}
 
 function inizializzaPlanning() {
     const params = new URLSearchParams(window.location.search);
@@ -67,6 +143,8 @@ function inizializzaPlanning() {
 
     if (btnFull) {
         btnFull.addEventListener('click', () => {
+            const esito = valutaAccessoDataPlanning(statoAbbPlanningCorrente, formattaDataIsoLocale(dataPlanningAttuale));
+            if (!esito.consentito) return;
             document.body.classList.add('planning-fullscreen');
         });
     }
@@ -141,7 +219,7 @@ function getFinestraContinuitaPlanning(corsa, dataIeri, dataQuery, dataDomani) {
     };
 }
 
-function renderizzaTabellonePlanning(serviziRange, conducenti, veicoliFlotta, mappaStorico, dataQuery, dataIeri, dataDomani, mantieniPosizione = false, mappaStatiTurni = {}) {
+function renderizzaTabellonePlanning(serviziRange, conducenti, veicoliFlotta, mappaStorico, dataQuery, dataIeri, dataDomani, mantieniPosizione = false, mappaStatiTurni = {}, soloLettura = false) {
     const grid = document.getElementById('planning_grid_content');
     const scrollContainer = document.getElementById('planning_scroll_container');
     if (!grid || !scrollContainer) return;
@@ -318,11 +396,15 @@ function renderizzaTabellonePlanning(serviziRange, conducenti, veicoliFlotta, ma
                         <div class="planning-shift-sub">${aSintesi}</div>
                     `;
 
-                    block.addEventListener('click', () => {
-                        document.body.classList.remove('planning-fullscreen');
-                        const tabDest = corsa.stato === 'COMPLETATO' ? 'completati' : 'attivi';
-                        window.location.href = `calendario_prt.html?data=${encodeURIComponent(corsa.data_partenza)}&tab=${tabDest}&codice=${encodeURIComponent(corsa.codice_prenotazione)}`;
-                    });
+                    if (soloLettura) {
+                        block.classList.add('no-click');
+                    } else {
+                        block.addEventListener('click', () => {
+                            document.body.classList.remove('planning-fullscreen');
+                            const tabDest = corsa.stato === 'COMPLETATO' ? 'completati' : 'attivi';
+                            window.location.href = `calendario_prt.html?data=${encodeURIComponent(corsa.data_partenza)}&tab=${tabDest}&codice=${encodeURIComponent(corsa.codice_prenotazione)}`;
+                        });
+                    }
 
                     timelineCell.appendChild(block);
                 }
@@ -367,15 +449,35 @@ async function caricaDatiPlanning(silenzioso = false, mantieniPosizione = false)
     const dataIeri = formattaDataIsoLocale(dtIeri);
     const dataDomani = formattaDataIsoLocale(dtDomani);
 
+    const cacheAbb = leggiCachePartner('abbonamento');
     const cachePlan = leggiCachePartner(`plan_${dataQuery}`);
 
-    if (!silenzioso && cachePlan && Array.isArray(cachePlan.servizi)) {
-        renderizzaTabellonePlanning(cachePlan.servizi, cachePlan.conducenti || [], cachePlan.veicoli || [], cachePlan.storico || {}, dataQuery, dataIeri, dataDomani, false, cachePlan.statiTurni || {});
+    if (cacheAbb) {
+        statoAbbPlanningCorrente = cacheAbb;
+        const esitoCache = applicaStatoProPlanning(cacheAbb, dataQuery);
+        if (!silenzioso && esitoCache.consentito && cachePlan && Array.isArray(cachePlan.servizi)) {
+            const serviziCacheFiltrati = (esitoCache.soloLettura && esitoCache.dataLimite)
+                ? cachePlan.servizi.filter(s => !s.data_partenza || s.data_partenza <= esitoCache.dataLimite)
+                : cachePlan.servizi;
+            renderizzaTabellonePlanning(serviziCacheFiltrati, cachePlan.conducenti || [], cachePlan.veicoli || [], cachePlan.storico || {}, dataQuery, dataIeri, dataDomani, false, cachePlan.statiTurni || {}, esitoCache.soloLettura);
+            planningRenderizzato = true;
+            ultimaDataRenderizzataPlanning = dataQuery;
+            ultimoSoloLetturaPlanning = esitoCache.soloLettura;
+        }
+    } else {
+        applicaStatoProPlanning(null, dataQuery);
     }
 
     try {
         await rinnovaSessioneSilenziosa(false);
         const token = localStorage.getItem('driverbutler_auth_token');
+        if (!token) return;
+
+        const statoAbb = await recuperaStatoAbbonamentoPartner(true);
+        statoAbbPlanningCorrente = statoAbb;
+        const esitoLive = applicaStatoProPlanning(statoAbb, dataQuery);
+        if (!esitoLive.consentito) return;
+
         const userRes = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/user", {
             headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
         });
@@ -385,8 +487,12 @@ async function caricaDatiPlanning(silenzioso = false, mantieniPosizione = false)
         const contesto = await recuperaContestoUtentePartner(token, userData.id);
         if (!contesto) throw new Error("Utente non autorizzato");
 
+        const dateRichieste = (esitoLive.soloLettura && esitoLive.dataLimite)
+            ? [dataIeri, dataQuery, dataDomani].filter(d => d <= esitoLive.dataLimite)
+            : [dataIeri, dataQuery, dataDomani];
+
         const [resServizi, conducentiDisponibili, tuttiDipRes, prtStoricoRes, flottaRes, statiTurniGiorno] = await Promise.all([
-            fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/prenotazioni?codice_partner_assegnato=eq.${contesto.codicePartnerAzienda}&data_partenza=in.(${dataIeri},${dataQuery},${dataDomani})&order=data_partenza.asc,ora_partenza.asc`, {
+            fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/prenotazioni?codice_partner_assegnato=eq.${contesto.codicePartnerAzienda}&data_partenza=in.(${dateRichieste.join(',')})&order=data_partenza.asc,ora_partenza.asc`, {
                 headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
             }),
             recuperaConducentiAbilitatiAzienda(token, contesto.idPartnerAzienda),
@@ -425,13 +531,22 @@ async function caricaDatiPlanning(silenzioso = false, mantieniPosizione = false)
             statiTurni: statiTurniGiorno
         };
 
-        if (JSON.stringify(nuovoPayload) !== JSON.stringify(cachePlan)) {
+        const serveRender =
+            JSON.stringify(nuovoPayload) !== JSON.stringify(cachePlan) ||
+            !planningRenderizzato ||
+            ultimaDataRenderizzataPlanning !== dataQuery ||
+            ultimoSoloLetturaPlanning !== esitoLive.soloLettura;
+
+        if (serveRender) {
             salvaCachePartner(`plan_${dataQuery}`, nuovoPayload);
-            const usaMantieni = mantieniPosizione || (!silenzioso && !!cachePlan);
-            renderizzaTabellonePlanning(servizi, conducentiDisponibili, veicoliFlotta, mappaStorico, dataQuery, dataIeri, dataDomani, usaMantieni, statiTurniGiorno);
+            const usaMantieni = mantieniPosizione || (planningRenderizzato && ultimaDataRenderizzataPlanning === dataQuery);
+            renderizzaTabellonePlanning(servizi, conducentiDisponibili, veicoliFlotta, mappaStorico, dataQuery, dataIeri, dataDomani, usaMantieni, statiTurniGiorno, esitoLive.soloLettura);
+            planningRenderizzato = true;
+            ultimaDataRenderizzataPlanning = dataQuery;
+            ultimoSoloLetturaPlanning = esitoLive.soloLettura;
         }
     } catch (e) {
-        if (!cachePlan) {
+        if (!cachePlan && !planningRenderizzato) {
             grid.innerHTML = '<div class="msg-lista-errore">Impossibile caricare il planning. Riprova.</div>';
         }
     }

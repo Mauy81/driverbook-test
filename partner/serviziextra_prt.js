@@ -26,6 +26,41 @@ let statiTurniGiornoSe = {};
 
 let servizioInModificaOrig = null;
 let codiceInEliminazioneSe = null;
+let accessoProSeAttivo = false;
+let listaSeRenderizzata = false;
+
+function applicaStatoProServiziExtra(statoAbb) {
+    const contenutoEl = document.getElementById('contenuto_pro_servizi_extra');
+    const bloccoEl = document.getElementById('blocco_pro_servizi_extra');
+    if (!contenutoEl || !bloccoEl) return false;
+
+    if (!statoAbb) {
+        contenutoEl.classList.add('hidden');
+        bloccoEl.classList.add('hidden');
+        accessoProSeAttivo = false;
+        return false;
+    }
+
+    if (statoAbb.pro_attivo === true) {
+        accessoProSeAttivo = true;
+        bloccoEl.classList.add('hidden');
+        bloccoEl.innerHTML = '';
+        contenutoEl.classList.remove('hidden');
+        return true;
+    }
+
+    accessoProSeAttivo = false;
+    listaSeRenderizzata = false;
+    contenutoEl.classList.add('hidden');
+    const listaEl = document.getElementById('lista_servizi_extra');
+    if (listaEl) listaEl.innerHTML = '';
+    const msgPersonalizzato = statoAbb.is_titolare === true
+        ? 'Il tuo periodo gratuito o abbonamento Pro è scaduto. Attiva o rinnova il Piano Pro per gestire i Servizi Extra.'
+        : 'Il Piano Pro aziendale è scaduto. Contatta il titolare per riattivare la gestione dei Servizi Extra.';
+    bloccoEl.innerHTML = costruisciHtmlBloccoPro(statoAbb, 'Servizi Extra — Piano Pro', msgPersonalizzato);
+    bloccoEl.classList.remove('hidden');
+    return false;
+}
 
 function getOggiItaliaSe() {
     return new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' });
@@ -558,6 +593,9 @@ async function preparaESalvaServizioExtra(event) {
     nascondiMessaggioBottone('msg_stato_se');
     nascondiMessaggioBottone('msg_se_assegnazione');
 
+    const statoAbbCheck = await recuperaStatoAbbonamentoPartner(false);
+    if (!applicaStatoProServiziExtra(statoAbbCheck)) return;
+
     if (!contestoSeCorrente) {
         mostraMessaggioBottone('msg_stato_se', 'Sessione non pronta. Riprova tra un attimo.', 'errore');
         return;
@@ -850,6 +888,8 @@ async function confermaEliminaServizioExtra() {
     const overlay = document.getElementById('modale_conferma_elimina_se');
     const codiceTarget = codiceInEliminazioneSe;
     if (overlay) overlay.classList.add('hidden');
+    const statoAbbCheck = await recuperaStatoAbbonamentoPartner(false);
+    if (!applicaStatoProServiziExtra(statoAbbCheck)) return;
     if (!codiceTarget || !contestoSeCorrente) return;
 
     try {
@@ -1053,16 +1093,21 @@ async function caricaServiziExtra(silenzioso = false) {
     const contenitore = document.getElementById('lista_servizi_extra');
     if (!contenitore) return;
 
+    const cacheAbb = leggiCachePartner('abbonamento');
     const cacheSe = leggiCachePartner('servizi_extra');
-    if (!silenzioso) {
-        if (cacheSe && Array.isArray(cacheSe.servizi)) {
-            conducentiSeDb = cacheSe.conducenti || [];
-            flottaSeDb = cacheSe.flotta || [];
-            mappaStoricoSeDb = cacheSe.storico || {};
-            serviziExtraInseritiDb = cacheSe.servizi;
-            renderizzaListaServiziExtra(serviziExtraInseritiDb);
-        } else {
-            contenitore.innerHTML = '<div class="msg-lista-info">Caricamento in corso...</div>';
+    if (!silenzioso && cacheAbb) {
+        const okCache = applicaStatoProServiziExtra(cacheAbb);
+        if (okCache) {
+            if (cacheSe && Array.isArray(cacheSe.servizi)) {
+                conducentiSeDb = cacheSe.conducenti || [];
+                flottaSeDb = cacheSe.flotta || [];
+                mappaStoricoSeDb = cacheSe.storico || {};
+                serviziExtraInseritiDb = cacheSe.servizi;
+                renderizzaListaServiziExtra(serviziExtraInseritiDb);
+                listaSeRenderizzata = true;
+            } else {
+                contenitore.innerHTML = '<div class="msg-lista-info">Caricamento in corso...</div>';
+            }
         }
     }
 
@@ -1070,6 +1115,9 @@ async function caricaServiziExtra(silenzioso = false) {
         await rinnovaSessioneSilenziosa(false);
         const token = localStorage.getItem('driverbutler_auth_token');
         if (!token) return;
+
+        const statoAbb = await recuperaStatoAbbonamentoPartner(true);
+        if (!applicaStatoProServiziExtra(statoAbb)) return;
 
         const userRes = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/user", {
             headers: { "apikey": CHIAVE_ANON_SE, "Authorization": "Bearer " + token }
@@ -1128,9 +1176,10 @@ async function caricaServiziExtra(silenzioso = false) {
             storico: mappaStorico
         };
 
-        if (JSON.stringify(nuovoPayloadSe) !== JSON.stringify(cacheSe)) {
+        if (JSON.stringify(nuovoPayloadSe) !== JSON.stringify(cacheSe) || !listaSeRenderizzata) {
             salvaCachePartner('servizi_extra', nuovoPayloadSe);
             renderizzaListaServiziExtra(servizi);
+            listaSeRenderizzata = true;
         }
 
         if (document.getElementById('se_data_partenza').value && document.getElementById('se_vettura_selezionata').value) {

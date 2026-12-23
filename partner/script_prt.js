@@ -188,6 +188,7 @@ document.addEventListener("DOMContentLoaded", function() {
     if (localStorage.getItem('driverbutler_auth_token')) {
         verificaBadgeBacheca();
         verificaBadgeValutazioni();
+        recuperaStatoAbbonamentoPartner(true);
     }
 
     if (document.getElementById('contenitore_valutazioni')) {
@@ -2486,7 +2487,7 @@ function mostraSchermataFeedback(tipo, containerId, htmlTitolo, htmlMessaggio, h
 }
 
 window.applicaBozze = function() {
-    const blacklistPagineAutosave = ['login_prt.html', 'pwreset_prt.html', 'index.html', 'dipendenti_prt.html', 'flotta_prt.html', 'turni_prt.html', 'bacheca_prt.html', 'calendario_prt.html', 'planning_prt.html', 'serviziextra_prt.html', 'eccedenze_prt.html', 'imieiservizi_prt.html'];
+    const blacklistPagineAutosave = ['login_prt.html', 'pwreset_prt.html', 'index.html', 'dipendenti_prt.html', 'flotta_prt.html', 'turni_prt.html', 'bacheca_prt.html', 'calendario_prt.html', 'planning_prt.html', 'serviziextra_prt.html', 'eccedenze_prt.html', 'imieiservizi_prt.html', 'abbonamento_prt.html'];
     const paginaAutosave = (window.location.pathname.split('/').pop() || 'index.html').split('?')[0].split('#')[0];
     const prefix = 'prt_';
 
@@ -2522,7 +2523,7 @@ window.applicaBozze = function() {
 };
 
 document.addEventListener("DOMContentLoaded", function() {
-    const blacklistPagineAutosave = ['login_prt.html', 'pwreset_prt.html', 'index.html', 'dipendenti_prt.html', 'flotta_prt.html', 'turni_prt.html', 'bacheca_prt.html', 'calendario_prt.html', 'planning_prt.html', 'serviziextra_prt.html', 'eccedenze_prt.html', 'imieiservizi_prt.html'];
+    const blacklistPagineAutosave = ['login_prt.html', 'pwreset_prt.html', 'index.html', 'dipendenti_prt.html', 'flotta_prt.html', 'turni_prt.html', 'bacheca_prt.html', 'calendario_prt.html', 'planning_prt.html', 'serviziextra_prt.html', 'eccedenze_prt.html', 'imieiservizi_prt.html', 'abbonamento_prt.html'];
     const paginaAutosave = (window.location.pathname.split('/').pop() || 'index.html').split('?')[0].split('#')[0];
     const prefix = 'prt_';
 
@@ -3176,6 +3177,8 @@ async function avviaConnessioneRealtime(token) {
                 verificaBadgeValutazioni();
             }
 
+            recuperaStatoAbbonamentoPartner(true);
+
             timerRetryBadgeBacheca = setTimeout(() => {
                 if (document.getElementById('contenitore_bacheca')) {
                     caricaBachecaRichieste(true);
@@ -3301,6 +3304,7 @@ document.addEventListener('visibilitychange', async () => {
                 if (typeof verificaBadgeBacheca === 'function') verificaBadgeBacheca();
                 if (typeof verificaBadgeValutazioni === 'function') verificaBadgeValutazioni();
             }
+            recuperaStatoAbbonamentoPartner(true);
         }
     }
 });
@@ -3449,7 +3453,7 @@ async function aggiornaContatoreBachecaPerData(dataIso, badgeId) {
 }
 
 function isVeicoloCompatibileServizio(veicolo, servizio) {
-    if (!veicolo || veicolo.disponibile === false) return false;
+    if (!veicolo || veicolo.disponibile === false || veicolo.sospeso_piano === true) return false;
     if (veicolo.modello !== servizio.vettura_selezionata) return false;
     if (veicolo.modello === 'CLASSE V' && (veicolo.posti || 0) < (servizio.passeggeri || 1)) {
         return false;
@@ -3777,6 +3781,7 @@ function inizializzaMenuPartner() {
                 <a id="link_menu_profilo" class="menu-item">Modifica Profilo</a>
                 <a id="link_menu_sicurezza" class="menu-item">Cambio Password</a>
                 <a id="link_menu_assistenza" class="menu-item">Assistenza</a>
+                <a id="link_menu_abbonamento" class="menu-item ${localStorage.getItem('driverbutler_ruolo') === 'partner' ? '' : 'hidden'}">Abbonamento</a>
             `;
         }
 
@@ -3802,6 +3807,7 @@ function inizializzaMenuPartner() {
         'link_menu_profilo': 'modprofilo_prt.html',
         'link_menu_sicurezza': 'pwcambio_prt.html',
         'link_menu_assistenza': 'assistenzalog_prt.html',
+        'link_menu_abbonamento': 'abbonamento_prt.html',
         'link_menu_pub_login': 'login_prt.html',
         'link_menu_pub_reset': 'pwreset_prt.html',
         'link_menu_pub_reg': 'registrazione_prt.html',
@@ -4173,4 +4179,112 @@ async function verificaBadgeValutazioni() {
             aggiornaBadgeValutazioniMenu(hasAlert);
         }
     } catch (e) {}
+}
+
+window._statoAbbonamentoPartnerCache = null;
+window._promessaAbbonamentoPartner = null;
+
+function aggiornaVisibilitaMenuAbbonamento(statoAbb) {
+    const linkAbb = document.getElementById('link_menu_abbonamento');
+    if (!linkAbb) return;
+    if (statoAbb && statoAbb.is_titolare === true) {
+        linkAbb.classList.remove('hidden');
+    } else if (statoAbb && statoAbb.is_titolare === false) {
+        linkAbb.classList.add('hidden');
+    }
+}
+
+function formattaDataAbbonamentoItalia(dataIso) {
+    if (!dataIso) return '-';
+    const parti = String(dataIso).slice(0, 10).split('-');
+    if (parti.length === 3) {
+        return `${parti[2]}/${parti[1]}/${parti[0]}`;
+    }
+    return String(dataIso);
+}
+
+async function recuperaStatoAbbonamentoPartner(forzaRefresh = false) {
+    if (!localStorage.getItem('driverbutler_auth_token')) return null;
+
+    if (!forzaRefresh && window._statoAbbonamentoPartnerCache) {
+        aggiornaVisibilitaMenuAbbonamento(window._statoAbbonamentoPartnerCache);
+        return window._statoAbbonamentoPartnerCache;
+    }
+
+    if (!forzaRefresh && window._promessaAbbonamentoPartner) {
+        return window._promessaAbbonamentoPartner;
+    }
+
+    const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
+
+    window._promessaAbbonamentoPartner = (async () => {
+        try {
+            await rinnovaSessioneSilenziosa(false);
+            const token = localStorage.getItem('driverbutler_auth_token');
+            if (!token) return null;
+
+            const res = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/rpc/get_stato_abbonamento", {
+                method: "POST",
+                headers: {
+                    "apikey": chiaveAnon,
+                    "Authorization": "Bearer " + token,
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({})
+            });
+
+            if (!res.ok) {
+                const fallback = leggiCachePartner('abbonamento');
+                if (fallback) {
+                    window._statoAbbonamentoPartnerCache = fallback;
+                    aggiornaVisibilitaMenuAbbonamento(fallback);
+                }
+                return fallback;
+            }
+
+            const dati = await res.json();
+            if (dati) {
+                window._statoAbbonamentoPartnerCache = dati;
+                salvaCachePartner('abbonamento', dati);
+                aggiornaVisibilitaMenuAbbonamento(dati);
+            }
+            return dati;
+        } catch (e) {
+            const fallback = leggiCachePartner('abbonamento');
+            if (fallback) {
+                window._statoAbbonamentoPartnerCache = fallback;
+                aggiornaVisibilitaMenuAbbonamento(fallback);
+            }
+            return fallback;
+        } finally {
+            window._promessaAbbonamentoPartner = null;
+        }
+    })();
+
+    return window._promessaAbbonamentoPartner;
+}
+
+function costruisciHtmlBloccoPro(statoAbb, titolo, messaggioPersonalizzato) {
+    const isTitolare = Boolean(statoAbb && statoAbb.is_titolare === true);
+    const titoloFinale = titolo || 'Funzione riservata al Piano Pro';
+    const testoBase = messaggioPersonalizzato || (
+        isTitolare
+            ? 'Il tuo periodo gratuito o abbonamento Pro è scaduto. Attiva o rinnova il Piano Pro per tornare a utilizzare questa sezione.'
+            : 'Il Piano Pro aziendale è scaduto. Contatta il titolare per riattivare questa sezione.'
+    );
+    const bottoneHtml = isTitolare
+        ? '<a data-href="abbonamento_prt.html" class="btn link-cliccabile">Gestisci Abbonamento</a>'
+        : '';
+
+    return `
+        <div class="schermata-feedback">
+            <svg class="feedback-icona feedback-icona-errore" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+            <h2 class="feedback-titolo">${titoloFinale}</h2>
+            <p class="feedback-testo">${testoBase}</p>
+            ${bottoneHtml}
+        </div>
+    `;
 }

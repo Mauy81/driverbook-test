@@ -17,6 +17,8 @@ document.addEventListener("DOMContentLoaded", function() {
         formContainer.classList.remove('hidden');
         btnApri.classList.add('hidden');
         elencoVeicoli.classList.add('hidden');
+        const avvisoLim = document.getElementById('avviso_limite_flotta');
+        if (avvisoLim) avvisoLim.classList.add('hidden');
         document.querySelector('.login-wrapper').classList.add('padding-bottom-extra');
         window.scrollTo(0, 0);
     }
@@ -28,10 +30,14 @@ document.addEventListener("DOMContentLoaded", function() {
         document.querySelector('.login-wrapper').classList.remove('padding-bottom-extra');
         window.scrollTo(0, 0);
         formGestione.reset();
+        aggiornaUiLimiteFlotta(statoAbbFlottaCorrente, elencoVeicoliFlottaCorrente);
         if (typeof moduloSporco !== 'undefined') moduloSporco = false;
     }
 
     btnApri.addEventListener('click', () => {
+        if (statoAbbFlottaCorrente && statoAbbFlottaCorrente.pro_attivo !== true && elencoVeicoliFlottaCorrente.length >= 2) {
+            return;
+        }
         formGestione.reset();
         titoloForm.textContent = 'Nuovo Veicolo';
         gruppoPostiV.classList.add('hidden');
@@ -102,7 +108,11 @@ document.addEventListener("DOMContentLoaded", function() {
 
             if (!res.ok) {
                 const err = await res.json();
-                if (JSON.stringify(err).includes("unique") || JSON.stringify(err).includes("targa")) {
+                const errStr = JSON.stringify(err);
+                if (errStr.includes("LIMITE_FLOTTA_PRO")) {
+                    throw new Error("LIMITE_FLOTTA_PRO");
+                }
+                if (errStr.includes("unique") || errStr.includes("targa")) {
                     throw new Error("TARGA_ESISTENTE");
                 }
                 throw new Error("ERRORE_SALVATAGGIO");
@@ -116,7 +126,9 @@ document.addEventListener("DOMContentLoaded", function() {
         } catch (errore) {
             nascondiMessaggioBottone('msg_stato_veicolo');
             let testoErrore = "Si è verificato un errore durante il salvataggio.";
-            if (errore.message === "TARGA_ESISTENTE") {
+            if (errore.message === "LIMITE_FLOTTA_PRO") {
+                testoErrore = "Con il piano gratuito puoi avere al massimo 2 veicoli. Attiva il Piano Pro per aggiungerne altri.";
+            } else if (errore.message === "TARGA_ESISTENTE") {
                 testoErrore = "Questa targa è già presente nel sistema.";
             } else if (errore.message === "FORMATO_TARGA_ERRATO") {
                 testoErrore = "Formato targa non valido.<br><span class='testo-nota-grigia'>Inserisci 2 lettere, 3 numeri e 2 lettere (es. AB 123 CD).</span>";
@@ -157,6 +169,36 @@ document.addEventListener("DOMContentLoaded", function() {
 
 let elencoVeicoliFlottaCorrente = [];
 let elencoConducentiFlottaCorrente = [];
+let statoAbbFlottaCorrente = null;
+
+function aggiornaUiLimiteFlotta(statoAbb, veicoli) {
+    const avvisoEl = document.getElementById('avviso_limite_flotta');
+    const btnAdd = document.querySelector('#bottom_bar_flotta .btn');
+    const formContainer = document.getElementById('form_container_veicolo');
+    const formAperto = formContainer && !formContainer.classList.contains('hidden');
+    const lista = Array.isArray(veicoli) ? veicoli : [];
+    const proScaduto = Boolean(statoAbb && statoAbb.pro_attivo === false);
+    const haSospesiPiano = lista.some(v => v.sospeso_piano === true);
+    const limiteRaggiunto = proScaduto && lista.length >= 2;
+
+    if (btnAdd) {
+        btnAdd.disabled = limiteRaggiunto;
+    }
+
+    if (!avvisoEl) return;
+    if (!formAperto && proScaduto && (haSospesiPiano || lista.length >= 2)) {
+        const finale = statoAbb.is_titolare === true
+            ? 'Attiva il Piano Pro dalla voce Abbonamento per gestire l\'intera flotta.'
+            : 'Contatta il titolare per attivare il Piano Pro e sbloccare l\'intera flotta.';
+        avvisoEl.textContent = haSospesiPiano
+            ? `Piano Pro scaduto: restano attivi solo i primi 2 veicoli inseriti. Eliminando uno dei primi due, il successivo scala automaticamente tra i due attivi. ${finale}`
+            : `Piano gratuito: limite di 2 veicoli raggiunto. ${finale}`;
+        avvisoEl.classList.remove('hidden');
+    } else {
+        avvisoEl.textContent = '';
+        avvisoEl.classList.add('hidden');
+    }
+}
 
 function svuotaCacheTurniDaFlotta() {
     try {
@@ -249,9 +291,12 @@ function mostraModaleConfermaFlotta(testo, onConferma) {
     };
 }
 
-function renderizzaElencoFlotta(contenitore, veicoli, conducenti = elencoConducentiFlottaCorrente) {
+function renderizzaElencoFlotta(contenitore, veicoli, conducenti = elencoConducentiFlottaCorrente, statoAbb = statoAbbFlottaCorrente) {
     elencoVeicoliFlottaCorrente = Array.isArray(veicoli) ? veicoli : [];
     elencoConducentiFlottaCorrente = Array.isArray(conducenti) ? conducenti : [];
+    if (statoAbb) statoAbbFlottaCorrente = statoAbb;
+
+    aggiornaUiLimiteFlotta(statoAbbFlottaCorrente, elencoVeicoliFlottaCorrente);
 
     const targheAperte = new Set();
     contenitore.querySelectorAll('.card-bacheca-minimal.aperta').forEach(el => {
@@ -265,7 +310,12 @@ function renderizzaElencoFlotta(contenitore, veicoli, conducenti = elencoConduce
         return;
     }
 
-    const ordinati = [...elencoVeicoliFlottaCorrente].sort((a, b) => {
+    const proScaduto = Boolean(statoAbbFlottaCorrente && statoAbbFlottaCorrente.pro_attivo === false);
+    const conducentiSelezionabili = proScaduto
+        ? elencoConducentiFlottaCorrente.filter(c => c.tipo === 'partner')
+        : elencoConducentiFlottaCorrente;
+
+    const ordinaVeicoli = (a, b) => {
         const ordineModello = { 'CLASSE V': 1, 'CLASSE E': 2, 'CLASSE S': 3 };
         if (ordineModello[a.modello] !== ordineModello[b.modello]) {
             return ordineModello[a.modello] - ordineModello[b.modello];
@@ -274,31 +324,48 @@ function renderizzaElencoFlotta(contenitore, veicoli, conducenti = elencoConduce
             return b.posti - a.posti;
         }
         return a.targa.localeCompare(b.targa);
-    });
+    };
 
-    ordinati.forEach(v => {
+    const veicoliAttiviPiano = elencoVeicoliFlottaCorrente.filter(v => v.sospeso_piano !== true).sort(ordinaVeicoli);
+    const veicoliSospesiPiano = elencoVeicoliFlottaCorrente.filter(v => v.sospeso_piano === true).sort(ordinaVeicoli);
+
+    const renderizzaVeicolo = (v) => {
         const codiciOccupatiAltrove = new Set(
             elencoVeicoliFlottaCorrente
                 .filter(altro => altro.targa !== v.targa && altro.codice_conducente_fisso)
                 .map(altro => altro.codice_conducente_fisso)
         );
-        const conducentiDisponibiliPerVeicolo = elencoConducentiFlottaCorrente.filter(
+        const conducentiDisponibiliPerVeicolo = conducentiSelezionabili.filter(
             c => c.codice === v.codice_conducente_fisso || !codiciOccupatiAltrove.has(c.codice)
         );
         generaCardVeicolo(v, conducentiDisponibiliPerVeicolo, targheAperte.has(v.targa));
-    });
+    };
+
+    veicoliAttiviPiano.forEach(renderizzaVeicolo);
+
+    if (veicoliSospesiPiano.length > 0) {
+        const separatore = document.createElement('div');
+        separatore.className = 'separatore-bacheca';
+        separatore.innerHTML = '<span>Veicoli sospesi (Piano Pro)</span>';
+        contenitore.appendChild(separatore);
+
+        veicoliSospesiPiano.forEach(renderizzaVeicolo);
+    }
 }
 
 async function caricaFlotta() {
     const contenitore = document.getElementById('sezione_elenco_veicoli');
     if (!contenitore) return;
 
+    const cacheAbb = leggiCachePartner('abbonamento');
+    if (cacheAbb) statoAbbFlottaCorrente = cacheAbb;
+
     const cacheFlotta = leggiCachePartner('flotta');
     if (cacheFlotta !== null) {
         if (Array.isArray(cacheFlotta)) {
-            renderizzaElencoFlotta(contenitore, cacheFlotta, []);
+            renderizzaElencoFlotta(contenitore, cacheFlotta, [], statoAbbFlottaCorrente);
         } else if (Array.isArray(cacheFlotta.veicoli)) {
-            renderizzaElencoFlotta(contenitore, cacheFlotta.veicoli, cacheFlotta.conducenti || []);
+            renderizzaElencoFlotta(contenitore, cacheFlotta.veicoli, cacheFlotta.conducenti || [], statoAbbFlottaCorrente);
         }
     } else {
         contenitore.innerHTML = '<div class="msg-lista-info">Caricamento flotta in corso...</div>';
@@ -317,23 +384,28 @@ async function caricaFlotta() {
         const contesto = await recuperaContestoUtentePartner(token, userData.id);
         const idPartnerTarget = contesto ? contesto.idPartnerAzienda : userData.id;
 
-        const [res, conducenti] = await Promise.all([
+        const [res, conducenti, statoAbb] = await Promise.all([
             fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/veicoli_flotta?id_partner=eq.${idPartnerTarget}`, {
                 headers: {
                     "apikey": chiaveAnon,
                     "Authorization": "Bearer " + token
                 }
             }),
-            recuperaConducentiAbilitatiAzienda(token, idPartnerTarget)
+            recuperaConducentiAbilitatiAzienda(token, idPartnerTarget),
+            recuperaStatoAbbonamentoPartner(true)
         ]);
         
         if (!res.ok) throw new Error("Errore lettura flotta");
         
         const veicoli = await res.json();
-        const nuovoPayloadFlotta = { veicoli, conducenti };
+        if (statoAbb) statoAbbFlottaCorrente = statoAbb;
+        const proAttivoFlag = statoAbb ? Boolean(statoAbb.pro_attivo) : true;
+        const nuovoPayloadFlotta = { veicoli, conducenti, pro_attivo: proAttivoFlag };
         if (JSON.stringify(nuovoPayloadFlotta) !== JSON.stringify(cacheFlotta)) {
             salvaCachePartner('flotta', nuovoPayloadFlotta);
-            renderizzaElencoFlotta(contenitore, veicoli, conducenti);
+            renderizzaElencoFlotta(contenitore, veicoli, conducenti, statoAbbFlottaCorrente);
+        } else {
+            aggiornaUiLimiteFlotta(statoAbbFlottaCorrente, veicoli);
         }
         
     } catch (errore) {
@@ -448,11 +520,13 @@ async function eliminaVeicoloFlotta(targa, btnElimina) {
         if (res.ok) {
             svuotaCacheTurniDaFlotta();
             const veicoliAggiornati = elencoVeicoliFlottaCorrente.filter(v => v.targa !== targa);
-            salvaCachePartner('flotta', { veicoli: veicoliAggiornati, conducenti: elencoConducentiFlottaCorrente });
+            const proAttivoFlag = statoAbbFlottaCorrente ? Boolean(statoAbbFlottaCorrente.pro_attivo) : true;
+            salvaCachePartner('flotta', { veicoli: veicoliAggiornati, conducenti: elencoConducentiFlottaCorrente, pro_attivo: proAttivoFlag });
             const contenitore = document.getElementById('sezione_elenco_veicoli');
             if (contenitore) {
-                renderizzaElencoFlotta(contenitore, veicoliAggiornati, elencoConducentiFlottaCorrente);
+                renderizzaElencoFlotta(contenitore, veicoliAggiornati, elencoConducentiFlottaCorrente, statoAbbFlottaCorrente);
             }
+            await caricaFlotta();
             return;
         }
     } catch (err) {
@@ -471,7 +545,8 @@ function generaCardVeicolo(veicolo, conducentiDisponibili, isAperta = false) {
     if (!contenitore || !template) return;
 
     const { modello, posti, targa } = veicolo;
-    const isDisponibile = veicolo.disponibile !== false;
+    const isSospesoPiano = veicolo.sospeso_piano === true;
+    const isDisponibile = veicolo.disponibile !== false && !isSospesoPiano;
     const codiceFisso = veicolo.codice_conducente_fisso || '';
 
     const clone = template.content.cloneNode(true);
@@ -497,7 +572,7 @@ function generaCardVeicolo(veicolo, conducentiDisponibili, isAperta = false) {
 
     const badgeStato = clone.querySelector('[data-bind="badge_stato_veicolo"]');
     if (badgeStato) {
-        badgeStato.textContent = isDisponibile ? 'DISPONIBILE' : 'NON DISPONIBILE';
+        badgeStato.textContent = isSospesoPiano ? 'SOSPESO (PRO)' : (isDisponibile ? 'DISPONIBILE' : 'NON DISPONIBILE');
     }
 
     const conducenteTrovato = codiceFisso
@@ -553,6 +628,10 @@ function generaCardVeicolo(veicolo, conducentiDisponibili, isAperta = false) {
 
     const btnDisp = clone.querySelector('[data-bind-action="toggle_disponibilita"]');
     if (btnDisp) {
+        if (isSospesoPiano) {
+            btnDisp.textContent = 'RICHIEDE PRO';
+            btnDisp.disabled = true;
+        } else {
         btnDisp.textContent = isDisponibile ? 'FUORI SERVIZIO' : 'ATTIVA';
         btnDisp.onclick = async function() {
             if (!isDisponibile) {
@@ -595,6 +674,7 @@ function generaCardVeicolo(veicolo, conducentiDisponibili, isAperta = false) {
                 aggiornaDisponibilitaVeicolo(targa, false, btnDisp);
             });
         };
+        }
     }
 
     const btnElimina = clone.querySelector('[data-bind-action="elimina_veicolo"]');

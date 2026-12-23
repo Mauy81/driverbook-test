@@ -14,6 +14,7 @@ const urlsToCache = [
     './eccedenze_prt.js',
     './turni_prt.js',
     './valutazioni_prt.js',
+    './abbonamento_prt.js',
     '../logo/icona-pwa-prt.png',
     '../logo/badge-bianco.png'
 ];
@@ -187,6 +188,21 @@ self.addEventListener('push', event => {
                         url: urlDestinazione
                     },
                     tag: payloadDati.tag || 'db-prt-val',
+                    renotify: true,
+                    vibrate: [200, 100, 200]
+                });
+                return;
+            }
+
+            if (payloadDati.tipo === 'AVVISO_ABBONAMENTO') {
+                await self.registration.showNotification(payloadDati.title || "Partner • Abbonamento Pro", {
+                    body: payloadDati.body || "Controlla lo stato del tuo Piano Pro nella sezione Abbonamento.",
+                    icon: '../logo/icona-pwa-prt.png',
+                    badge: '../logo/badge-bianco.png',
+                    data: {
+                        url: urlDestinazione || './abbonamento_prt.html'
+                    },
+                    tag: payloadDati.tag || 'db-prt-abb',
                     renotify: true,
                     vibrate: [200, 100, 200]
                 });

@@ -39,6 +39,51 @@ let statoTurniCorrenteUI = {
     num_veicoli_target: 0,
     regole_autisti: []
 };
+let accessoProTurniAttivo = false;
+let datiTurniRenderizzati = false;
+
+function applicaStatoProTurni(statoAbb) {
+    const contenutoEl = document.getElementById('contenuto_pro_turni');
+    const bloccoEl = document.getElementById('blocco_pro_turni');
+    const bottomBar = document.getElementById('bottom_bar_turni');
+    if (!contenutoEl || !bloccoEl) return false;
+
+    if (!statoAbb) {
+        contenutoEl.classList.add('hidden');
+        bloccoEl.classList.add('hidden');
+        if (bottomBar) bottomBar.classList.add('hidden');
+        accessoProTurniAttivo = false;
+        return false;
+    }
+
+    if (statoAbb.pro_attivo === true) {
+        accessoProTurniAttivo = true;
+        bloccoEl.classList.add('hidden');
+        bloccoEl.innerHTML = '';
+        contenutoEl.classList.remove('hidden');
+        if (bottomBar) bottomBar.classList.remove('hidden');
+        return true;
+    }
+
+    accessoProTurniAttivo = false;
+    datiTurniRenderizzati = false;
+    contenutoEl.classList.add('hidden');
+    if (bottomBar) bottomBar.classList.add('hidden');
+
+    const contRiep = document.getElementById('contenitore_riepilogo_giorni');
+    const tabExcel = document.getElementById('tabella_excel_turni');
+    const contAnn = document.getElementById('contenitore_stampa_annuali');
+    if (contRiep) contRiep.innerHTML = '';
+    if (tabExcel) tabExcel.innerHTML = '';
+    if (contAnn) contAnn.innerHTML = '';
+
+    const msgPersonalizzato = statoAbb.is_titolare === true
+        ? 'Il tuo periodo gratuito o abbonamento Pro è scaduto. Attiva o rinnova il Piano Pro per accedere alla Gestione Turni e Riposi.'
+        : 'Il Piano Pro aziendale è scaduto. Contatta il titolare per riattivare la Gestione Turni e Riposi.';
+    bloccoEl.innerHTML = costruisciHtmlBloccoPro(statoAbb, 'Gestione Turni — Piano Pro', msgPersonalizzato);
+    bloccoEl.classList.remove('hidden');
+    return false;
+}
 
 function getOggiIsoTurni() {
     return new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' });
@@ -514,9 +559,14 @@ async function recuperaConducentiTurniAzienda(token, idPartnerAzienda) {
 }
 
 async function caricaDatiTurniDb(silenzioso = false) {
+    const cacheAbb = leggiCachePartner('abbonamento');
     const cacheTurni = leggiCachePartner('turni');
-    if (!silenzioso && cacheTurni) {
-        applicaPayloadDbTurni(cacheTurni, false);
+    if (!silenzioso && cacheAbb) {
+        const okCache = applicaStatoProTurni(cacheAbb);
+        if (okCache && cacheTurni) {
+            applicaPayloadDbTurni(cacheTurni, false);
+            datiTurniRenderizzati = true;
+        }
     }
 
     const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
@@ -524,6 +574,9 @@ async function caricaDatiTurniDb(silenzioso = false) {
         await rinnovaSessioneSilenziosa(false);
         const token = localStorage.getItem('driverbutler_auth_token');
         if (!token) return;
+
+        const statoAbb = await recuperaStatoAbbonamentoPartner(true);
+        if (!applicaStatoProTurni(statoAbb)) return;
 
         const userRes = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/user", {
             headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
@@ -585,9 +638,10 @@ async function caricaDatiTurniDb(silenzioso = false) {
             eccezioni: mappaEcc
         };
 
-        if (JSON.stringify(nuovoPayload) !== JSON.stringify(cacheTurni)) {
+        if (JSON.stringify(nuovoPayload) !== JSON.stringify(cacheTurni) || !datiTurniRenderizzati) {
             salvaCachePartner('turni', nuovoPayload);
-            applicaPayloadDbTurni(nuovoPayload, silenzioso);
+            applicaPayloadDbTurni(nuovoPayload, silenzioso && datiTurniRenderizzati);
+            datiTurniRenderizzati = true;
         }
     } catch (e) {
         if (!cacheTurni) {
@@ -2557,6 +2611,7 @@ async function eseguiSalvataggioRealeDefinitivoTurni(dataDec, numVeicoliPiano, r
 }
 
 function avviaStampaA4Turni(tipo) {
+    if (!accessoProTurniAttivo) return;
     const nomeMese = NOMI_MESI_TURNI[meseTurniCorrente];
     const titoloOriginale = document.title;
 
@@ -2624,6 +2679,7 @@ function raccogliGrigliaAnnualeAutistaTurni(autista, anno) {
 }
 
 function avviaStampaCalendariAnnualiTurni() {
+    if (!accessoProTurniAttivo) return;
     const contenitore = document.getElementById('contenitore_stampa_annuali');
     if (!contenitore) return;
 
@@ -2823,6 +2879,8 @@ function inizializzaTurni() {
         avviaStampaCalendariAnnualiTurni();
     };
 
-    aggiornaTuttaUITurni();
+    if (applicaStatoProTurni(leggiCachePartner('abbonamento'))) {
+        aggiornaTuttaUITurni();
+    }
     caricaDatiTurniDb(false);
 }

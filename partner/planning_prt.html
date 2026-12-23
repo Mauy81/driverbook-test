@@ -17,11 +17,15 @@
         <div class="auth-card" id="card_planning">
             <div class="planning-header-row-top" id="header_planning_normale">
                 <h1>Planning Giornaliero</h1>
-                <button type="button" id="btn_apri_fullscreen_planning" class="btn-mini-azione">
+                <button type="button" id="btn_apri_fullscreen_planning" class="btn-mini-azione hidden">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
                 </button>
             </div>
 
+            <div id="avviso_sola_lettura_planning" class="label-nota margine-inferiore-20 hidden"></div>
+            <div id="blocco_pro_planning" class="hidden"></div>
+
+            <div id="contenuto_pro_planning" class="hidden">
             <div class="fullscreen-toolbar">
                 <div class="fullscreen-data-titolo" id="testo_data_planning_fullscreen"></div>
                 <div class="fullscreen-azioni">
@@ -38,6 +42,7 @@
 
             <div class="planning-wrapper" id="planning_scroll_container">
                 <div class="planning-grid" id="planning_grid_content"></div>
+            </div>
             </div>
         </div>
     </main>

@@ -7,6 +7,7 @@ let meseTurniDrvCorrente = new Date().getMonth();
 let annoTurniDrvCorrente = new Date().getFullYear();
 let vistaTurniDrvAttiva = 'mensile';
 let ultimoRiepilogoTestoDrv = '';
+let accessoProTurniDrvAttivo = false;
 let datiTurniAutista = {
     caricati: false,
     codice_autista: '',
@@ -14,6 +15,49 @@ let datiTurniAutista = {
     pianificazioni: [],
     eccezioniMap: {}
 };
+
+function applicaStatoProTurniDrv(statoAbb) {
+    const contenutoEl = document.getElementById('contenuto_pro_turni_drv');
+    const bloccoEl = document.getElementById('blocco_pro_turni_drv');
+    const bottomBar = document.getElementById('bottom_bar_turni_drv');
+    if (!contenutoEl || !bloccoEl) return false;
+
+    if (!statoAbb) {
+        contenutoEl.classList.add('hidden');
+        bloccoEl.classList.add('hidden');
+        if (bottomBar) bottomBar.classList.add('hidden');
+        accessoProTurniDrvAttivo = false;
+        return false;
+    }
+
+    if (statoAbb.pro_attivo === true) {
+        accessoProTurniDrvAttivo = true;
+        bloccoEl.classList.add('hidden');
+        bloccoEl.innerHTML = '';
+        contenutoEl.classList.remove('hidden');
+        if (bottomBar) bottomBar.classList.remove('hidden');
+        return true;
+    }
+
+    accessoProTurniDrvAttivo = false;
+    datiTurniAutista.caricati = false;
+    contenutoEl.classList.add('hidden');
+    if (bottomBar) bottomBar.classList.add('hidden');
+
+    const tabMese = document.getElementById('tabella_mensile_drv');
+    const tabAnno = document.getElementById('tabella_annuale_drv');
+    const riep = document.getElementById('riepilogo_turni_drv');
+    if (tabMese) tabMese.innerHTML = '';
+    if (tabAnno) tabAnno.innerHTML = '';
+    if (riep) riep.textContent = '';
+
+    bloccoEl.innerHTML = costruisciHtmlBloccoProAutista(
+        'Turni e Riposi non disponibili',
+        'La sezione Turni e Riposi è temporaneamente sospesa perché il Piano Pro aziendale è scaduto. Contatta la tua azienda per informazioni.'
+    );
+    bloccoEl.classList.remove('hidden');
+    return false;
+}
 
 function escapeHtmlTurniDrv(testo) {
     return String(testo || '')
@@ -112,9 +156,15 @@ function applicaPayloadTurniAutista(payload) {
 }
 
 async function caricaDatiTurniAutista(silenzioso = false) {
+    const cacheAbb = leggiCacheAutista('abbonamento');
     const cacheTurni = leggiCacheAutista('turni');
-    if (!silenzioso && cacheTurni) {
-        applicaPayloadTurniAutista(cacheTurni);
+    if (!silenzioso && cacheAbb) {
+        const okCache = applicaStatoProTurniDrv(cacheAbb);
+        if (okCache && cacheTurni && cacheTurni.pro_scaduto !== true) {
+            applicaPayloadTurniAutista(cacheTurni);
+        }
+    } else if (!silenzioso) {
+        applicaStatoProTurniDrv(null);
     }
 
     const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
@@ -122,6 +172,9 @@ async function caricaDatiTurniAutista(silenzioso = false) {
         await rinnovaSessioneSilenziosa(false);
         const token = localStorage.getItem('driverbutler_auth_token');
         if (!token) return;
+
+        const statoAbb = await recuperaStatoAbbonamentoAutista(true);
+        if (!applicaStatoProTurniDrv(statoAbb)) return;
 
         const res = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/rpc/get_turni_personali_autista", {
             method: "POST",
@@ -138,6 +191,11 @@ async function caricaDatiTurniAutista(silenzioso = false) {
         const nuovoPayload = await res.json();
         if (!nuovoPayload) throw new Error("Utente non autorizzato");
 
+        if (nuovoPayload.pro_scaduto === true) {
+            applicaStatoProTurniDrv({ pro_attivo: false });
+            return;
+        }
+
         if (JSON.stringify(nuovoPayload) !== JSON.stringify(cacheTurni)) {
             salvaCacheAutista('turni', nuovoPayload);
             applicaPayloadTurniAutista(nuovoPayload);
@@ -145,7 +203,7 @@ async function caricaDatiTurniAutista(silenzioso = false) {
             applicaPayloadTurniAutista(nuovoPayload);
         }
     } catch (e) {
-        if (!cacheTurni && !datiTurniAutista.caricati) {
+        if (!cacheTurni && !datiTurniAutista.caricati && accessoProTurniDrvAttivo) {
             const tabMese = document.getElementById('tabella_mensile_drv');
             const tabAnno = document.getElementById('tabella_annuale_drv');
             if (tabMese) tabMese.innerHTML = '<tbody><tr><td class="msg-lista-errore">Impossibile caricare i turni. Riprova.</td></tr></tbody>';
@@ -337,6 +395,7 @@ function aggiornaUITurniDrv() {
 }
 
 function avviaStampaTurniDrv() {
+    if (!accessoProTurniDrvAttivo) return;
     const btnStampa = document.getElementById('btn_stampa_turni_drv');
     if (btnStampa && btnStampa.disabled) return;
 
@@ -459,6 +518,8 @@ function inizializzaTurniAutista() {
         btnStampa.onclick = avviaStampaTurniDrv;
     }
 
-    aggiornaUITurniDrv();
+    if (applicaStatoProTurniDrv(leggiCacheAutista('abbonamento'))) {
+        aggiornaUITurniDrv();
+    }
     caricaDatiTurniAutista(false);
 }
