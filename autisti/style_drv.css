@@ -158,10 +158,6 @@ body {
     margin-top: 27px;
 }
 
-.auth-card form .link + .btn {
-    margin-top: 0 !important;
-}
-
 .auth-header {
     text-align: left;
     margin-bottom: 30px;
@@ -209,12 +205,6 @@ body {
     border-radius: 4px;
     outline: none;
     color-scheme: dark;
-}
-
-textarea.input {
-    resize: vertical;
-    min-height: 200px;
-    display: block;
 }
 
 .input::placeholder {
@@ -461,14 +451,16 @@ textarea.input {
     border: none;
     color: #ffffff;
     cursor: pointer;
-    display: flex;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
+    gap: 7px;
     border-radius: 4px;
     transition: all 0.3s ease;
     height: 40px;
-    width: 40px;
-    padding: 0;
+    width: auto;
+    min-width: 40px;
+    padding: 0 10px;
     outline: none;
 }
 
@@ -484,6 +476,67 @@ textarea.input {
 .user-icon-btn svg {
     width: 24px;
     height: 24px;
+    flex-shrink: 0;
+}
+
+.menu-trigger-label {
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+@keyframes pulseVerdeMenu {
+    0%, 100% {
+        color: #ffffff;
+        filter: drop-shadow(0 0 0 rgba(0, 230, 92, 0));
+    }
+    50% {
+        color: #00e65c;
+        filter: drop-shadow(0 0 8px rgba(0, 230, 92, 0.8));
+    }
+}
+
+.user-icon-btn.pulse-attivo {
+    animation: pulseVerdeMenu 2.2s ease-in-out infinite;
+}
+
+.user-icon-btn.pulse-attivo:hover {
+    animation: none;
+    background-color: #ffffff;
+    color: #000000;
+}
+
+@media (max-width: 768px) {
+    .user-icon-btn {
+        height: 32px;
+        min-width: 32px;
+        padding: 0 6px;
+        gap: 5px;
+    }
+
+    .user-icon-btn svg {
+        width: 20px;
+        height: 20px;
+    }
+
+    .menu-trigger-label {
+        font-size: 0.7rem;
+        letter-spacing: 0.6px;
+    }
+}
+
+@media (max-width: 355px) {
+    .menu-trigger-label {
+        display: none;
+    }
+
+    .user-icon-btn {
+        width: 32px;
+        padding: 0;
+        gap: 0;
+    }
 }
 
 .side-panel {
@@ -741,27 +794,6 @@ textarea.input {
     justify-content: center;
 }
 
-select.input {
-    appearance: none;
-    -webkit-appearance: none;
-    -moz-appearance: none;
-    background-color: #000000;
-    background-image: url('data:image/svg+xml;utf8,<svg fill="%23ffffff" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg"><path d="M7 10l5 5 5-5z"/><path d="M0 0h24v24H0z" fill="none"/></svg>');
-    background-repeat: no-repeat;
-    background-position-x: calc(100% - 10px);
-    background-position-y: center;
-    padding-right: 35px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    overflow: hidden;
-    max-width: 100%;
-}
-
-select.input option {
-    background-color: #000000;
-    color: #ffffff;
-}
-
 input:-webkit-autofill,
 input:-webkit-autofill:hover,
 input:-webkit-autofill:focus,
@@ -799,10 +831,6 @@ input:-webkit-autofill:active {
 
 .feedback-titolo-successo {
     color: #00FF66;
-}
-
-.feedback-titolo-errore {
-    color: #dc3545;
 }
 
 .feedback-testo {
@@ -1197,18 +1225,6 @@ body.page-miei-servizi .login-wrapper,
     padding: 20px;
 }
 
-.msg-caricamento {
-    text-align: center;
-    color: #888888;
-    padding: 20px;
-}
-
-.msg-errore-viaggi {
-    text-align: center;
-    color: #dc3545;
-    padding: 20px;
-}
-
 .no-scroll {
     overflow: hidden !important;
 }
@@ -1219,10 +1235,6 @@ body.page-miei-servizi .login-wrapper,
 
 .invisibile {
     visibility: hidden !important;
-}
-
-.menu-destra-compatta {
-    gap: 5px;
 }
 
 .no-transition {
@@ -1287,10 +1299,6 @@ body.page-miei-servizi .login-wrapper,
 
 .card-dipendente-corrente {
     opacity: 0.45;
-}
-
-.card-dipendente-corrente .bacheca-header-touch {
-    cursor: default;
 }
 
 .testo-non-abilitato {

@@ -237,7 +237,7 @@ function apriModuloModificaViaggio(codice) {
     }
 
     document.getElementById('mod_data_partenza').value = viaggio.data_partenza || '';
-    document.getElementById('mod_ora_partenza').value = viaggio.ora_partenza || '';
+    document.getElementById('mod_ora_partenza').value = (viaggio.ora_partenza || '').slice(0, 5);
     document.getElementById('mod_note_servizio').value = viaggio.note_servizio || '';
 
     const msgOra = document.getElementById('mod_errore_ora');
@@ -258,7 +258,7 @@ function chiudiModuloModificaViaggio() {
     const modEl = document.getElementById('blocco_modifica_prenotazione');
     const titoloH1 = document.querySelector('#card_viaggi_edit .auth-header h1');
 
-    if (titoloH1) titoloH1.textContent = dict.h1_viaggi_programma || 'Viaggi in programma';
+    if (titoloH1) titoloH1.textContent = dict.h1_viaggi_programma || 'Viaggi in Programma';
     if (modEl) modEl.classList.add('hidden');
     if (listaEl) listaEl.classList.remove('hidden');
 
@@ -367,7 +367,7 @@ function mostraModaleInfoViaggio(titolo, testo) {
             <h3 class="modale-titolo">${titolo}</h3>
             <p class="modale-testo">${testo}</p>
             <div class="modale-bottoni-container btn-singolo-container">
-                <button id="btn_chiudi_modale_info_viaggio" class="btn-modale-bianco">${dict.modale_notifiche_bloccate_btn_ok || 'OK'}</button>
+                <button type="button" id="btn_chiudi_modale_info_viaggio" class="btn-modale-bianco">${dict.modale_notifiche_bloccate_btn_ok || 'OK'}</button>
             </div>
         </div>
     `;
@@ -447,7 +447,7 @@ async function caricaViaggiProgrammati(silenzioso = false) {
             setTimeout(() => caricaViaggiProgrammati(true), 0);
         } else {
             if (!silenzioso) {
-                contenitore.innerHTML = '<div class="msg-caricamento">Caricamento in corso...</div>';
+                contenitore.innerHTML = `<div class="msg-caricamento">${dict.js_caricamento || 'Caricamento in corso...'}</div>`;
             }
             await rinnovaSessioneSilenziosa(false);
             
@@ -558,8 +558,9 @@ async function caricaViaggiProgrammati(silenzioso = false) {
                 </div>
             ` : '';
             
-            const htmlAzioniFooter = viaggio.stato === 'IN_ATTESA'
-                ? `
+            let htmlAzioniFooter = '';
+            if (viaggio.stato === 'IN_ATTESA') {
+                htmlAzioniFooter = `
                     <div class="btn-coppia-compatta">
                         <button type="button" data-action="modifica" data-codice="${viaggio.codice_prenotazione}" class="btn">
                             ${dict.btn_modifica_viaggio || 'MODIFICA'}
@@ -568,16 +569,23 @@ async function caricaViaggiProgrammati(silenzioso = false) {
                             ${dict.js_btn_annulla_viaggio || 'ANNULLA RICHIESTA'}
                         </button>
                     </div>
-                `
-                : `
+                `;
+            } else if (['CONFERMATO', 'ASSEGNATO', 'IN_STRADA', 'SUL_POSTO'].includes(viaggio.stato)) {
+                htmlAzioniFooter = `
                     <button type="button" data-action="annulla" data-codice="${viaggio.codice_prenotazione}" class="btn btn-compatto">
                         ${dict.js_btn_annulla_viaggio || 'ANNULLA RICHIESTA'}
                     </button>
                 `;
+            }
 
             let dataFormattata = viaggio.data_partenza;
             const parti = dataFormattata.split('-');
             if (parti.length === 3) dataFormattata = `${parti[2]}/${parti[1]}/${parti[0]}`;
+            const oraBreve = (viaggio.ora_partenza || '').slice(0, 5);
+            const prezzoTotaleNum = viaggio.prezzo_totale ? parseFloat(viaggio.prezzo_totale) : 0;
+            const prezzoTotaleFormattato = linguaAttuale === 'en'
+                ? prezzoTotaleNum.toFixed(2)
+                : prezzoTotaleNum.toFixed(2).replace('.', ',');
 
             let nomePasseggero = `${viaggio.nome_passeggero || ''} ${viaggio.cognome_passeggero || ''}`.trim() || "-";
             let telPasseggero = viaggio.tel_passeggero || "-";
@@ -724,7 +732,7 @@ async function caricaViaggiProgrammati(silenzioso = false) {
                     
                     <div class="viaggio-header-touch" data-action="toggle_card" data-codice="${viaggio.codice_prenotazione}">
                         <div class="viaggio-header-info">
-                            <span class="viaggio-data">${dataFormattata} - ${viaggio.ora_partenza}</span>
+                            <span class="viaggio-data">${dataFormattata} - ${oraBreve}</span>
                             <span class="viaggio-badge ${classeBadge}">${testoStato}</span>
                         </div>
                         <svg class="icona-tendina" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
@@ -765,7 +773,7 @@ async function caricaViaggiProgrammati(silenzioso = false) {
                             </div>
                             <div class="checkout-style-row">
                                 <span class="checkout-style-label">${dict.lbl_data_ora || 'Data e Ora Partenza'}</span>
-                                <span class="checkout-style-value">${dataFormattata}${dict.js_alle_ore || ' alle ore '}${viaggio.ora_partenza}</span>
+                                <span class="checkout-style-value">${dataFormattata}${dict.js_alle_ore || ' alle ore '}${oraBreve}</span>
                             </div>
                         </div>
 
@@ -798,7 +806,7 @@ async function caricaViaggiProgrammati(silenzioso = false) {
                             <span class="viaggio-codice-label">${dict.lbl_codice_prenotazione || 'CODICE PRENOTAZIONE:'}</span>
                             <span class="viaggio-codice-valore">${viaggio.codice_prenotazione}</span>
                             <div class="viaggio-prezzo-totale">
-                                ${viaggio.prezzo_totale.toFixed(2).replace('.', ',')} €
+                                ${prezzoTotaleFormattato} €
                             </div>
                             
                             ${htmlAzioniFooter}
@@ -861,7 +869,7 @@ async function caricaViaggiProgrammati(silenzioso = false) {
         
     } catch (errore) {
         if (!silenzioso) {
-            contenitore.innerHTML = `<div class="msg-errore-viaggi">Impossibile caricare i viaggi. Riprova più tardi.</div>`;
+            contenitore.innerHTML = `<div class="msg-errore-viaggi">${dict.js_err_caricamento_viaggi || 'Impossibile caricare i viaggi. Riprova più tardi.'}</div>`;
         }
     }
 }
@@ -931,7 +939,7 @@ async function chiediConfermaAnnullamento(codice, data, ora, statoAttuale) {
 
     if (card) card.classList.remove('card-loading-state');
 
-    if (statoReale === 'ANNULLATO') {
+    if (!['IN_ATTESA', 'CONFERMATO', 'ASSEGNATO', 'IN_STRADA', 'SUL_POSTO'].includes(statoReale)) {
         caricaViaggiProgrammati();
         return;
     }
@@ -951,8 +959,12 @@ async function chiediConfermaAnnullamento(codice, data, ora, statoAttuale) {
 
     let percentualePenale = 0;
     let importoPenale = 0;
+    const isCorsaAvviata = statoReale === 'IN_STRADA' || statoReale === 'SUL_POSTO';
 
-    if (statoReale === 'CONFERMATO' || statoReale === 'ASSEGNATO') {
+    if (isCorsaAvviata) {
+        percentualePenale = 100;
+        importoPenale = Math.round(prezzoTotale * 100) / 100;
+    } else if (statoReale === 'CONFERMATO' || statoReale === 'ASSEGNATO') {
         if (oreMancanti <= 6) {
             percentualePenale = 100;
             importoPenale = Math.round(prezzoTotale * 100) / 100;
@@ -976,7 +988,10 @@ async function chiediConfermaAnnullamento(codice, data, ora, statoAttuale) {
         penale = true;
     } else if (percentualePenale === 100) {
         titoloModale = dict.js_penale_100_titolo || "Cancellazione con Penale 100%";
-        testoModale = (dict.js_penale_100_testo || "Mancano meno di 6 ore alla partenza. Sei sicuro di voler cancellare questo servizio?<br><br>Importo trattenuto (100%): <strong>{IMPORTO} €</strong>").replace('{IMPORTO}', importoFormattato);
+        const templatePenale100 = isCorsaAvviata
+            ? (dict.js_penale_100_avviata_testo || "L'autista ha già avviato il servizio. Sei sicuro di voler cancellare questo servizio?<br><br>Importo trattenuto (100%): <strong>{IMPORTO} €</strong>")
+            : (dict.js_penale_100_testo || "Mancano meno di 6 ore alla partenza. Sei sicuro di voler cancellare questo servizio?<br><br>Importo trattenuto (100%): <strong>{IMPORTO} €</strong>");
+        testoModale = templatePenale100.replace('{IMPORTO}', importoFormattato);
         penale = true;
     }
 
@@ -995,8 +1010,8 @@ async function chiediConfermaAnnullamento(codice, data, ora, statoAttuale) {
             <h3 class="modale-titolo ${classeTitolo}">${titoloModale}</h3>
             <p class="modale-testo">${testoModale}</p>
             <div class="modale-bottoni-container">
-                <button id="btn_chiudi_modale_annulla" class="btn-modale-bianco">${dict.js_btn_no || 'NO'}</button>
-                <button id="btn_procedi_annullamento" class="btn-modale-bianco">${dict.js_btn_si || 'SI'}</button>
+                <button type="button" id="btn_chiudi_modale_annulla" class="btn-modale-bianco">${dict.js_btn_no || 'NO'}</button>
+                <button type="button" id="btn_procedi_annullamento" class="btn-modale-bianco">${dict.js_btn_si || 'SI'}</button>
             </div>
         </div>
     `;
@@ -1047,6 +1062,12 @@ async function eseguiAnnullamento(codice, percentualePenale, importoPenale) {
         if (esito !== true) throw new Error("Annullamento non eseguito");
 
         delete mappaViaggiProgrammati[codice];
+
+        const cacheViaggi = leggiCachePax('viaggi_programmati');
+        if (cacheViaggi && Array.isArray(cacheViaggi.viaggi)) {
+            cacheViaggi.viaggi = cacheViaggi.viaggi.filter(v => v.codice_prenotazione !== codice);
+            salvaCachePax('viaggi_programmati', cacheViaggi);
+        }
 
         if (card) {
             card.remove();

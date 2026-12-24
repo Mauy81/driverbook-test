@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title data-i18n="title_viaggi_programma">Viaggi in Programma - DriverButler</title>
+    <title data-i18n="title_viaggi_programma">Viaggi in Programma</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/intl-tel-input/17.0.19/css/intlTelInput.css">
     <link rel="stylesheet" href="style.css">
     <link rel="manifest" href="manifest.json">
@@ -12,12 +12,13 @@
     <link rel="apple-touch-icon" href="../logo/icona-pwa.png">
 </head>
 <body>
+
     <div id="menu-principale"></div>
 
     <main class="login-wrapper">
         <div class="auth-card" id="card_viaggi_edit">
             <div class="auth-header">
-                <h1 data-i18n="h1_viaggi_programma">Viaggi in programma</h1>
+                <h1 data-i18n="h1_viaggi_programma">Viaggi in Programma</h1>
             </div>
             <div id="lista_viaggi_attivi_edit">
                 <div class="form-group">
@@ -29,17 +30,17 @@
                 <form id="form_modifica_prenotazione">
                     <div class="form-group">
                         <label class="label" for="mod_nome_passeggero" data-i18n="label_nome_pax_singolo">Nome Passeggero</label>
-                        <input type="text" id="mod_nome_passeggero" class="input" required>
+                        <input type="text" id="mod_nome_passeggero" class="input" placeholder="Andrea" required>
                     </div>
 
                     <div class="form-group">
                         <label class="label" for="mod_cognome_passeggero" data-i18n="label_cognome_pax">Cognome Passeggero</label>
-                        <input type="text" id="mod_cognome_passeggero" class="input" required>
+                        <input type="text" id="mod_cognome_passeggero" class="input" placeholder="Bianchi" required>
                         <div class="label-nota" data-i18n="nota_cartello">(Per il cartello di benvenuto)</div>
                     </div>
 
                     <div class="form-group">
-                        <label class="label" data-i18n="label_tel_pax">Telefono Passeggero</label>
+                        <label class="label" for="mod_tel_passeggero" data-i18n="label_tel_pax">Telefono Passeggero</label>
                         <input type="tel" id="mod_tel_passeggero" class="input" required>
                         <div class="label-nota" data-i18n="nota_incontro">(Per coordinare il punto d'incontro all'arrivo)</div>
                     </div>
@@ -51,11 +52,11 @@
 
                     <div id="mod_sezione_referente" class="gruppo-dinamico hidden">
                         <div class="form-group">
-                            <label class="label" data-i18n="label_nome_ref">Nome Referente</label>
-                            <input type="text" id="mod_nome_referente" class="input">
+                            <label class="label" for="mod_nome_referente" data-i18n="label_nome_ref">Nome Referente</label>
+                            <input type="text" id="mod_nome_referente" class="input" placeholder="Studio Bianchi / Hotel Vista">
                         </div>
                         <div class="form-group">
-                            <label class="label" data-i18n="label_tel_ref">Telefono Referente</label>
+                            <label class="label" for="mod_tel_referente" data-i18n="label_tel_ref">Telefono Referente</label>
                             <input type="tel" id="mod_tel_referente" class="input">
                             <div class="label-nota" data-i18n="nota_logistica">(Per comunicazioni logistiche e amministrative)</div>
                         </div>
@@ -70,26 +71,26 @@
 
                     <div id="mod_sezione_hub" class="gruppo-dinamico hidden">
                         <div class="form-group">
-                            <label class="label" data-i18n="label_info_trasporto">Numero del Volo, Treno o Nave</label>
-                            <input type="text" id="mod_info_trasporto" class="input">
+                            <label class="label" for="mod_info_trasporto" data-i18n="label_info_trasporto">Numero del Volo, Treno o Nave</label>
+                            <input type="text" id="mod_info_trasporto" class="input" placeholder="AZ204 / Frecciarossa 9512">
                             <div class="label-nota" data-i18n="nota_trasporto">(Necessario all'autista per identificare il terminal, il punto di ingresso/uscita e monitorare lo stato in tempo reale)</div>
                         </div>
                     </div>
 
                     <div class="form-group">
-                        <label class="label" data-i18n="label_data_servizio">Data del Servizio</label>
+                        <label class="label" for="mod_data_partenza" data-i18n="label_data_servizio">Data del Servizio</label>
                         <input type="date" id="mod_data_partenza" class="input" required>
                     </div>
 
                     <div class="form-group">
-                        <label class="label" data-i18n="label_ora_partenza">Ora di Partenza</label>
+                        <label class="label" for="mod_ora_partenza" data-i18n="label_ora_partenza">Ora di Partenza</label>
                         <input type="time" id="mod_ora_partenza" class="input" required>
                         <div id="mod_errore_ora" class="error-message" data-i18n="err_preavviso">Preavviso minimo richiesto: 3 ore</div>
                     </div>
 
                     <div class="form-group">
-                        <label class="label" data-i18n="label_note_servizio">Note e Richieste Particolari</label>
-                        <textarea id="mod_note_servizio" class="input textarea-small"></textarea>
+                        <label class="label" for="mod_note_servizio" data-i18n="label_note_servizio">Note e Richieste Particolari</label>
+                        <textarea id="mod_note_servizio" class="input textarea-small" placeholder="Richiesto seggiolino bimbo 15-36 kg..."></textarea>
                         <div class="label-nota" data-i18n="nota_note">(Segnala qui la necessità di seggiolini, contatti di assistenti o altre necessità logistiche)</div>
                     </div>
 

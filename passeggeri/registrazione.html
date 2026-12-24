@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title data-i18n="title_reg_passeggero">Registrazione Passeggero</title>
+    <title data-i18n="title_reg_passeggero">Registrazione</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/intl-tel-input/17.0.19/css/intlTelInput.css">
     <link rel="stylesheet" href="style.css">
     <link rel="manifest" href="manifest.json">
@@ -18,10 +18,10 @@
     <main class="login-wrapper">
         <div class="auth-card">
             <div class="auth-header">
-                <h1 data-i18n="h1_reg_passeggero">Registrazione Passeggero</h1>
+                <h1 data-i18n="h1_reg_passeggero">Registrazione</h1>
             </div>
 
-            <form id="formRegistrazionePasseggero" action="#" method="POST">
+            <form id="formRegistrazionePasseggero">
                 <div id="blocco_dati_registrazione">
                     <div class="form-group">
                         <label class="label" for="nome" data-i18n="label_nome">Nome</label>
@@ -33,67 +33,65 @@
                         <input type="text" id="cognome" class="input" required placeholder="Rossi" autocomplete="off">
                     </div>
 
-                <div class="form-group">
-                    <label class="label" for="email" data-i18n="label_email_accesso">Email Accesso</label>
-                    <input type="email" id="email" name="email" class="input" required placeholder="mario@example.com" autocomplete="username">
-                </div>
-
-                <div class="form-group">
-                    <label class="label" for="telefono" data-i18n="label_telefono">Telefono Cellulare</label>
-                    <input type="tel" id="telefono" class="input" required placeholder="333 1234567" autocomplete="off">
-                </div>
-
-                <div class="checkbox-group" id="blocco_fatturazione_registrazione">
-                    <input type="checkbox" id="richiedeFattura" class="checkbox-input">
-                    <label for="richiedeFattura" class="checkbox-label" data-i18n="label_richiede_fattura">Richiedo fatturazione elettronica (Azienda / Hotel)</label>
-                </div>
-
-                <div id="sezione_fatturazione" class="gruppo-dinamico hidden">
                     <div class="form-group">
-                        <label class="label" for="ragioneSociale" data-i18n="label_ragione_sociale">Ragione Sociale</label>
-                        <input type="text" id="ragioneSociale" class="input" placeholder="Es. Hotel Roma SRL" autocomplete="off">
+                        <label class="label" for="email" data-i18n="label_email_accesso">Email Accesso</label>
+                        <input type="email" id="email" name="email" class="input" required placeholder="mario@example.com" autocomplete="username">
                     </div>
 
                     <div class="form-group">
-                        <label class="label" for="piva_cf" data-i18n="label_piva_cf">Partita IVA / Codice Fiscale</label>
-                        <input type="text" id="piva_cf" class="input" placeholder="12345678901" autocomplete="off">
+                        <label class="label" for="telefono" data-i18n="label_telefono">Telefono Cellulare</label>
+                        <input type="tel" id="telefono" class="input" required placeholder="333 1234567" autocomplete="off">
                     </div>
 
-                    <div class="form-group">
-                        <label class="label" for="codice_sdi">
-                            <span data-i18n="label_sdi">Codice Destinatario SDI (7 caratteri)</span>
+                    <div class="checkbox-group" id="blocco_fatturazione_registrazione">
+                        <input type="checkbox" id="richiedeFattura" class="checkbox-input">
+                        <label for="richiedeFattura" class="checkbox-label" data-i18n="label_richiede_fattura">Richiedo fatturazione elettronica (Azienda / Hotel)</label>
+                    </div>
+
+                    <div id="sezione_fatturazione" class="gruppo-dinamico hidden">
+                        <div class="form-group">
+                            <label class="label" for="ragioneSociale" data-i18n="label_ragione_sociale">Ragione Sociale</label>
+                            <input type="text" id="ragioneSociale" class="input" placeholder="Es. Hotel Roma SRL" autocomplete="off">
+                        </div>
+
+                        <div class="form-group">
+                            <label class="label" for="piva_cf" data-i18n="label_piva_cf">Partita IVA / Codice Fiscale</label>
+                            <input type="text" id="piva_cf" class="input" placeholder="12345678901" autocomplete="off">
+                        </div>
+
+                        <div class="form-group">
+                            <label class="label" for="codice_sdi" data-i18n="label_sdi">Codice Destinatario SDI (7 caratteri)</label>
+                            <input type="text" id="codice_sdi" class="input" maxlength="7" placeholder="Es. M5UXCR1 oppure 0000000" autocomplete="off">
                             <div class="label-nota" data-i18n="nota_sdi">Se non possiedi un codice SDI, inserisci 0000000 (sette zeri) e compila il campo PEC.</div>
-                        </label>
-                        <input type="text" id="codice_sdi" class="input" maxlength="7" placeholder="Es. M5UXCR1 oppure 0000000" autocomplete="off">
+                        </div>
+
+                        <div class="form-group">
+                            <label class="label" for="pec" data-i18n="label_pec">Indirizzo PEC</label>
+                            <input type="email" id="pec" class="input" placeholder="azienda@pec.it" autocomplete="off">
+                        </div>
+
+                        <div class="form-group">
+                            <label class="label" for="indirizzo_via" data-i18n="label_indirizzo_via">Indirizzo Sede Legale (Via e Civico)</label>
+                            <input type="text" id="indirizzo_via" class="input" placeholder="Via Roma 10" autocomplete="off">
+                        </div>
+
+                        <div class="form-group">
+                            <label class="label" for="indirizzo_cap" data-i18n="label_cap">CAP</label>
+                            <input type="text" id="indirizzo_cap" class="input" maxlength="5" placeholder="20121" autocomplete="off">
+                        </div>
+
+                        <div class="form-group">
+                            <label class="label" for="indirizzo_citta" data-i18n="label_citta">Città</label>
+                            <input type="text" id="indirizzo_citta" class="input" placeholder="Milano" autocomplete="off">
+                        </div>
+
+                        <div class="form-group">
+                            <label class="label" for="indirizzo_provincia" data-i18n="label_provincia">Provincia (Sigla)</label>
+                            <input type="text" id="indirizzo_provincia" class="input" maxlength="2" placeholder="MI" autocomplete="off">
+                        </div>
                     </div>
 
                     <div class="form-group">
-                        <label class="label" for="pec" data-i18n="label_pec">Indirizzo PEC</label>
-                        <input type="email" id="pec" class="input" placeholder="azienda@pec.it" autocomplete="off">
-                    </div>
-
-                    <div class="form-group">
-                        <label class="label" for="indirizzo_via" data-i18n="label_indirizzo_via">Indirizzo Sede Legale (Via e Civico)</label>
-                        <input type="text" id="indirizzo_via" class="input" placeholder="Via Roma 10" autocomplete="off">
-                    </div>
-
-                    <div class="form-group">
-                        <label class="label" for="indirizzo_cap" data-i18n="label_cap">CAP</label>
-                        <input type="text" id="indirizzo_cap" class="input" maxlength="5" placeholder="20121" autocomplete="off">
-                    </div>
-
-                    <div class="form-group">
-                        <label class="label" for="indirizzo_citta" data-i18n="label_citta">Città</label>
-                        <input type="text" id="indirizzo_citta" class="input" placeholder="Milano" autocomplete="off">
-                    </div>
-
-                    <div class="form-group">
-                        <label class="label" for="indirizzo_provincia" data-i18n="label_provincia">Provincia (Sigla)</label>
-                        <input type="text" id="indirizzo_provincia" class="input" maxlength="2" placeholder="MI" autocomplete="off">
-                    </div>
-                </div>
-
-                <div class="form-group">
                         <label class="label" for="password" data-i18n="label_password">Password</label>
                         <div class="pass-box">
                             <input type="password" id="password" name="password" class="input" required placeholder="••••••••" autocomplete="new-password">
@@ -101,7 +99,7 @@
                                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                             </button>
                         </div>
-                        <div id="errore_password" class="error-message" data-i18n="errore_password">Minimo 8 caratteri, una maiuscola, una minuscola e un numero.</div>
+                        <div id="errore_password" class="error-message" data-i18n="errore_password">La password deve avere almeno 8 caratteri, una maiuscola, una minuscola e un numero.</div>
                     </div>
 
                     <div class="form-group">
@@ -123,7 +121,7 @@
 
             <div id="blocco_verifica_otp" class="hidden">
                 <p class="auth-subtitle" data-i18n="testo_verifica_otp_reg">Abbiamo inviato un codice a 6 cifre alla tua email. Inseriscilo qui sotto per completare la registrazione.</p>
-                
+
                 <div class="form-group otp-container">
                     <input type="text" id="otp_code" class="input otp-input" maxlength="6" pattern="[0-9]*" inputmode="numeric" autocomplete="one-time-code">
                 </div>
@@ -131,28 +129,23 @@
                 <div id="messaggio_errore_otp" class="error-message error-message-centered"></div>
 
                 <button type="button" id="btn_verifica_otp" class="btn" data-i18n="btn_verifica_codice">Verifica Codice</button>
-                
-                <a id="link_invia_nuovo_otp" class="link link-recupero-otp" style="cursor:pointer;" data-i18n="link_invia_nuovo_otp">Codice scaduto o non ricevuto? Invia di nuovo</a>
-            </div>
 
+                <a id="link_invia_nuovo_otp" class="link-recupero-otp link-cliccabile" data-i18n="link_invia_nuovo_otp">Codice scaduto o non ricevuto? Invia di nuovo</a>
+            </div>
         </div>
     </main>
 
-    
-
-    
-
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/intl-tel-input/17.0.19/js/intlTelInput.min.js"></script>
     <div id="modale_errore_registrazione" class="modale-overlay hidden">
         <div class="modale-box">
             <h3 class="modale-titolo" data-i18n="modale_err_titolo">Attenzione</h3>
             <p class="modale-testo" id="testo_errore_registrazione"></p>
             <div class="modale-bottoni-container btn-singolo-container">
-                <button type="button" id="btn_chiudi_errore_reg" class="btn-modale-bianco">OK</button>
+                <button type="button" id="btn_chiudi_errore_reg" class="btn-modale-bianco" data-i18n="btn_ok_generico">OK</button>
             </div>
         </div>
     </div>
 
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/intl-tel-input/17.0.19/js/intlTelInput.min.js"></script>
     <script src="traduzioni.js"></script>
     <script src="script.js"></script>
 </body>

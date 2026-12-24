@@ -1,19 +1,16 @@
+const SUPABASE_URL_DRV = "https://drpgiwjwkfxztjbdyncm.supabase.co";
+const SUPABASE_ANON_KEY_DRV = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
+
 (function() {
-    const chiaviIsolate = ['driverbutler_auth_token', 'driverbutler_refresh_token', 'driverbutler_ruolo', 'driverbutler_last_user', 'driverbutler_last_page', 'driverbutler_ricordami', 'driverbutler_lang', 'driverbutler_device_id'];
-
-    document.addEventListener("DOMContentLoaded", function() {
-        const percorsoCorrenteMenu = (window.location.pathname.split('/').pop() || 'index.html').split('?')[0].split('#')[0];
-
-        const isPaginaPubblica = ['index.html', 'pwreset_drv.html'].includes(percorsoCorrenteMenu) || percorsoCorrenteMenu === '';
-
-        if (isPaginaPubblica) {
-            const annoCorrente = new Date().getFullYear();
-            const footerHtml = document.createElement('footer');
-            footerHtml.className = 'footer';
-            footerHtml.innerHTML = `&copy; 2026-${annoCorrente} DriverButler. Tutti i diritti riservati.`;
-            document.body.appendChild(footerHtml);
-        }
-    });
+    const chiaviIsolate = [
+        'driverbutler_auth_token',
+        'driverbutler_refresh_token',
+        'driverbutler_ruolo',
+        'driverbutler_last_user',
+        'driverbutler_last_page',
+        'driverbutler_ricordami',
+        'driverbutler_device_id'
+    ];
 
     function getPrefissoApp() {
         return 'drv_';
@@ -45,10 +42,113 @@
 })();
 
 let itiProfiloAutista;
+let deferredPrompt;
+let moduloSporco = false;
+let promessaRinnovoSessione = null;
+let timerDebounceAutista = null;
+let menuAutistaInizializzato = false;
+let validazioneNativaRitardata = false;
+let attesaTastieraValidazione = false;
+
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+const isMacSafari = /Macintosh/.test(navigator.userAgent) && /Safari/.test(navigator.userAgent) && !/Chrome/.test(navigator.userAgent);
+
+window._statoAbbonamentoAutistaCache = null;
+window._promessaAbbonamentoAutista = null;
 
 if ('scrollRestoration' in history) {
     history.scrollRestoration = 'manual';
 }
+
+if ('serviceWorker' in navigator) {
+    const swPath = window.location.pathname.includes('driverbook-test')
+        ? '/driverbook-test/autisti/service-worker_drv.js'
+        : '/autisti/service-worker_drv.js';
+    navigator.serviceWorker.register(swPath)
+        .catch(errore => console.log('Registrazione SW fallita: ', errore));
+}
+
+window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    mostraBottoneInstallazione();
+});
+
+const originalFetchDrv = window.fetch.bind(window);
+window.fetch = async function(...args) {
+    const response = await originalFetchDrv(...args);
+    const urlRichiesta = typeof args[0] === 'string' ? args[0] : (args[0] && args[0].url ? args[0].url : '');
+
+    if (
+        urlRichiesta.includes(`${SUPABASE_URL_DRV}/auth/v1/user`) &&
+        (response.status === 401 || response.status === 403) &&
+        localStorage.getItem('driverbutler_auth_token')
+    ) {
+        rinnovaSessioneSilenziosa();
+    }
+
+    return response;
+};
+
+document.addEventListener('click', async (e) => {
+    const btnApp = e.target.closest('#btn_installa_app_sidebar');
+    if (btnApp) {
+        if (isIOS || isMacSafari) {
+            mostraPopupInstallazioneApple(isMacSafari);
+        } else if (deferredPrompt) {
+            deferredPrompt.prompt();
+            const { outcome } = await deferredPrompt.userChoice;
+            if (outcome === 'accepted') btnApp.classList.add('hidden');
+            deferredPrompt = null;
+        }
+    }
+});
+
+document.addEventListener('visibilitychange', async () => {
+    if (document.visibilityState === 'visible') {
+        azzeraNotifichePWA();
+
+        if (localStorage.getItem('driverbutler_auth_token')) {
+            await rinnovaSessioneSilenziosa();
+
+            if (document.getElementById('card_miei_servizi')) {
+                caricaMieiServizi(true);
+            } else if (document.getElementById('card_turni_drv') && typeof caricaDatiTurniAutista === 'function') {
+                caricaDatiTurniAutista(true);
+            } else if (document.getElementById('contenitore_valutazioni')) {
+                caricaPaginaValutazioni(true);
+            }
+
+            if (!document.getElementById('contenitore_valutazioni') && typeof verificaBadgeValutazioni === 'function') {
+                verificaBadgeValutazioni();
+            }
+
+            recuperaStatoAbbonamentoAutista(true);
+        }
+    }
+});
+
+window.addEventListener('focus', azzeraNotifichePWA);
+window.addEventListener('load', azzeraNotifichePWA);
+
+document.addEventListener('invalid', function(e) {
+    if (validazioneNativaRitardata) return;
+    e.preventDefault();
+
+    if (!attesaTastieraValidazione) {
+        attesaTastieraValidazione = true;
+        const primoCampo = e.target;
+        primoCampo.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        primoCampo.focus({ preventScroll: true });
+
+        setTimeout(() => {
+            validazioneNativaRitardata = true;
+            primoCampo.reportValidity();
+            validazioneNativaRitardata = false;
+            attesaTastieraValidazione = false;
+        }, 350);
+    }
+}, true);
 
 document.addEventListener("DOMContentLoaded", function() {
     let linkFavicon = document.querySelector("link[rel~='icon']");
@@ -60,9 +160,9 @@ document.addEventListener("DOMContentLoaded", function() {
         document.head.appendChild(linkFavicon);
     }
 
-    if (sessionStorage.getItem('drv_avviso_email_modificata') === 'true') {
-        sessionStorage.removeItem('drv_avviso_email_modificata');
-        mostraModaleEmailModificata();
+    if (sessionStorage.getItem('drv_avviso_sessione_terminata') === 'true') {
+        sessionStorage.removeItem('drv_avviso_sessione_terminata');
+        mostraModaleSessioneTerminata();
     }
 
     if (localStorage.getItem('driverbutler_ricordami') === 'false' && !sessionStorage.getItem('finestra_attiva')) {
@@ -71,7 +171,17 @@ document.addEventListener("DOMContentLoaded", function() {
     }
     sessionStorage.setItem('finestra_attiva', 'true');
 
-    localStorage.setItem('driverbutler_lang', 'it');
+    const paginaCorrente = (window.location.pathname.split('/').pop() || 'index.html').split('?')[0].split('#')[0];
+    const blacklistPubblicaAccesso = ['index.html', 'pwreset_drv.html'];
+    const isPaginaPubblica = blacklistPubblicaAccesso.includes(paginaCorrente) || paginaCorrente === '';
+
+    if (isPaginaPubblica) {
+        const annoCorrente = new Date().getFullYear();
+        const footerHtml = document.createElement('footer');
+        footerHtml.className = 'footer';
+        footerHtml.innerHTML = `&copy; 2026-${annoCorrente} DriverButler. Tutti i diritti riservati.`;
+        document.body.appendChild(footerHtml);
+    }
 
     const chkRicordami = document.getElementById('ricordami');
     if (chkRicordami) {
@@ -79,25 +189,18 @@ document.addEventListener("DOMContentLoaded", function() {
         if (isMobile) chkRicordami.checked = true;
     }
 
-    const paginaCorrenteSicurezza = (window.location.pathname.split('/').pop() || 'index.html').split('?')[0].split('#')[0];
-
-    if (paginaCorrenteSicurezza === 'index.html' || paginaCorrenteSicurezza === '') {
+    if (paginaCorrente === 'index.html' || paginaCorrente === '') {
         localStorage.setItem('driverbutler_ruolo', 'autista');
     }
 
-    const blacklistPubblicaAccesso = [
-        'index.html',
-        'pwreset_drv.html'
-    ];
-
-    if (!blacklistPubblicaAccesso.includes(paginaCorrenteSicurezza) && paginaCorrenteSicurezza !== '') {
+    if (!isPaginaPubblica) {
         localStorage.setItem('driverbutler_last_page', window.location.href);
-    }
 
-    if (!blacklistPubblicaAccesso.includes(paginaCorrenteSicurezza) && paginaCorrenteSicurezza !== '' && !localStorage.getItem('driverbutler_auth_token')) {
-        window.location.href = 'index.html';
-        return;
-    } else if (!blacklistPubblicaAccesso.includes(paginaCorrenteSicurezza) && paginaCorrenteSicurezza !== '') {
+        if (!localStorage.getItem('driverbutler_auth_token')) {
+            window.location.href = 'index.html';
+            return;
+        }
+
         rinnovaSessioneSilenziosa();
         setInterval(rinnovaSessioneSilenziosa, 50 * 60 * 1000);
 
@@ -107,12 +210,6 @@ document.addEventListener("DOMContentLoaded", function() {
                 cache.put('/auth-status', new Response(JSON.stringify({ ricordami: usaLocalStorage })));
             });
         }
-    }
-
-    if ((paginaCorrenteSicurezza === 'index.html' || paginaCorrenteSicurezza === '') && localStorage.getItem('driverbutler_auth_token')) {
-        const ultimaPagina = localStorage.getItem('driverbutler_last_page') || 'dashboard_drv.html';
-        window.location.replace(ultimaPagina);
-        return;
     }
 
     inizializzaMenuAutista();
@@ -146,14 +243,61 @@ document.addEventListener("DOMContentLoaded", function() {
         inizializzaTurniAutista();
     }
 
-    const formProfilo = document.getElementById('formModificaProfilo');
-    if (formProfilo) {
-        formProfilo.addEventListener('submit', function(event) {
-            if (typeof aggiornaProfilo === 'function') {
-                aggiornaProfilo(event);
-            }
+    document.querySelectorAll('.eye-btn[data-target-input]').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const inputId = this.getAttribute('data-target-input');
+            togglePassword(inputId, this);
+        });
+    });
+
+    const formLogin = document.getElementById('formLogin');
+    if (formLogin) formLogin.addEventListener('submit', inviaLogin);
+
+    const btnVerificaOtpLogin = document.getElementById('btn_verifica_otp_login');
+    if (btnVerificaOtpLogin) btnVerificaOtpLogin.addEventListener('click', verificaOtpLogin);
+
+    const linkNuovoOtpLogin = document.getElementById('link_invia_nuovo_otp_login');
+    if (linkNuovoOtpLogin) linkNuovoOtpLogin.addEventListener('click', inviaNuovoOtpLogin);
+
+    const inputOtpLogin = document.getElementById('otp_code_login');
+    if (inputOtpLogin) {
+        inputOtpLogin.addEventListener('input', () => nascondiMessaggioBottone('messaggio_errore_otp_login'));
+    }
+
+    const formRecupero = document.getElementById('formRecuperoPassword');
+    if (formRecupero) formRecupero.addEventListener('submit', richiediResetPassword);
+
+    const formResetPassword = document.getElementById('formResetPassword');
+    if (formResetPassword) formResetPassword.addEventListener('submit', inviaNuovaPassword);
+
+    const linkNuovoOtpReset = document.getElementById('link_invia_nuovo_otp_reset');
+    if (linkNuovoOtpReset) linkNuovoOtpReset.addEventListener('click', tornaARichiestaReset);
+
+    const inputOtpReset = document.getElementById('otp_code_reset');
+    if (inputOtpReset) {
+        inputOtpReset.addEventListener('input', () => nascondiMessaggioBottone('messaggio_errore_otp_reset'));
+    }
+
+    const inputPass = document.getElementById('password');
+    const inputConfPass = document.getElementById('confermaPassword');
+    if (inputPass) {
+        inputPass.addEventListener('input', () => {
+            nascondiMessaggioBottone('messaggio_errore_server');
+            nascondiMessaggioBottone('messaggio_errore_server_cambio');
+            validaComplessitaPassword();
+            if (inputConfPass) verificaCoincidenzaPassword();
         });
     }
+    if (inputConfPass) {
+        inputConfPass.addEventListener('input', () => {
+            nascondiMessaggioBottone('messaggio_errore_server');
+            nascondiMessaggioBottone('messaggio_errore_server_cambio');
+            verificaCoincidenzaPassword();
+        });
+    }
+
+    const formProfilo = document.getElementById('formModificaProfilo');
+    if (formProfilo) formProfilo.addEventListener('submit', aggiornaProfilo);
 
     const formPwdEmail = document.getElementById('form_sicurezza_password_email');
     if (formPwdEmail) formPwdEmail.addEventListener('submit', verificaPasswordPerEmail);
@@ -176,39 +320,21 @@ document.addEventListener("DOMContentLoaded", function() {
 
     const inputOtpNuovaEmail = document.getElementById('otp_code_nuova_email');
     if (inputOtpNuovaEmail) {
-        inputOtpNuovaEmail.addEventListener('input', function() {
-            nascondiMessaggioBottone('msg_errore_otp_email');
-        });
+        inputOtpNuovaEmail.addEventListener('input', () => nascondiMessaggioBottone('msg_errore_otp_email'));
     }
 
     const btnModificaPassword = document.getElementById('btn_modifica_password');
-    if (btnModificaPassword) {
-        btnModificaPassword.addEventListener('click', function() {
-            if (typeof modificaPassword === 'function') {
-                modificaPassword();
-            }
-        });
-    }
+    if (btnModificaPassword) btnModificaPassword.addEventListener('click', modificaPassword);
 
     const formCambioPasswordInterno = document.getElementById('formCambioPasswordInterno');
-    if (formCambioPasswordInterno) {
-        formCambioPasswordInterno.addEventListener('submit', function(e) {
-            if (typeof verificaOtpECambiaPassword === 'function') verificaOtpECambiaPassword(e);
-        });
-    }
+    if (formCambioPasswordInterno) formCambioPasswordInterno.addEventListener('submit', verificaOtpECambiaPassword);
 
     const linkNuovoOtpCambio = document.getElementById('link_invia_nuovo_otp_cambio');
-    if (linkNuovoOtpCambio) {
-        linkNuovoOtpCambio.addEventListener('click', function(e) {
-            if (typeof inviaNuovoOtpCambio === 'function') inviaNuovoOtpCambio(e);
-        });
-    }
+    if (linkNuovoOtpCambio) linkNuovoOtpCambio.addEventListener('click', inviaNuovoOtpCambio);
 
     const inputOtpCambio = document.getElementById('otp_code_cambio');
     if (inputOtpCambio) {
-        inputOtpCambio.addEventListener('input', function() {
-            nascondiMessaggioBottone('messaggio_errore_otp_cambio');
-        });
+        inputOtpCambio.addEventListener('input', () => nascondiMessaggioBottone('messaggio_errore_otp_cambio'));
     }
 
     const puliziaErroriModuli = [
@@ -225,6 +351,82 @@ document.addEventListener("DOMContentLoaded", function() {
             formEl.addEventListener('change', () => nascondiMessaggioBottone(msgId));
         }
     });
+
+    const blacklistPagineAutosave = ['pwreset_drv.html', 'index.html', 'pwcambio_drv.html', 'imieiservizi_drv.html', 'turni_drv.html'];
+    const prefixDraft = 'drv_';
+
+    if (!blacklistPagineAutosave.includes(paginaCorrente)) {
+        applicaBozze();
+
+        document.body.addEventListener('input', function(e) {
+            const campo = e.target;
+            if (campo.tagName && ['INPUT', 'TEXTAREA', 'SELECT'].includes(campo.tagName) && campo.id) {
+                if (
+                    campo.type !== 'password' &&
+                    campo.type !== 'hidden' &&
+                    campo.type !== 'file' &&
+                    !campo.hasAttribute('data-no-dirty') &&
+                    campo.id !== 'swipe_logout_range' &&
+                    campo.id !== 'input_ms_data_calendario'
+                ) {
+                    const valore = (campo.type === 'checkbox' || campo.type === 'radio') ? campo.checked : campo.value;
+                    localStorage.setItem(`${prefixDraft}db_draft_${paginaCorrente}_${campo.id}`, valore);
+                }
+            }
+        });
+    } else {
+        applicaBozze();
+    }
+
+    document.body.addEventListener('input', function(e) {
+        if (
+            e.target.id === 'swipe_logout_range' ||
+            e.target.id === 'input_ms_data_calendario' ||
+            e.target.hasAttribute('data-no-dirty') ||
+            e.target.closest('#formLogin') ||
+            e.target.closest('.hidden')
+        ) {
+            return;
+        }
+        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) {
+            moduloSporco = true;
+        }
+    });
+
+    document.body.addEventListener('submit', function() {
+        moduloSporco = false;
+    });
+
+    document.querySelectorAll('a').forEach(link => {
+        const destinazione = link.getAttribute('href');
+        if (destinazione && destinazione !== '#' && !destinazione.startsWith('mailto:') && !destinazione.startsWith('tel:') && !destinazione.startsWith('https://')) {
+            link.setAttribute('data-href', destinazione);
+            link.removeAttribute('href');
+            link.classList.add('link-cliccabile');
+        }
+    });
+
+    document.body.addEventListener('click', function(e) {
+        const link = e.target.closest('a');
+        if (!link) return;
+
+        const destinazione = link.getAttribute('data-href') || link.getAttribute('href');
+        if (!destinazione || destinazione === '#' || destinazione.startsWith('mailto:') || destinazione.startsWith('tel:') || destinazione.startsWith('https://')) {
+            return;
+        }
+
+        e.preventDefault();
+
+        const pathAttuale = (window.location.pathname.split('/').pop() || 'index.html').split('?')[0].split('#')[0];
+        if (moduloSporco && pathAttuale !== 'index.html') {
+            mostraModaleSalvataggio(destinazione);
+            return;
+        }
+
+        window.location.href = destinazione;
+    }, true);
+
+    setTimeout(inizializzaSupabaseRealtimeGlobale, 1500);
 });
 
 function mostraMessaggioBottone(elementoId, testo, tipo = 'errore') {
@@ -248,6 +450,7 @@ function nascondiMessaggioBottone(elementoId) {
 
 function togglePassword(inputId, button) {
     const input = document.getElementById(inputId);
+    if (!input) return;
     const isPassword = input.type === 'password';
 
     input.type = isPassword ? 'text' : 'password';
@@ -260,11 +463,10 @@ function togglePassword(inputId, button) {
 }
 
 async function verificaPermessoAccessoAutista(token) {
-    const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
-    const checkDipendente = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/rpc/check_stato_dipendente", {
+    const checkDipendente = await fetch(`${SUPABASE_URL_DRV}/rest/v1/rpc/check_stato_dipendente`, {
         method: "POST",
         headers: {
-            "apikey": chiaveAnon,
+            "apikey": SUPABASE_ANON_KEY_DRV,
             "Authorization": "Bearer " + token,
             "Content-Type": "application/json"
         },
@@ -302,14 +504,11 @@ async function inviaLogin(event) {
     const email = document.getElementById('email').value.trim();
     const password = document.getElementById('password').value;
 
-    const urlLogin = "https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/token?grant_type=password";
-    const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
-
     try {
-        const risposta = await fetch(urlLogin, {
+        const risposta = await fetch(`${SUPABASE_URL_DRV}/auth/v1/token?grant_type=password`, {
             method: "POST",
             headers: {
-                "apikey": chiaveAnon,
+                "apikey": SUPABASE_ANON_KEY_DRV,
                 "Content-Type": "application/json"
             },
             body: JSON.stringify({ email: email, password: password })
@@ -390,14 +589,11 @@ async function verificaOtpLogin() {
     btnVerifica.disabled = true;
     mostraMessaggioBottone('messaggio_errore_otp_login', "Verifica in corso...", 'neutro');
 
-    const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
-    const urlVerify = "https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/verify";
-
     try {
-        const risposta = await fetch(urlVerify, {
+        const risposta = await fetch(`${SUPABASE_URL_DRV}/auth/v1/verify`, {
             method: "POST",
             headers: {
-                "apikey": chiaveAnon,
+                "apikey": SUPABASE_ANON_KEY_DRV,
                 "Content-Type": "application/json"
             },
             body: JSON.stringify({
@@ -437,7 +633,7 @@ async function verificaOtpLogin() {
         storage.setItem('driverbutler_refresh_token', datiSessione.refresh_token);
         localStorage.setItem('driverbutler_last_user', userId);
 
-        if (typeof svuotaBozze === 'function') svuotaBozze();
+        svuotaBozze();
 
         nascondiMessaggioBottone('messaggio_errore_otp_login');
         storage.setItem('driverbutler_ruolo', 'autista');
@@ -461,14 +657,11 @@ async function inviaNuovoOtpLogin(event) {
 
     nascondiMessaggioBottone('messaggio_errore_otp_login');
 
-    const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
-    const urlResend = "https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/resend";
-
     try {
-        const risposta = await fetch(urlResend, {
+        const risposta = await fetch(`${SUPABASE_URL_DRV}/auth/v1/resend`, {
             method: "POST",
             headers: {
-                "apikey": chiaveAnon,
+                "apikey": SUPABASE_ANON_KEY_DRV,
                 "Content-Type": "application/json"
             },
             body: JSON.stringify({
@@ -511,10 +704,10 @@ function validaComplessitaPassword() {
     if (!regexPassword.test(pass)) {
         msgErrore.classList.add('mostra');
         return false;
-    } else {
-        msgErrore.classList.remove('mostra');
-        return true;
     }
+
+    msgErrore.classList.remove('mostra');
+    return true;
 }
 
 function verificaCoincidenzaPassword() {
@@ -534,17 +727,15 @@ function verificaCoincidenzaPassword() {
     if (pass !== confermaPass) {
         msgErrore.classList.add('mostra');
         return false;
-    } else {
-        msgErrore.classList.remove('mostra');
-        return true;
     }
+
+    msgErrore.classList.remove('mostra');
+    return true;
 }
 
 async function recuperaContestoUtenteAutista(token, userId) {
-    const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
-
-    const dipRes = await fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/dipendenti?id_dipendente=eq.${userId}`, {
-        headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
+    const dipRes = await fetch(`${SUPABASE_URL_DRV}/rest/v1/dipendenti?id_dipendente=eq.${userId}`, {
+        headers: { "apikey": SUPABASE_ANON_KEY_DRV, "Authorization": "Bearer " + token }
     });
     const dipData = await dipRes.json();
 
@@ -555,10 +746,10 @@ async function recuperaContestoUtenteAutista(token, userId) {
         }
 
         if (dip.stato_attivo !== true) {
-            const checkRes = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/rpc/check_stato_dipendente", {
+            const checkRes = await fetch(`${SUPABASE_URL_DRV}/rest/v1/rpc/check_stato_dipendente`, {
                 method: "POST",
                 headers: {
-                    "apikey": chiaveAnon,
+                    "apikey": SUPABASE_ANON_KEY_DRV,
                     "Authorization": "Bearer " + token,
                     "Content-Type": "application/json"
                 },
@@ -570,8 +761,8 @@ async function recuperaContestoUtenteAutista(token, userId) {
             }
         }
 
-        const partnerAziendaRes = await fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/partner?id_partner=eq.${dip.id_partner}&select=id_partner,ragione_sociale,nome,cognome,codice_partner`, {
-            headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
+        const partnerAziendaRes = await fetch(`${SUPABASE_URL_DRV}/rest/v1/partner?id_partner=eq.${dip.id_partner}&select=id_partner,ragione_sociale,nome,cognome,codice_partner`, {
+            headers: { "apikey": SUPABASE_ANON_KEY_DRV, "Authorization": "Bearer " + token }
         });
         const partnerAziendaData = partnerAziendaRes.ok ? await partnerAziendaRes.json() : [];
         const partnerAzienda = (partnerAziendaData && partnerAziendaData.length > 0) ? partnerAziendaData[0] : null;
@@ -663,12 +854,10 @@ function applicaDatiContestoUIAutista(contesto, emailAuth) {
         }
     }
 
-    if (typeof applicaBozze === 'function') applicaBozze();
+    applicaBozze();
 }
 
 async function caricaDatiDashboardAutista() {
-    const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
-
     const cacheProfilo = leggiCacheAutista('profilo');
     if (cacheProfilo && cacheProfilo.contesto) {
         applicaDatiContestoUIAutista(cacheProfilo.contesto, cacheProfilo.emailAuth);
@@ -677,17 +866,19 @@ async function caricaDatiDashboardAutista() {
     try {
         await rinnovaSessioneSilenziosa(false);
         let token = localStorage.getItem('driverbutler_auth_token');
+        if (!token) return;
 
-        let userRes = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/user", {
-            headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
+        let userRes = await fetch(`${SUPABASE_URL_DRV}/auth/v1/user`, {
+            headers: { "apikey": SUPABASE_ANON_KEY_DRV, "Authorization": "Bearer " + token }
         });
 
         if (userRes.status === 401 || !userRes.ok) {
             await rinnovaSessioneSilenziosa();
             token = localStorage.getItem('driverbutler_auth_token');
+            if (!token) return;
 
-            userRes = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/user", {
-                headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
+            userRes = await fetch(`${SUPABASE_URL_DRV}/auth/v1/user`, {
+                headers: { "apikey": SUPABASE_ANON_KEY_DRV, "Authorization": "Bearer " + token }
             });
 
             if (!userRes.ok) throw new Error("Token irrecuperabile");
@@ -727,11 +918,10 @@ async function aggiornaProfilo(event) {
     mostraMessaggioBottone('msg_stato_profilo', "Salvataggio in corso...", 'neutro');
 
     const token = localStorage.getItem('driverbutler_auth_token');
-    const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
 
     try {
-        const userRes = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/user", {
-            headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
+        const userRes = await fetch(`${SUPABASE_URL_DRV}/auth/v1/user`, {
+            headers: { "apikey": SUPABASE_ANON_KEY_DRV, "Authorization": "Bearer " + token }
         });
         const userData = await userRes.json();
         const userId = userData.id;
@@ -741,9 +931,9 @@ async function aggiornaProfilo(event) {
             throw new Error("Contesto utente non valido");
         }
 
-        let prefissoTel = itiProfiloAutista ? "+" + itiProfiloAutista.getSelectedCountryData().dialCode : "+39";
-        let numeroDigitato = document.getElementById('profilo_telefono').value.trim();
-        let telefonoFinale = (numeroDigitato.startsWith('+') ? numeroDigitato : (prefissoTel + numeroDigitato)).replace(/\s+/g, '');
+        const prefissoTel = itiProfiloAutista ? "+" + itiProfiloAutista.getSelectedCountryData().dialCode : "+39";
+        const numeroDigitato = document.getElementById('profilo_telefono').value.trim();
+        const telefonoFinale = (numeroDigitato.startsWith('+') ? numeroDigitato : (prefissoTel + numeroDigitato)).replace(/\s+/g, '');
         const nuovaEmail = document.getElementById('profilo_email').value.trim();
 
         const nomeDip = document.getElementById('profilo_nome').value.trim();
@@ -766,10 +956,10 @@ async function aggiornaProfilo(event) {
             corpoDip.email = nuovaEmail;
         }
 
-        const dbRes = await fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/dipendenti?id_dipendente=eq.${userId}`, {
+        const dbRes = await fetch(`${SUPABASE_URL_DRV}/rest/v1/dipendenti?id_dipendente=eq.${userId}`, {
             method: "PATCH",
             headers: {
-                "apikey": chiaveAnon,
+                "apikey": SUPABASE_ANON_KEY_DRV,
                 "Authorization": "Bearer " + token,
                 "Content-Type": "application/json",
                 "Prefer": "return=minimal"
@@ -790,10 +980,10 @@ async function aggiornaProfilo(event) {
         }
         aggiornaVisibilitaBottoneNotificheSidebarAutista();
 
-        await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/user", {
+        await fetch(`${SUPABASE_URL_DRV}/auth/v1/user`, {
             method: "PUT",
             headers: {
-                "apikey": chiaveAnon,
+                "apikey": SUPABASE_ANON_KEY_DRV,
                 "Authorization": "Bearer " + token,
                 "Content-Type": "application/json"
             },
@@ -810,7 +1000,7 @@ async function aggiornaProfilo(event) {
             return;
         }
 
-        if (typeof svuotaBozze === 'function') svuotaBozze();
+        svuotaBozze();
 
         btnSubmit.disabled = false;
         mostraMessaggioBottone('msg_stato_profilo', "Modifiche salvate con successo!", 'neutro');
@@ -838,17 +1028,16 @@ async function verificaPasswordPerEmail(event) {
     mostraMessaggioBottone('msg_errore_password_email', "Verifica...", 'neutro');
 
     const token = localStorage.getItem('driverbutler_auth_token');
-    const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
 
     try {
-        const userRes = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/user", {
-            headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
+        const userRes = await fetch(`${SUPABASE_URL_DRV}/auth/v1/user`, {
+            headers: { "apikey": SUPABASE_ANON_KEY_DRV, "Authorization": "Bearer " + token }
         });
         const userData = await userRes.json();
 
-        const loginCheck = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/token?grant_type=password", {
+        const loginCheck = await fetch(`${SUPABASE_URL_DRV}/auth/v1/token?grant_type=password`, {
             method: "POST",
-            headers: { "apikey": chiaveAnon, "Content-Type": "application/json" },
+            headers: { "apikey": SUPABASE_ANON_KEY_DRV, "Content-Type": "application/json" },
             body: JSON.stringify({ email: userData.email, password: pwdInserita })
         });
 
@@ -881,13 +1070,12 @@ async function inviaOtpNuovaEmail(event, daFlussoPrincipale = false) {
     }
 
     const token = localStorage.getItem('driverbutler_auth_token');
-    const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
 
     try {
-        const updateRes = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/user", {
+        const updateRes = await fetch(`${SUPABASE_URL_DRV}/auth/v1/user`, {
             method: "PUT",
             headers: {
-                "apikey": chiaveAnon,
+                "apikey": SUPABASE_ANON_KEY_DRV,
                 "Authorization": "Bearer " + token,
                 "Content-Type": "application/json"
             },
@@ -951,12 +1139,10 @@ async function verificaOtpNuovaEmail(event) {
     btn.disabled = true;
     mostraMessaggioBottone('msg_errore_otp_email', "Verifica...", 'neutro');
 
-    const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
-
     try {
-        const verifyRes = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/verify", {
+        const verifyRes = await fetch(`${SUPABASE_URL_DRV}/auth/v1/verify`, {
             method: "POST",
-            headers: { "apikey": chiaveAnon, "Content-Type": "application/json" },
+            headers: { "apikey": SUPABASE_ANON_KEY_DRV, "Content-Type": "application/json" },
             body: JSON.stringify({ type: "email_change", email: nuovaEmail, token: tokenOtp })
         });
 
@@ -968,10 +1154,10 @@ async function verificaOtpNuovaEmail(event) {
         localStorage.setItem('driverbutler_refresh_token', sessioneAggiornata.refresh_token);
 
         if (sessioneAggiornata.user && sessioneAggiornata.user.id && sessioneAggiornata.user.email) {
-            await fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/dipendenti?id_dipendente=eq.${sessioneAggiornata.user.id}`, {
+            await fetch(`${SUPABASE_URL_DRV}/rest/v1/dipendenti?id_dipendente=eq.${sessioneAggiornata.user.id}`, {
                 method: "PATCH",
                 headers: {
-                    "apikey": chiaveAnon,
+                    "apikey": SUPABASE_ANON_KEY_DRV,
                     "Authorization": "Bearer " + sessioneAggiornata.access_token,
                     "Content-Type": "application/json",
                     "Prefer": "return=minimal"
@@ -980,7 +1166,7 @@ async function verificaOtpNuovaEmail(event) {
             });
         }
 
-        if (typeof svuotaBozze === 'function') svuotaBozze();
+        svuotaBozze();
 
         const titoloFeedback = `<h2 class="feedback-titolo feedback-titolo-successo">Richiesta Inviata!</h2>`;
         const msgFeedback = `<p class="feedback-testo">L'indirizzo email è stato aggiornato correttamente.</p>`;
@@ -1008,22 +1194,20 @@ async function modificaPassword() {
     mostraMessaggioBottone('msg_richiesta_cambio', "Invio richiesta...", 'neutro');
 
     const token = localStorage.getItem('driverbutler_auth_token');
-    const urlRecover = "https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/recover";
-    const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
 
     try {
-        const userRes = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/user", {
-            headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
+        const userRes = await fetch(`${SUPABASE_URL_DRV}/auth/v1/user`, {
+            headers: { "apikey": SUPABASE_ANON_KEY_DRV, "Authorization": "Bearer " + token }
         });
         if (!userRes.ok) throw new Error("Sessione non valida");
 
         const userData = await userRes.json();
         const emailUtente = userData.email;
 
-        const risposta = await fetch(urlRecover, {
+        const risposta = await fetch(`${SUPABASE_URL_DRV}/auth/v1/recover`, {
             method: "POST",
             headers: {
-                "apikey": chiaveAnon,
+                "apikey": SUPABASE_ANON_KEY_DRV,
                 "Content-Type": "application/json"
             },
             body: JSON.stringify({ email: emailUtente })
@@ -1058,8 +1242,8 @@ async function verificaOtpECambiaPassword(event) {
         return;
     }
 
-    if (typeof validaComplessitaPassword === 'function' && !validaComplessitaPassword()) return;
-    if (typeof verificaCoincidenzaPassword === 'function' && !verificaCoincidenzaPassword()) return;
+    if (!validaComplessitaPassword()) return;
+    if (!verificaCoincidenzaPassword()) return;
 
     const nuovaPassword = document.getElementById('password').value;
     const btnSubmit = document.getElementById('btn_salva_password_interna');
@@ -1068,11 +1252,10 @@ async function verificaOtpECambiaPassword(event) {
     mostraMessaggioBottone('messaggio_errore_server_cambio', "Salvataggio in corso...", 'neutro');
 
     const token = localStorage.getItem('driverbutler_auth_token');
-    const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
 
     try {
-        const userRes = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/user", {
-            headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
+        const userRes = await fetch(`${SUPABASE_URL_DRV}/auth/v1/user`, {
+            headers: { "apikey": SUPABASE_ANON_KEY_DRV, "Authorization": "Bearer " + token }
         });
         if (!userRes.ok) throw new Error("Sessione non valida");
 
@@ -1082,10 +1265,10 @@ async function verificaOtpECambiaPassword(event) {
         let sessioneRecupero = (window._sessioneOtpCambio && window._sessioneOtpCambio.otp === tokenOtp) ? window._sessioneOtpCambio.sessione : null;
 
         if (!sessioneRecupero) {
-            const verifyRes = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/verify", {
+            const verifyRes = await fetch(`${SUPABASE_URL_DRV}/auth/v1/verify`, {
                 method: "POST",
                 headers: {
-                    "apikey": chiaveAnon,
+                    "apikey": SUPABASE_ANON_KEY_DRV,
                     "Content-Type": "application/json"
                 },
                 body: JSON.stringify({ type: "recovery", email: emailUtente, token: tokenOtp })
@@ -1099,10 +1282,10 @@ async function verificaOtpECambiaPassword(event) {
 
         const tempToken = sessioneRecupero.access_token;
 
-        const updateRes = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/user", {
+        const updateRes = await fetch(`${SUPABASE_URL_DRV}/auth/v1/user`, {
             method: "PUT",
             headers: {
-                "apikey": chiaveAnon,
+                "apikey": SUPABASE_ANON_KEY_DRV,
                 "Authorization": "Bearer " + tempToken,
                 "Content-Type": "application/json"
             },
@@ -1120,7 +1303,7 @@ async function verificaOtpECambiaPassword(event) {
         localStorage.setItem('driverbutler_auth_token', sessioneRecupero.access_token);
         localStorage.setItem('driverbutler_refresh_token', sessioneRecupero.refresh_token);
 
-        if (typeof svuotaBozze === 'function') svuotaBozze();
+        svuotaBozze();
 
         nascondiMessaggioBottone('messaggio_errore_server_cambio');
         window.location.href = 'dashboard_drv.html';
@@ -1149,21 +1332,20 @@ async function inviaNuovoOtpCambio(event) {
     nascondiMessaggioBottone('messaggio_errore_otp_cambio');
 
     const token = localStorage.getItem('driverbutler_auth_token');
-    const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
 
     try {
-        const userRes = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/user", {
-            headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
+        const userRes = await fetch(`${SUPABASE_URL_DRV}/auth/v1/user`, {
+            headers: { "apikey": SUPABASE_ANON_KEY_DRV, "Authorization": "Bearer " + token }
         });
         if (!userRes.ok) throw new Error("Sessione non valida");
 
         const userData = await userRes.json();
         const emailUtente = userData.email;
 
-        const risposta = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/recover", {
+        const risposta = await fetch(`${SUPABASE_URL_DRV}/auth/v1/recover`, {
             method: "POST",
             headers: {
-                "apikey": chiaveAnon,
+                "apikey": SUPABASE_ANON_KEY_DRV,
                 "Content-Type": "application/json"
             },
             body: JSON.stringify({ email: emailUtente })
@@ -1188,47 +1370,31 @@ async function inviaNuovoOtpCambio(event) {
     }
 }
 
-function mostraModaleEmailModificata() {
-    let overlay = document.getElementById('modale_email_modificata');
+function mostraModaleSessioneTerminata() {
+    let overlay = document.getElementById('modale_sessione_terminata');
 
     if (!overlay) {
         overlay = document.createElement('div');
-        overlay.id = 'modale_email_modificata';
+        overlay.id = 'modale_sessione_terminata';
         overlay.className = 'modale-overlay';
         overlay.innerHTML = `
             <div class="modale-box">
-                <h3 class="modale-titolo">Email di accesso modificata</h3>
-                <p class="modale-testo">La tua email di accesso è stata modificata. Accedi con il nuovo indirizzo e verifica che la tua ultima operazione sia andata a buon fine.</p>
+                <h3 class="modale-titolo">Sessione terminata</h3>
+                <p class="modale-testo">La tua sessione è stata chiusa (ad esempio in seguito a una modifica della tua email o password di accesso). Accedi nuovamente con le tue credenziali aggiornate.</p>
                 <div class="modale-bottoni-container btn-singolo-container">
-                    <button id="btn_ok_email_modificata" class="btn-modale-bianco">OK</button>
+                    <button type="button" id="btn_ok_sessione_terminata" class="btn-modale-bianco">OK</button>
                 </div>
             </div>
         `;
         document.body.appendChild(overlay);
 
-        document.getElementById('btn_ok_email_modificata').addEventListener('click', function() {
+        document.getElementById('btn_ok_sessione_terminata').addEventListener('click', function() {
             overlay.classList.add('hidden');
         });
     }
 
     overlay.classList.remove('hidden');
 }
-
-const originalFetchDrv = window.fetch.bind(window);
-window.fetch = async function(...args) {
-    const response = await originalFetchDrv(...args);
-    const urlRichiesta = typeof args[0] === 'string' ? args[0] : (args[0] && args[0].url ? args[0].url : '');
-
-    if (
-        urlRichiesta.includes('drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/user') &&
-        (response.status === 401 || response.status === 403) &&
-        localStorage.getItem('driverbutler_auth_token')
-    ) {
-        rinnovaSessioneSilenziosa();
-    }
-
-    return response;
-};
 
 async function esciAccount(sessioneRevocata = false) {
     let endpointCorrente = null;
@@ -1250,19 +1416,17 @@ async function esciAccount(sessioneRevocata = false) {
 
     const token = localStorage.getItem('driverbutler_auth_token') || sessionStorage.getItem('driverbutler_auth_token');
     if (token && endpointCorrente) {
-        const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
         try {
-            const userRes = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/user", {
-                headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
+            const userRes = await fetch(`${SUPABASE_URL_DRV}/auth/v1/user`, {
+                headers: { "apikey": SUPABASE_ANON_KEY_DRV, "Authorization": "Bearer " + token }
             });
             if (userRes.ok) {
                 const userData = await userRes.json();
-
                 const deviceId = localStorage.getItem('driverbutler_device_id');
                 if (deviceId) {
-                    await fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/abbonamenti_push?user_id=eq.${userData.id}&device_id=eq.${deviceId}`, {
+                    await fetch(`${SUPABASE_URL_DRV}/rest/v1/abbonamenti_push?user_id=eq.${userData.id}&device_id=eq.${deviceId}`, {
                         method: "DELETE",
-                        headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
+                        headers: { "apikey": SUPABASE_ANON_KEY_DRV, "Authorization": "Bearer " + token }
                     });
                 }
             }
@@ -1292,9 +1456,7 @@ async function esciAccount(sessioneRevocata = false) {
         caches.delete('driverbutler-driver-session');
     }
     if (sessioneRevocata === true) {
-        sessionStorage.setItem('drv_avviso_email_modificata', 'true');
-        window.location.href = 'index.html';
-        return;
+        sessionStorage.setItem('drv_avviso_sessione_terminata', 'true');
     }
     window.location.href = 'index.html';
 }
@@ -1308,14 +1470,11 @@ async function richiediResetPassword(event) {
     btn.disabled = true;
     mostraMessaggioBottone('msg_recupero', "Elaborazione in corso...", 'neutro');
 
-    const urlRecover = "https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/recover";
-    const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
-
     try {
-        await fetch(urlRecover, {
+        await fetch(`${SUPABASE_URL_DRV}/auth/v1/recover`, {
             method: "POST",
             headers: {
-                "apikey": chiaveAnon,
+                "apikey": SUPABASE_ANON_KEY_DRV,
                 "Content-Type": "application/json"
             },
             body: JSON.stringify({ email: email })
@@ -1371,8 +1530,8 @@ async function inviaNuovaPassword(event) {
         return;
     }
 
-    if (typeof validaComplessitaPassword === 'function' && !validaComplessitaPassword()) return;
-    if (typeof verificaCoincidenzaPassword === 'function' && !verificaCoincidenzaPassword()) return;
+    if (!validaComplessitaPassword()) return;
+    if (!verificaCoincidenzaPassword()) return;
 
     const email = document.getElementById('email_recupero').value.trim();
     const nuovaPassword = document.getElementById('password').value;
@@ -1381,19 +1540,15 @@ async function inviaNuovaPassword(event) {
     btnSubmit.disabled = true;
     mostraMessaggioBottone('messaggio_errore_server', "Salvataggio in corso...", 'neutro');
 
-    const urlVerify = "https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/verify";
-    const urlUpdate = "https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/user";
-    const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
-
     try {
         const chiaveOtpReset = `${email}_${token}`;
         let sessioneRecupero = (window._sessioneOtpReset && window._sessioneOtpReset.chiave === chiaveOtpReset) ? window._sessioneOtpReset.sessione : null;
 
         if (!sessioneRecupero) {
-            const verifyRes = await fetch(urlVerify, {
+            const verifyRes = await fetch(`${SUPABASE_URL_DRV}/auth/v1/verify`, {
                 method: "POST",
                 headers: {
-                    "apikey": chiaveAnon,
+                    "apikey": SUPABASE_ANON_KEY_DRV,
                     "Content-Type": "application/json"
                 },
                 body: JSON.stringify({ type: "recovery", email: email, token: token })
@@ -1409,10 +1564,10 @@ async function inviaNuovaPassword(event) {
 
         const tempToken = sessioneRecupero.access_token;
 
-        const updateRes = await fetch(urlUpdate, {
+        const updateRes = await fetch(`${SUPABASE_URL_DRV}/auth/v1/user`, {
             method: "PUT",
             headers: {
-                "apikey": chiaveAnon,
+                "apikey": SUPABASE_ANON_KEY_DRV,
                 "Authorization": "Bearer " + tempToken,
                 "Content-Type": "application/json"
             },
@@ -1435,7 +1590,7 @@ async function inviaNuovaPassword(event) {
         localStorage.setItem('driverbutler_ruolo', 'autista');
         localStorage.setItem('driverbutler_last_user', userId);
 
-        if (typeof svuotaBozze === 'function') svuotaBozze();
+        svuotaBozze();
 
         nascondiMessaggioBottone('messaggio_errore_server');
         window.location.href = 'dashboard_drv.html';
@@ -1453,49 +1608,10 @@ async function inviaNuovaPassword(event) {
     }
 }
 
-if ('serviceWorker' in navigator) {
-    let swPath = window.location.pathname.includes('driverbook-test') ? '/driverbook-test/autisti/service-worker_drv.js' : '/autisti/service-worker_drv.js';
-    navigator.serviceWorker.register(swPath)
-        .catch(errore => console.log('Registrazione SW fallita: ', errore));
-}
-
-let deferredPrompt;
-const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
-const isMacSafari = /Macintosh/.test(navigator.userAgent) && /Safari/.test(navigator.userAgent) && !/Chrome/.test(navigator.userAgent);
-
 function mostraBottoneInstallazione() {
     const btnDynamic = document.getElementById('btn_installa_app_sidebar');
     if (btnDynamic) btnDynamic.classList.remove('hidden');
 }
-
-window.addEventListener('beforeinstallprompt', (e) => {
-    e.preventDefault();
-    deferredPrompt = e;
-    mostraBottoneInstallazione();
-});
-
-document.addEventListener("DOMContentLoaded", () => {
-    if (deferredPrompt) mostraBottoneInstallazione();
-
-    if (isIOS || isMacSafari) {
-        const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-        if (!isStandalone) mostraBottoneInstallazione();
-    }
-});
-
-document.addEventListener('click', async (e) => {
-    const btnApp = e.target.closest('#btn_installa_app_sidebar');
-    if (btnApp) {
-        if (isIOS || isMacSafari) {
-            mostraPopupInstallazioneApple(isMacSafari);
-        } else if (deferredPrompt) {
-            deferredPrompt.prompt();
-            const { outcome } = await deferredPrompt.userChoice;
-            if (outcome === 'accepted') btnApp.classList.add('hidden');
-            deferredPrompt = null;
-        }
-    }
-});
 
 function mostraPopupInstallazioneApple(isMac) {
     let popup = document.getElementById('ios_install_popup');
@@ -1507,12 +1623,9 @@ function mostraPopupInstallazioneApple(isMac) {
         document.body.appendChild(popup);
     }
 
-    let testoPopup = "";
-    if (isMac) {
-        testoPopup = "Per ricevere le notifiche push in tempo reale e utilizzare DriverButler al 100% delle sue funzioni, è necessario salvare l'app sul dispositivo.<br><br>Clicca su <strong>File</strong> nella barra in alto di Safari e seleziona <strong>Aggiungi al Dock</strong>.";
-    } else {
-        testoPopup = "Per ricevere le notifiche push in tempo reale e utilizzare DriverButler al 100% delle sue funzioni, è necessario salvare l'app sul dispositivo.<br><br>Tocca l'icona Condividi <svg class=\"icona-inline-ios\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8\"></path><polyline points=\"16 6 12 2 8 6\"></polyline><line x1=\"12\" y1=\"2\" x2=\"12\" y2=\"15\"></line></svg> nella barra del browser e seleziona <strong>Aggiungi alla schermata Home</strong>.";
-    }
+    const testoPopup = isMac
+        ? "Per ricevere le notifiche push in tempo reale e utilizzare DriverButler al 100% delle sue funzioni, è necessario salvare l'app sul dispositivo.<br><br>Clicca su <strong>File</strong> nella barra in alto di Safari e seleziona <strong>Aggiungi al Dock</strong>."
+        : "Per ricevere le notifiche push in tempo reale e utilizzare DriverButler al 100% delle sue funzioni, è necessario salvare l'app sul dispositivo.<br><br>Tocca l'icona Condividi <svg class=\"icona-inline-ios\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8\"></path><polyline points=\"16 6 12 2 8 6\"></polyline><line x1=\"12\" y1=\"2\" x2=\"12\" y2=\"15\"></line></svg> nella barra del browser e seleziona <strong>Aggiungi alla schermata Home</strong>.";
 
     popup.innerHTML = `
         <span class="close-popup" id="btn_chiudi_apple_popup">&times;</span>
@@ -1526,55 +1639,6 @@ function mostraPopupInstallazioneApple(isMac) {
     };
 }
 
-let moduloSporco = false;
-
-document.addEventListener("DOMContentLoaded", function() {
-    document.body.addEventListener('input', function(e) {
-        if (e.target.id === 'swipe_logout_range' || e.target.id === 'input_data_calendario' || e.target.id === 'input_ms_data_calendario' || e.target.hasAttribute('data-no-dirty') || e.target.closest('#formLogin') || e.target.closest('.hidden')) {
-            return;
-        }
-        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) {
-            moduloSporco = true;
-        }
-    });
-
-    document.body.addEventListener('submit', function() {
-        moduloSporco = false;
-    });
-
-    document.querySelectorAll('a').forEach(link => {
-        const destinazione = link.getAttribute('href');
-        if (destinazione && destinazione !== '#' && !destinazione.startsWith('mailto:') && !destinazione.startsWith('tel:') && !destinazione.startsWith('https://')) {
-            link.setAttribute('data-href', destinazione);
-            link.removeAttribute('href');
-            link.classList.add('link-cliccabile');
-        }
-    });
-
-    document.body.addEventListener('click', async function(e) {
-        const link = e.target.closest('a');
-
-        if (!link) return;
-
-        const destinazione = link.getAttribute('data-href') || link.getAttribute('href');
-
-        if (!destinazione || destinazione === '#' || destinazione.startsWith('mailto:') || destinazione.startsWith('tel:') || destinazione.startsWith('https://')) {
-            return;
-        }
-
-        e.preventDefault();
-
-        const pathAttuale = (window.location.pathname.split('/').pop() || 'index.html').split('?')[0].split('#')[0];
-
-        if (typeof moduloSporco !== 'undefined' && moduloSporco && pathAttuale !== 'index.html') {
-            mostraModaleSalvataggio(destinazione);
-            return;
-        }
-
-        window.location.href = destinazione;
-    }, true);
-});
-
 function mostraModaleSalvataggio(destinazione) {
     let overlay = document.getElementById('modale_uscita_dati');
 
@@ -1583,15 +1647,15 @@ function mostraModaleSalvataggio(destinazione) {
         overlay.id = 'modale_uscita_dati';
         overlay.className = 'modale-overlay';
 
-        let modal = document.createElement('div');
+        const modal = document.createElement('div');
         modal.className = 'modale-box';
 
         modal.innerHTML = `
             <h3 class="modale-titolo">Attenzione</h3>
             <p class="modale-testo">Hai delle modifiche non salvate. Sei sicuro di voler abbandonare la pagina?</p>
             <div class="modale-bottoni-container">
-                <button id="btn_annulla_uscita" class="btn-modale-bianco">NO</button>
-                <button id="btn_conferma_uscita" class="btn-modale-bianco">SI</button>
+                <button type="button" id="btn_annulla_uscita" class="btn-modale-bianco">NO</button>
+                <button type="button" id="btn_conferma_uscita" class="btn-modale-bianco">SI</button>
             </div>
         `;
 
@@ -1606,13 +1670,11 @@ function mostraModaleSalvataggio(destinazione) {
     overlay.classList.remove('hidden');
 
     document.getElementById('btn_conferma_uscita').onclick = function() {
-        if (typeof svuotaBozze === 'function') svuotaBozze();
+        svuotaBozze();
         moduloSporco = false;
         window.location.href = destinazione;
     };
 }
-
-let promessaRinnovoSessione = null;
 
 function isTokenScadutoOInScadenza(token) {
     if (!token) return true;
@@ -1641,15 +1703,12 @@ async function rinnovaSessioneSilenziosa(forza = true) {
     const refreshToken = localStorage.getItem('driverbutler_refresh_token');
     if (!refreshToken) return;
 
-    const urlRinnovo = "https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/token?grant_type=refresh_token";
-    const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
-
     promessaRinnovoSessione = (async () => {
         try {
-            const risposta = await fetch(urlRinnovo, {
+            const risposta = await fetch(`${SUPABASE_URL_DRV}/auth/v1/token?grant_type=refresh_token`, {
                 method: "POST",
                 headers: {
-                    "apikey": chiaveAnon,
+                    "apikey": SUPABASE_ANON_KEY_DRV,
                     "Content-Type": "application/json"
                 },
                 body: JSON.stringify({ refresh_token: refreshToken })
@@ -1663,7 +1722,7 @@ async function rinnovaSessioneSilenziosa(forza = true) {
                     window._clientSupaRealtime.realtime.setAuth(nuoviDati.access_token);
                 }
             } else {
-                esciAccount(false);
+                esciAccount(true);
             }
         } catch (errore) {
             console.error("Errore di rete durante il rinnovo:", errore);
@@ -1681,12 +1740,12 @@ function mostraSchermataFeedback(tipo, containerId, htmlTitolo, htmlMessaggio, h
         menuPrincipale.classList.add('hidden');
     }
 
-    let classeColore = tipo === 'errore' ? 'feedback-icona-errore' : 'feedback-icona-successo';
-    let icona = tipo === 'errore'
+    const classeColore = tipo === 'errore' ? 'feedback-icona-errore' : 'feedback-icona-successo';
+    const icona = tipo === 'errore'
         ? '<circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line>'
         : '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline>';
 
-    let layoutHtml = `
+    const layoutHtml = `
         <div class="login-wrapper">
             <div class="schermata-feedback">
                 <svg class="feedback-icona ${classeColore}" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${icona}</svg>
@@ -1723,7 +1782,7 @@ window.applicaBozze = function() {
     }
 
     localStorage.removeItem(prefix + 'db_draft_' + paginaAutosave + '_swipe_logout_range');
-    document.querySelectorAll('input:not([type="password"]):not([type="hidden"]):not([type="file"]):not([data-no-dirty]):not(#swipe_logout_range):not(#input_data_calendario):not(#input_ms_data_calendario), textarea:not([data-no-dirty]), select:not([data-no-dirty])').forEach(campo => {
+    document.querySelectorAll('input:not([type="password"]):not([type="hidden"]):not([type="file"]):not([data-no-dirty]):not(#swipe_logout_range):not(#input_ms_data_calendario), textarea:not([data-no-dirty]), select:not([data-no-dirty])').forEach(campo => {
         if (campo.id) {
             const valoreSalvato = localStorage.getItem(`${prefix}db_draft_${paginaAutosave}_${campo.id}`);
             if (valoreSalvato !== null) {
@@ -1732,9 +1791,7 @@ window.applicaBozze = function() {
                 } else {
                     campo.value = valoreSalvato;
                 }
-                if (typeof moduloSporco !== 'undefined') {
-                    moduloSporco = true;
-                }
+                moduloSporco = true;
 
                 if (campo.tagName === 'SELECT') {
                     campo.dispatchEvent(new Event('change'));
@@ -1743,28 +1800,6 @@ window.applicaBozze = function() {
         }
     });
 };
-
-document.addEventListener("DOMContentLoaded", function() {
-    const blacklistPagineAutosave = ['pwreset_drv.html', 'index.html', 'pwcambio_drv.html', 'imieiservizi_drv.html', 'turni_drv.html'];
-    const paginaAutosave = (window.location.pathname.split('/').pop() || 'index.html').split('?')[0].split('#')[0];
-    const prefix = 'drv_';
-
-    if (!blacklistPagineAutosave.includes(paginaAutosave)) {
-        if (typeof applicaBozze === 'function') applicaBozze();
-
-        document.body.addEventListener('input', function(e) {
-            const campo = e.target;
-            if (campo.tagName && ['INPUT', 'TEXTAREA', 'SELECT'].includes(campo.tagName) && campo.id) {
-                if (campo.type !== 'password' && campo.type !== 'hidden' && campo.type !== 'file' && !campo.hasAttribute('data-no-dirty') && campo.id !== 'swipe_logout_range' && campo.id !== 'input_data_calendario' && campo.id !== 'input_ms_data_calendario') {
-                    const valore = (campo.type === 'checkbox' || campo.type === 'radio') ? campo.checked : campo.value;
-                    localStorage.setItem(`${prefix}db_draft_${paginaAutosave}_${campo.id}`, valore);
-                }
-            }
-        });
-    } else if (typeof applicaBozze === 'function') {
-        applicaBozze();
-    }
-});
 
 window.svuotaBozze = function() {
     const paginaAutosave = (window.location.pathname.split('/').pop() || 'index.html').split('?')[0].split('#')[0];
@@ -1775,9 +1810,7 @@ window.svuotaBozze = function() {
             localStorage.removeItem(`${prefix}db_draft_${paginaAutosave}_${campo.id}`);
         }
     });
-    if (typeof moduloSporco !== 'undefined') {
-        moduloSporco = false;
-    }
+    moduloSporco = false;
 };
 
 function isPushAbilitatoProfiloAutista() {
@@ -1806,16 +1839,15 @@ function aggiornaVisibilitaBottoneNotificheSidebarAutista() {
 }
 
 async function sincronizzaStatoPushDbAutista(attivo, token, userId) {
-    const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
     if (!attivo) {
         const deviceId = localStorage.getItem('driverbutler_device_id');
         const filtroDelete = deviceId
             ? `user_id=eq.${userId}&device_id=eq.${encodeURIComponent(deviceId)}`
             : `user_id=eq.${userId}&ruolo=eq.autista`;
-        await fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/abbonamenti_push?${filtroDelete}`, {
+        await fetch(`${SUPABASE_URL_DRV}/rest/v1/abbonamenti_push?${filtroDelete}`, {
             method: "DELETE",
             headers: {
-                "apikey": chiaveAnon,
+                "apikey": SUPABASE_ANON_KEY_DRV,
                 "Authorization": "Bearer " + token
             }
         }).catch(() => {});
@@ -1835,20 +1867,19 @@ async function sincronizzaStatoPushDbAutista(attivo, token, userId) {
 
 async function riattivaNotifichePushRapidoAutista(btnMenu) {
     const token = localStorage.getItem('driverbutler_auth_token');
-    const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
     if (!token) return;
 
     try {
-        const userRes = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/user", {
-            headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
+        const userRes = await fetch(`${SUPABASE_URL_DRV}/auth/v1/user`, {
+            headers: { "apikey": SUPABASE_ANON_KEY_DRV, "Authorization": "Bearer " + token }
         });
         if (!userRes.ok) return;
         const userData = await userRes.json();
 
-        await fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/dipendenti?id_dipendente=eq.${userData.id}`, {
+        await fetch(`${SUPABASE_URL_DRV}/rest/v1/dipendenti?id_dipendente=eq.${userData.id}`, {
             method: "PATCH",
             headers: {
-                "apikey": chiaveAnon,
+                "apikey": SUPABASE_ANON_KEY_DRV,
                 "Authorization": "Bearer " + token,
                 "Content-Type": "application/json",
                 "Prefer": "return=minimal"
@@ -1975,7 +2006,7 @@ function gestisciModaleNotifiche() {
             }
 
             if (Notification.permission === "granted") {
-                if (typeof attivaAbbonamentoPush === 'function') attivaAbbonamentoPush();
+                attivaAbbonamentoPush();
                 inviaNotificaDiProva();
                 mostraModaleConfermaNotifiche();
             } else if (Notification.permission === "default") {
@@ -2023,15 +2054,15 @@ function mostraModaleSoftPrompt(btnMenu) {
         overlay.id = 'modale_soft_prompt_notifiche';
         overlay.className = 'modale-overlay';
 
-        let modal = document.createElement('div');
+        const modal = document.createElement('div');
         modal.className = 'modale-box';
 
         modal.innerHTML = `
             <h3 class="modale-titolo">Rimani Aggiornato</h3>
             <p class="modale-testo">Ricevi aggiornamenti in tempo reale sui servizi. Clicca su 'Consenti' alla prossima schermata.</p>
             <div class="modale-bottoni-container">
-                <button id="btn_notifiche_no" class="btn-modale-bianco">NON ORA</button>
-                <button id="btn_notifiche_si" class="btn-modale-bianco">ATTIVA</button>
+                <button type="button" id="btn_notifiche_no" class="btn-modale-bianco">NON ORA</button>
+                <button type="button" id="btn_notifiche_si" class="btn-modale-bianco">ATTIVA</button>
             </div>
         `;
 
@@ -2074,7 +2105,7 @@ function inviaNotificaDiProva() {
                     badge: "../logo/badge-bianco.png"
                 });
             }
-        } catch(e) {
+        } catch (e) {
             console.error(e);
         }
     }
@@ -2088,14 +2119,14 @@ function mostraModaleConfermaNotifiche() {
         overlay.id = 'modale_conferma_notifiche';
         overlay.className = 'modale-overlay';
 
-        let modal = document.createElement('div');
+        const modal = document.createElement('div');
         modal.className = 'modale-box';
 
         modal.innerHTML = `
             <h3 class="modale-titolo">Notifiche Attivate</h3>
             <p class="modale-testo">Ti abbiamo appena inviato una notifica di prova. Se non l'hai vista comparire, controlla nelle impostazioni del dispositivo che le notifiche siano abilitate sia per DriverButler sia per i browser, e che non sia attiva la modalità Non disturbare.</p>
             <div class="modale-bottoni-container btn-singolo-container">
-                <button id="btn_conferma_notifiche_ok" class="btn-modale-bianco">HO CAPITO</button>
+                <button type="button" id="btn_conferma_notifiche_ok" class="btn-modale-bianco">HO CAPITO</button>
             </div>
         `;
 
@@ -2118,14 +2149,14 @@ function mostraModaleTecnica() {
         overlay.id = 'modale_tecnica_notifiche';
         overlay.className = 'modale-overlay';
 
-        let modal = document.createElement('div');
+        const modal = document.createElement('div');
         modal.className = 'modale-box';
 
         modal.innerHTML = `
             <h3 class="modale-titolo">Notifiche Bloccate</h3>
             <p class="modale-testo">Per ricevere gli aggiornamenti sui servizi in tempo reale, DriverButler ha bisogno di poterti avvisare. Attualmente le notifiche risultano bloccate dal sistema.<br><br>Per riattivarle, vai nelle impostazioni, cerca l'app DriverButler e consenti le notifiche. Inoltre, assicurati di consentirle anche sui tuoi browser.</p>
             <div class="modale-bottoni-container btn-singolo-container">
-                <button id="btn_notifiche_ok" class="btn-modale-bianco">HO CAPITO</button>
+                <button type="button" id="btn_notifiche_ok" class="btn-modale-bianco">HO CAPITO</button>
             </div>
         `;
 
@@ -2172,10 +2203,8 @@ async function attivaAbbonamentoPush() {
             localStorage.setItem('driverbutler_device_id', deviceId);
         }
 
-        const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
-
-        const userRes = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/user", {
-            headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
+        const userRes = await fetch(`${SUPABASE_URL_DRV}/auth/v1/user`, {
+            headers: { "apikey": SUPABASE_ANON_KEY_DRV, "Authorization": "Bearer " + token }
         });
 
         if (!userRes.ok) return;
@@ -2194,10 +2223,10 @@ async function attivaAbbonamentoPush() {
             dati_abbonamento: JSON.parse(JSON.stringify(abbonamento))
         };
 
-        await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/abbonamenti_push?on_conflict=user_id,device_id", {
+        await fetch(`${SUPABASE_URL_DRV}/rest/v1/abbonamenti_push?on_conflict=user_id,device_id`, {
             method: "POST",
             headers: {
-                "apikey": chiaveAnon,
+                "apikey": SUPABASE_ANON_KEY_DRV,
                 "Authorization": "Bearer " + token,
                 "Content-Type": "application/json",
                 "Prefer": "resolution=merge-duplicates"
@@ -2209,8 +2238,6 @@ async function attivaAbbonamentoPush() {
         console.error(errore);
     }
 }
-
-let timerDebounceAutista = null;
 
 async function inizializzaSupabaseRealtimeGlobale() {
     if (!localStorage.getItem('driverbutler_auth_token')) return;
@@ -2231,11 +2258,10 @@ async function inizializzaSupabaseRealtimeGlobale() {
 }
 
 async function avviaConnessioneRealtime(token) {
-    const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
     const refreshToken = localStorage.getItem('driverbutler_refresh_token') || '';
     const memoriaSessione = {};
 
-    const clientSupa = supabase.createClient("https://drpgiwjwkfxztjbdyncm.supabase.co", chiaveAnon, {
+    const clientSupa = supabase.createClient(SUPABASE_URL_DRV, SUPABASE_ANON_KEY_DRV, {
         auth: {
             persistSession: false,
             autoRefreshToken: false,
@@ -2266,7 +2292,7 @@ async function avviaConnessioneRealtime(token) {
 
             if (document.getElementById('contenitore_valutazioni')) {
                 caricaPaginaValutazioni(true);
-            } else if (typeof verificaBadgeValutazioni === 'function') {
+            } else {
                 verificaBadgeValutazioni();
             }
 
@@ -2284,10 +2310,6 @@ async function avviaConnessioneRealtime(token) {
         .subscribe();
 }
 
-document.addEventListener("DOMContentLoaded", function() {
-    setTimeout(inizializzaSupabaseRealtimeGlobale, 1500);
-});
-
 function azzeraNotifichePWA() {
     if ('clearAppBadge' in navigator) {
         navigator.clearAppBadge().catch(() => {});
@@ -2296,7 +2318,14 @@ function azzeraNotifichePWA() {
         navigator.serviceWorker.ready.then(registration => {
             registration.getNotifications().then(notifiche => {
                 notifiche.forEach(notifica => {
-                    if (notifica.tag && (notifica.tag === 'db-drv-ass' || notifica.tag.startsWith('db-drv-prm') || notifica.tag.startsWith('db-drv-pos') || notifica.tag === 'driverbutler-assegnazione-drv' || notifica.tag.startsWith('driverbutler-promemoria-drv'))) {
+                    if (
+                        notifica.tag && (
+                            notifica.tag === 'db-drv-ass' ||
+                            notifica.tag === 'db-drv-val' ||
+                            notifica.tag.startsWith('db-drv-prm') ||
+                            notifica.tag.startsWith('db-drv-pos')
+                        )
+                    ) {
                         notifica.close();
                     }
                 });
@@ -2304,122 +2333,6 @@ function azzeraNotifichePWA() {
         });
     }
 }
-
-document.addEventListener('visibilitychange', async () => {
-    if (document.visibilityState === 'visible') {
-        azzeraNotifichePWA();
-
-        if (localStorage.getItem('driverbutler_auth_token')) {
-            await rinnovaSessioneSilenziosa();
-
-            if (document.getElementById('card_miei_servizi')) {
-                caricaMieiServizi(true);
-            } else if (document.getElementById('card_turni_drv') && typeof caricaDatiTurniAutista === 'function') {
-                caricaDatiTurniAutista(true);
-            } else if (document.getElementById('contenitore_valutazioni')) {
-                caricaPaginaValutazioni(true);
-            } else {
-                if (typeof verificaBadgeValutazioni === 'function') verificaBadgeValutazioni();
-            }
-            recuperaStatoAbbonamentoAutista(true);
-        }
-    }
-});
-
-window.addEventListener('focus', azzeraNotifichePWA);
-window.addEventListener('load', azzeraNotifichePWA);
-
-document.addEventListener('DOMContentLoaded', () => {
-    const eyeButtons = document.querySelectorAll('.eye-btn[data-target-input]');
-    eyeButtons.forEach(btn => {
-        btn.addEventListener('click', function() {
-            const inputId = this.getAttribute('data-target-input');
-            if (typeof togglePassword === 'function') {
-                togglePassword(inputId, this);
-            }
-        });
-    });
-});
-
-document.addEventListener('DOMContentLoaded', () => {
-    const formLogin = document.getElementById('formLogin');
-    if (formLogin) {
-        formLogin.addEventListener('submit', function(event) {
-            if (typeof inviaLogin === 'function') {
-                inviaLogin(event);
-            }
-        });
-    }
-
-    const btnVerificaOtpLogin = document.getElementById('btn_verifica_otp_login');
-    if (btnVerificaOtpLogin) {
-        btnVerificaOtpLogin.addEventListener('click', verificaOtpLogin);
-    }
-
-    const linkNuovoOtpLogin = document.getElementById('link_invia_nuovo_otp_login');
-    if (linkNuovoOtpLogin) {
-        linkNuovoOtpLogin.addEventListener('click', inviaNuovoOtpLogin);
-    }
-
-    const inputOtpLogin = document.getElementById('otp_code_login');
-    if (inputOtpLogin) {
-        inputOtpLogin.addEventListener('input', function() {
-            nascondiMessaggioBottone('messaggio_errore_otp_login');
-        });
-    }
-});
-
-document.addEventListener('DOMContentLoaded', () => {
-    const formRecupero = document.getElementById('formRecuperoPassword');
-    if (formRecupero) {
-        formRecupero.addEventListener('submit', function(event) {
-            if (typeof richiediResetPassword === 'function') {
-                richiediResetPassword(event);
-            }
-        });
-    }
-
-    const formResetPassword = document.getElementById('formResetPassword');
-    if (formResetPassword) {
-        formResetPassword.addEventListener('submit', function(event) {
-            if (typeof inviaNuovaPassword === 'function') {
-                inviaNuovaPassword(event);
-            }
-        });
-    }
-
-    const linkNuovoOtpReset = document.getElementById('link_invia_nuovo_otp_reset');
-    if (linkNuovoOtpReset) {
-        linkNuovoOtpReset.addEventListener('click', tornaARichiestaReset);
-    }
-
-    const inputOtpReset = document.getElementById('otp_code_reset');
-    if (inputOtpReset) {
-        inputOtpReset.addEventListener('input', function() {
-            nascondiMessaggioBottone('messaggio_errore_otp_reset');
-        });
-    }
-
-    const inputPass = document.getElementById('password');
-    const inputConfPass = document.getElementById('confermaPassword');
-    if (inputPass) {
-        inputPass.addEventListener('input', () => {
-            nascondiMessaggioBottone('messaggio_errore_server');
-            nascondiMessaggioBottone('messaggio_errore_server_cambio');
-            if (typeof validaComplessitaPassword === 'function') validaComplessitaPassword();
-            if (inputConfPass && typeof verificaCoincidenzaPassword === 'function') verificaCoincidenzaPassword();
-        });
-    }
-    if (inputConfPass) {
-        inputConfPass.addEventListener('input', () => {
-            nascondiMessaggioBottone('messaggio_errore_server');
-            nascondiMessaggioBottone('messaggio_errore_server_cambio');
-            if (typeof verificaCoincidenzaPassword === 'function') verificaCoincidenzaPassword();
-        });
-    }
-});
-
-let menuAutistaInizializzato = false;
 
 function inizializzaMenuAutista() {
     if (menuAutistaInizializzato) return;
@@ -2435,13 +2348,20 @@ function inizializzaMenuAutista() {
 
     const paginaCorrente = (window.location.pathname.split('/').pop() || 'index.html').split('?')[0].split('#')[0];
     const bloccaClickLogo = (linkLogo === paginaCorrente);
+    const blacklistPubblica = ['index.html', 'pwreset_drv.html'];
+    const isPaginaPubblica = blacklistPubblica.includes(paginaCorrente) || paginaCorrente === '';
 
-    const iconaUtente = `
-        <button id="btn_apri_menu" class="user-icon-btn">
+    const chiaveMenuVisto = isPaginaPubblica ? 'drv_menu_visto_pub' : 'drv_menu_visto_app';
+    const classePulse = localStorage.getItem(chiaveMenuVisto) === 'true' ? '' : ' pulse-attivo';
+
+    const pulsanteMenu = `
+        <button type="button" id="btn_apri_menu" class="user-icon-btn${classePulse}" aria-label="Menu">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-                <circle cx="12" cy="7" r="4"></circle>
+                <line x1="3" y1="6" x2="21" y2="6"></line>
+                <line x1="3" y1="12" x2="21" y2="12"></line>
+                <line x1="3" y1="18" x2="21" y2="18"></line>
             </svg>
+            <span class="menu-trigger-label">Menu</span>
         </button>`;
 
     contenitoreMenu.innerHTML = `
@@ -2450,13 +2370,10 @@ function inizializzaMenuAutista() {
             <img src="../logo/logo.svg" alt="Logo DriverButler" class="logo-icon">
             <img src="../logo/scritta.svg" alt="DriverButler" class="logo-text-img">
         </a>
-        <div class="menu-destra menu-destra-compatta">
-            ${iconaUtente}
+        <div class="menu-destra">
+            ${pulsanteMenu}
         </div>
     </nav>`;
-
-    const blacklistPubblica = ['index.html', 'pwreset_drv.html'];
-    const isPaginaPubblica = blacklistPubblica.includes(paginaCorrente) || paginaCorrente === '';
 
     if (!document.getElementById('side_panel')) {
         const blocchiLogoutHtml = isPaginaPubblica ? '' : `
@@ -2486,6 +2403,9 @@ function inizializzaMenuAutista() {
 
     function apriMenu(e) {
         if (e) e.stopPropagation();
+        localStorage.setItem(chiaveMenuVisto, 'true');
+        const btnApriMenu = document.getElementById('btn_apri_menu');
+        if (btnApriMenu) btnApriMenu.classList.remove('pulse-attivo');
         if (sidePanel) {
             sidePanel.classList.remove('invisibile', 'no-click');
             sidePanel.classList.add('open');
@@ -2529,7 +2449,7 @@ function inizializzaMenuAutista() {
     if (contenitoreMenuLaterale) {
         if (isPaginaPubblica) {
             contenitoreMenuLaterale.innerHTML = `
-                <a id="link_menu_pub_login" class="menu-item">Accesso</a>
+                <a id="link_menu_pub_login" class="menu-item">Login</a>
                 <a id="link_menu_pub_reset" class="menu-item">Reset Password</a>
             `;
         } else if (localStorage.getItem('driverbutler_auth_token')) {
@@ -2571,7 +2491,7 @@ function inizializzaMenuAutista() {
             }
         }
 
-        link.addEventListener('click', async function(e) {
+        link.addEventListener('click', function(e) {
             if (urlDestinazione && urlDestinazione !== '#') {
                 e.preventDefault();
 
@@ -2585,7 +2505,7 @@ function inizializzaMenuAutista() {
                 }
                 document.body.classList.remove('no-scroll');
 
-                if (typeof moduloSporco !== 'undefined' && moduloSporco) {
+                if (moduloSporco) {
                     mostraModaleSalvataggio(urlDestinazione);
                     return;
                 }
@@ -2615,7 +2535,7 @@ function inizializzaMenuAutista() {
         swipeRange.addEventListener('input', function() {
             if (this.value >= 95) {
                 this.value = 100;
-                if (typeof esciAccount === 'function') esciAccount();
+                esciAccount();
             }
         });
         swipeRange.addEventListener('change', resetSlider);
@@ -2632,30 +2552,6 @@ function inizializzaMenuAutista() {
         gestisciModaleNotifiche();
     }
 }
-
-inizializzaMenuAutista();
-
-let validazioneNativaRitardata = false;
-let attesaTastieraValidazione = false;
-
-document.addEventListener('invalid', function(e) {
-    if (validazioneNativaRitardata) return;
-    e.preventDefault();
-
-    if (!attesaTastieraValidazione) {
-        attesaTastieraValidazione = true;
-        const primoCampo = e.target;
-        primoCampo.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        primoCampo.focus({ preventScroll: true });
-
-        setTimeout(() => {
-            validazioneNativaRitardata = true;
-            primoCampo.reportValidity();
-            validazioneNativaRitardata = false;
-            attesaTastieraValidazione = false;
-        }, 350);
-    }
-}, true);
 
 function aggiornaBadgeValutazioniMenu(attivo) {
     const linkVal = document.getElementById('link_menu_valutazioni');
@@ -2678,20 +2574,20 @@ function isAllertaQualitaAttivaAutista(dip) {
 
 async function verificaBadgeValutazioni() {
     if (!localStorage.getItem('driverbutler_auth_token')) return;
-    const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
 
     try {
         await rinnovaSessioneSilenziosa(false);
         const token = localStorage.getItem('driverbutler_auth_token');
+        if (!token) return;
 
-        const userRes = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/user", {
-            headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
+        const userRes = await fetch(`${SUPABASE_URL_DRV}/auth/v1/user`, {
+            headers: { "apikey": SUPABASE_ANON_KEY_DRV, "Authorization": "Bearer " + token }
         });
         if (!userRes.ok) return;
         const userData = await userRes.json();
 
-        const res = await fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/dipendenti?id_dipendente=eq.${userData.id}&select=totale_corse_valutate,avviso_qualita,sospeso_fino_a,bloccato_definitivo`, {
-            headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
+        const res = await fetch(`${SUPABASE_URL_DRV}/rest/v1/dipendenti?id_dipendente=eq.${userData.id}&select=totale_corse_valutate,avviso_qualita,sospeso_fino_a,bloccato_definitivo`, {
+            headers: { "apikey": SUPABASE_ANON_KEY_DRV, "Authorization": "Bearer " + token }
         });
         if (res.ok) {
             const rows = await res.json();
@@ -2770,7 +2666,7 @@ function mostraModaleSoftPromptGpsAutista(onAttiva, onRifiuta) {
         overlay.innerHTML = `
             <div class="modale-box">
                 <h3 class="modale-titolo">Posizione Dispositivo</h3>
-                <p class="modale-testo">Attiva l'accesso alla posizione per facilitare la ricerca degli indirizzi e inviare il punto esatto al momento del pickup. Clicca su 'Consenti' alla prossima schermata.</p>
+                <p class="modale-testo">Attiva l'accesso alla posizione per inviare il punto esatto al momento del pickup. Clicca su 'Consenti' alla prossima schermata.</p>
                 <div class="modale-bottoni-container">
                     <button type="button" id="btn_gps_drv_no" class="btn-modale-bianco">NON ORA</button>
                     <button type="button" id="btn_gps_drv_si" class="btn-modale-bianco">ATTIVA</button>
@@ -2877,9 +2773,6 @@ async function rilevaPosizioneStaticaAutista() {
     return await leggiCoordinateGpsSingoleAutista();
 }
 
-window._statoAbbonamentoAutistaCache = null;
-window._promessaAbbonamentoAutista = null;
-
 async function recuperaStatoAbbonamentoAutista(forzaRefresh = false) {
     if (!localStorage.getItem('driverbutler_auth_token')) return null;
 
@@ -2891,18 +2784,16 @@ async function recuperaStatoAbbonamentoAutista(forzaRefresh = false) {
         return window._promessaAbbonamentoAutista;
     }
 
-    const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
-
     window._promessaAbbonamentoAutista = (async () => {
         try {
             await rinnovaSessioneSilenziosa(false);
             const token = localStorage.getItem('driverbutler_auth_token');
             if (!token) return null;
 
-            const res = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/rpc/get_stato_abbonamento", {
+            const res = await fetch(`${SUPABASE_URL_DRV}/rest/v1/rpc/get_stato_abbonamento`, {
                 method: "POST",
                 headers: {
-                    "apikey": chiaveAnon,
+                    "apikey": SUPABASE_ANON_KEY_DRV,
                     "Authorization": "Bearer " + token,
                     "Content-Type": "application/json"
                 },

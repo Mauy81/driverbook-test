@@ -82,20 +82,19 @@ async function caricaPaginaValutazioni(silenzioso = false) {
         renderizzaPaginaValutazioni(contenitore, cacheVal.dipendente);
     }
 
-    const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
-
     try {
         await rinnovaSessioneSilenziosa(false);
         const token = localStorage.getItem('driverbutler_auth_token');
+        if (!token) return;
 
-        const userRes = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/user", {
-            headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
+        const userRes = await fetch(`${SUPABASE_URL_DRV}/auth/v1/user`, {
+            headers: { "apikey": SUPABASE_ANON_KEY_DRV, "Authorization": "Bearer " + token }
         });
         if (!userRes.ok) throw new Error("Sessione non valida");
         const userData = await userRes.json();
 
-        const dipRes = await fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/dipendenti?id_dipendente=eq.${userData.id}&select=id_dipendente,codice_dipendente,nome,cognome,media_voti,totale_corse_valutate,avviso_qualita,episodi_sospensione,sospeso_fino_a,bloccato_definitivo`, {
-            headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
+        const dipRes = await fetch(`${SUPABASE_URL_DRV}/rest/v1/dipendenti?id_dipendente=eq.${userData.id}&select=id_dipendente,codice_dipendente,nome,cognome,media_voti,totale_corse_valutate,avviso_qualita,sospeso_fino_a,bloccato_definitivo`, {
+            headers: { "apikey": SUPABASE_ANON_KEY_DRV, "Authorization": "Bearer " + token }
         });
 
         if (!dipRes.ok) throw new Error("Errore lettura dati valutazioni");
@@ -105,8 +104,12 @@ async function caricaPaginaValutazioni(silenzioso = false) {
 
         if (!dipendente) throw new Error("Autista non trovato");
 
-        salvaCacheAutista('valutazioni', { dipendente: dipendente });
-        renderizzaPaginaValutazioni(contenitore, dipendente);
+        const nuovoPayload = { dipendente: dipendente };
+        if (JSON.stringify(nuovoPayload) !== JSON.stringify(cacheVal)) {
+            salvaCacheAutista('valutazioni', nuovoPayload);
+            renderizzaPaginaValutazioni(contenitore, dipendente);
+        }
+
         aggiornaBadgeValutazioniMenu(isAllertaQualitaAttivaAutista(dipendente));
     } catch (e) {
         if (!cacheVal) {

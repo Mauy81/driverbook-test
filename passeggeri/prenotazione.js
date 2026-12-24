@@ -535,13 +535,16 @@ function calcolaPrezzi(tentativo = 1) {
     }
 }
 
-function aggiornaGraficaPrezzo(classe, valore) {  
-    const elemento = document.getElementById(`prezzo_${classe.toLowerCase()}`);  
-    if (elemento) {  
-        const prezzoFormattato = valore.toFixed(2).replace('.', ',');  
-        elemento.textContent = `€ ${prezzoFormattato}`;  
-        elemento.classList.remove('hidden');  
-    }  
+function aggiornaGraficaPrezzo(classe, valore) {
+    const elemento = document.getElementById(`prezzo_${classe.toLowerCase()}`);
+    if (elemento) {
+        const linguaAttuale = localStorage.getItem('driverbutler_lang') || 'it';
+        const prezzoFormattato = linguaAttuale === 'en'
+            ? valore.toFixed(2)
+            : valore.toFixed(2).replace('.', ',');
+        elemento.textContent = `€ ${prezzoFormattato}`;
+        elemento.classList.remove('hidden');
+    }
 }
 
 function nascondiPrezzi() {
@@ -722,12 +725,16 @@ function inviaRichiesta(event) {
         if (strutturalePartenzaCitta) localStorage.setItem('db_partenza_citta', strutturalePartenzaCitta);
         if (strutturalePartenzaVia) localStorage.setItem('db_partenza_via', strutturalePartenzaVia);
 
-        localStorage.setItem('db_arrivo', tipoServizioImpostato === 'TRASFERIMENTO' ? (document.getElementById('arrivo').value || '') : '');
-        if (tipoServizioImpostato === 'TRASFERIMENTO' && latLngArrivo) {
-            localStorage.setItem('db_arrivo_lat', latLngArrivo.lat);
-            localStorage.setItem('db_arrivo_lng', latLngArrivo.lng);
+        if (tipoServizioImpostato === 'TRASFERIMENTO') {
+            localStorage.setItem('db_arrivo', document.getElementById('arrivo').value || '');
+            if (latLngArrivo) {
+                localStorage.setItem('db_arrivo_lat', latLngArrivo.lat);
+                localStorage.setItem('db_arrivo_lng', latLngArrivo.lng);
+            }
             if (strutturaleArrivoCitta) localStorage.setItem('db_arrivo_citta', strutturaleArrivoCitta);
             if (strutturaleArrivoVia) localStorage.setItem('db_arrivo_via', strutturaleArrivoVia);
+        } else {
+            ['db_arrivo', 'db_arrivo_lat', 'db_arrivo_lng', 'db_arrivo_citta', 'db_arrivo_via'].forEach(chiave => localStorage.removeItem(chiave));
         }
         localStorage.setItem('db_itinerario_previsto', tipoServizioImpostato === 'DISPOSIZIONE' ? document.getElementById('itinerario_previsto').value : '');
         
@@ -751,7 +758,7 @@ function inviaRichiesta(event) {
         const prezzoFormattato = document.getElementById(`prezzo_${vetturaScelta.toLowerCase()}`).textContent;
         localStorage.setItem('db_prezzo_stimato', prezzoFormattato);
 
-        let prezzoPulito = prezzoFormattato.replace('€ ', '').replace(',', '.');
+        let prezzoPulito = prezzoFormattato.replace('€', '').trim().replace(',', '.');
         let prezzoPerStripe = Math.round(parseFloat(prezzoPulito) * 100);
 
         localStorage.setItem('db_prezzo_stripe', prezzoPerStripe);

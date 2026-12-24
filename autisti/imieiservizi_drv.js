@@ -1,7 +1,9 @@
 let dataMieiServiziAttuale = new Date();
 let filtroMieiServiziCompletati = false;
 let statoPermessoGpsMieiServizi = 'checking';
+let ultimoStatoGpsRenderizzatoMs = null;
 let listenerPermessoGpsRegistrato = false;
+let handlerResizeCartello = null;
 
 const CONFIG_SWIPE_SERVIZIO = {
     ASSEGNATO: {
@@ -36,6 +38,12 @@ const CONFIG_SWIPE_SERVIZIO = {
         campoLng: 'lng_completato',
         campoAcc: 'acc_completato'
     }
+};
+
+const MOTIVI_CHIUSURA_UFFICIO_AUTISTA = {
+    ANNULLATO_SERVIZIO_NON_AVVIATO: 'Servizio mai avviato',
+    ANNULLATO_PICKUP_NON_RAGGIUNTO: 'Pickup non raggiunto',
+    ANNULLATO_SERVIZIO_NON_CONFERMATO_A_BORDO: 'Passeggero a bordo non confermato'
 };
 
 function inizializzaMieiServizi() {
@@ -90,9 +98,7 @@ function inizializzaMieiServizi() {
         }
     }
 
-    verificaPermessoGpsMieiServizi(false).then(() => {
-        caricaMieiServizi();
-    });
+    caricaMieiServizi();
 }
 
 async function verificaPermessoGpsMieiServizi(forzaRichiestaNativa = false) {
@@ -163,22 +169,17 @@ function aggiornaBoxPermessoGpsMieiServizi() {
     if (statoPermessoGpsMieiServizi === 'denied') {
         testoGps.textContent = "Accesso alla posizione disattivato. Abilita i permessi di posizione nelle impostazioni del telefono, dei browser e dell'app per poter comunicare al passeggero lo stato del servizio. Senza questa autorizzazione i comandi per gestire i servizi rimarranno bloccati.";
         btnGps.textContent = 'HO FATTO';
-        btnGps.onclick = async function() {
-            btnGps.disabled = true;
-            await verificaPermessoGpsMieiServizi(true);
-            btnGps.disabled = false;
-            caricaMieiServizi(true);
-        };
     } else {
         testoGps.textContent = "Attiva l'accesso alla posizione per poter comunicare al passeggero lo stato del servizio. Senza questa autorizzazione i comandi per gestire i servizi rimarranno bloccati.";
         btnGps.textContent = 'ATTIVA POSIZIONE';
-        btnGps.onclick = async function() {
-            btnGps.disabled = true;
-            await verificaPermessoGpsMieiServizi(true);
-            btnGps.disabled = false;
-            caricaMieiServizi(true);
-        };
     }
+
+    btnGps.onclick = async function() {
+        btnGps.disabled = true;
+        await verificaPermessoGpsMieiServizi(true);
+        btnGps.disabled = false;
+        caricaMieiServizi(true);
+    };
 }
 
 function isServizioSbloccato12Ore(dataPartenza, oraPartenza) {
@@ -238,11 +239,10 @@ function completaCoordinateStepSilenzioso(codicePrenotazione, campoLat, campoLng
         async pos => {
             const token = localStorage.getItem('driverbutler_auth_token');
             if (!token) return;
-            const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
-            await fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/prenotazioni?codice_prenotazione=eq.${encodeURIComponent(codicePrenotazione)}`, {
+            await fetch(`${SUPABASE_URL_DRV}/rest/v1/prenotazioni?codice_prenotazione=eq.${encodeURIComponent(codicePrenotazione)}`, {
                 method: 'PATCH',
                 headers: {
-                    'apikey': chiaveAnon,
+                    'apikey': SUPABASE_ANON_KEY_DRV,
                     'Authorization': 'Bearer ' + token,
                     'Content-Type': 'application/json',
                     'Prefer': 'return=minimal'
@@ -259,13 +259,33 @@ function completaCoordinateStepSilenzioso(codicePrenotazione, campoLat, campoLng
     );
 }
 
+async function verificaFineTurnoDipendente(token) {
+    if (!token) return false;
+    const checkFineTurno = await fetch(`${SUPABASE_URL_DRV}/rest/v1/rpc/check_stato_dipendente`, {
+        method: "POST",
+        headers: {
+            "apikey": SUPABASE_ANON_KEY_DRV,
+            "Authorization": "Bearer " + token,
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({})
+    });
+    if (checkFineTurno.ok) {
+        const datiFineTurno = await checkFineTurno.json();
+        if (Array.isArray(datiFineTurno) && datiFineTurno.length > 0 && datiFineTurno[0].stato_attivo !== true) {
+            esciAccount();
+            return true;
+        }
+    }
+    return false;
+}
+
 async function avanzaStatoServizioSwipe(servizio, configStep, sliderEl, trackEl, msgId, dataQuery) {
     sliderEl.disabled = true;
     trackEl.classList.add('card-dipendente-corrente', 'no-click');
     mostraMessaggioBottone(msgId, 'Aggiornamento stato in corso...', 'neutro');
 
     const token = localStorage.getItem('driverbutler_auth_token');
-    const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
 
     try {
         const isEccedenza = servizio.origine_corsa === 'ECCEDENZA';
@@ -282,10 +302,10 @@ async function avanzaStatoServizioSwipe(servizio, configStep, sliderEl, trackEl,
             [configStep.campoAcc]: coords.acc
         };
 
-        const res = await fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/prenotazioni?codice_prenotazione=eq.${encodeURIComponent(servizio.codice_prenotazione)}&stato=eq.${encodeURIComponent(servizio.stato)}`, {
+        const res = await fetch(`${SUPABASE_URL_DRV}/rest/v1/prenotazioni?codice_prenotazione=eq.${encodeURIComponent(servizio.codice_prenotazione)}&stato=eq.${encodeURIComponent(servizio.stato)}`, {
             method: 'PATCH',
             headers: {
-                'apikey': chiaveAnon,
+                'apikey': SUPABASE_ANON_KEY_DRV,
                 'Authorization': 'Bearer ' + token,
                 'Content-Type': 'application/json',
                 'Prefer': 'return=representation'
@@ -319,22 +339,7 @@ async function avanzaStatoServizioSwipe(servizio, configStep, sliderEl, trackEl,
         }
 
         if (payloadPatch.stato === 'COMPLETATO' || payloadPatch.stato === 'NO_SHOW') {
-            const checkFineTurno = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/rpc/check_stato_dipendente", {
-                method: "POST",
-                headers: {
-                    "apikey": chiaveAnon,
-                    "Authorization": "Bearer " + token,
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({})
-            });
-            if (checkFineTurno.ok) {
-                const datiFineTurno = await checkFineTurno.json();
-                if (Array.isArray(datiFineTurno) && datiFineTurno.length > 0 && datiFineTurno[0].stato_attivo !== true) {
-                    esciAccount();
-                    return;
-                }
-            }
+            await verificaFineTurnoDipendente(token);
         }
     } catch (e) {
         sliderEl.value = 0;
@@ -383,7 +388,6 @@ async function eseguiNoShowServizio(servizio, btnNoShow, sliderEl, trackEl, msgI
     mostraMessaggioBottone(msgId, 'Registrazione No-Show in corso...', 'neutro');
 
     const token = localStorage.getItem('driverbutler_auth_token');
-    const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
 
     try {
         const coords = await rilevaPosizioneSingolaPerSwipe();
@@ -398,10 +402,10 @@ async function eseguiNoShowServizio(servizio, btnNoShow, sliderEl, trackEl, msgI
             motivo_annullamento: 'NO_SHOW_PASSEGGERO'
         };
 
-        const res = await fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/prenotazioni?codice_prenotazione=eq.${encodeURIComponent(servizio.codice_prenotazione)}&stato=eq.SUL_POSTO`, {
+        const res = await fetch(`${SUPABASE_URL_DRV}/rest/v1/prenotazioni?codice_prenotazione=eq.${encodeURIComponent(servizio.codice_prenotazione)}&stato=eq.SUL_POSTO`, {
             method: 'PATCH',
             headers: {
-                'apikey': chiaveAnon,
+                'apikey': SUPABASE_ANON_KEY_DRV,
                 'Authorization': 'Bearer ' + token,
                 'Content-Type': 'application/json',
                 'Prefer': 'return=representation'
@@ -434,24 +438,7 @@ async function eseguiNoShowServizio(servizio, btnNoShow, sliderEl, trackEl, msgI
             caricaMieiServizi(true);
         }
 
-        if (payloadPatch.stato === 'COMPLETATO' || payloadPatch.stato === 'NO_SHOW') {
-            const checkFineTurno = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/rpc/check_stato_dipendente", {
-                method: "POST",
-                headers: {
-                    "apikey": chiaveAnon,
-                    "Authorization": "Bearer " + token,
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({})
-            });
-            if (checkFineTurno.ok) {
-                const datiFineTurno = await checkFineTurno.json();
-                if (Array.isArray(datiFineTurno) && datiFineTurno.length > 0 && datiFineTurno[0].stato_attivo !== true) {
-                    esciAccount();
-                    return;
-                }
-            }
-        }
+        await verificaFineTurnoDipendente(token);
     } catch (e) {
         if (btnNoShow) btnNoShow.disabled = false;
         if (sliderEl) sliderEl.disabled = false;
@@ -464,8 +451,6 @@ async function completaServizioExtraMs(servizio, btnEl, msgId, dataQuery) {
     if (btnEl) btnEl.disabled = true;
     mostraMessaggioBottone(msgId, 'Completamento in corso...', 'neutro');
 
-    const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
-
     try {
         await rinnovaSessioneSilenziosa(false);
         const token = localStorage.getItem('driverbutler_auth_token');
@@ -477,10 +462,10 @@ async function completaServizioExtraMs(servizio, btnEl, msgId, dataQuery) {
             ts_completato: adessoIso
         };
 
-        const res = await fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/prenotazioni?codice_prenotazione=eq.${encodeURIComponent(servizio.codice_prenotazione)}&origine_corsa=eq.PROPRIO&stato=neq.COMPLETATO`, {
+        const res = await fetch(`${SUPABASE_URL_DRV}/rest/v1/prenotazioni?codice_prenotazione=eq.${encodeURIComponent(servizio.codice_prenotazione)}&origine_corsa=eq.PROPRIO&stato=neq.COMPLETATO`, {
             method: 'PATCH',
             headers: {
-                'apikey': chiaveAnon,
+                'apikey': SUPABASE_ANON_KEY_DRV,
                 'Authorization': 'Bearer ' + token,
                 'Content-Type': 'application/json',
                 'Prefer': 'return=representation'
@@ -509,22 +494,7 @@ async function completaServizioExtraMs(servizio, btnEl, msgId, dataQuery) {
             caricaMieiServizi(true);
         }
 
-        const checkFineTurno = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/rpc/check_stato_dipendente", {
-            method: "POST",
-            headers: {
-                "apikey": chiaveAnon,
-                "Authorization": "Bearer " + token,
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({})
-        });
-        if (checkFineTurno.ok) {
-            const datiFineTurno = await checkFineTurno.json();
-            if (Array.isArray(datiFineTurno) && datiFineTurno.length > 0 && datiFineTurno[0].stato_attivo !== true) {
-                esciAccount();
-                return;
-            }
-        }
+        await verificaFineTurnoDipendente(token);
     } catch (e) {
         if (btnEl) btnEl.disabled = false;
         mostraMessaggioBottone(msgId, 'Errore di connessione. Riprova.', 'errore');
@@ -799,8 +769,6 @@ async function esportaCartelloBenvenutoPNG(nomePax, cognomePax) {
     setTimeout(() => URL.revokeObjectURL(urlDownload), 5000);
 }
 
-let handlerResizeCartello = null;
-
 function apriCartelloBenvenuto(nomePax, cognomePax) {
     const overlay = document.getElementById('overlay_cartello_benvenuto');
     if (!overlay) return;
@@ -846,17 +814,13 @@ function apriCartelloBenvenuto(nomePax, cognomePax) {
     }
 }
 
-const MOTIVI_CHIUSURA_UFFICIO_AUTISTA = {
-    ANNULLATO_SERVIZIO_NON_AVVIATO: 'Servizio mai avviato',
-    ANNULLATO_PICKUP_NON_RAGGIUNTO: 'Pickup non raggiunto',
-    ANNULLATO_SERVIZIO_NON_CONFERMATO_A_BORDO: 'Passeggero a bordo non confermato'
-};
-
 function isChiusuraUfficioAutista(servizio) {
     return servizio && servizio.stato === 'ANNULLATO' && !!MOTIVI_CHIUSURA_UFFICIO_AUTISTA[servizio.motivo_annullamento];
 }
 
 function renderizzaElencoMieiServizi(contenitore, serviziTotali, dataQuery) {
+    ultimoStatoGpsRenderizzatoMs = statoPermessoGpsMieiServizi;
+
     const listaTotali = Array.isArray(serviziTotali) ? serviziTotali : [];
     const serviziDaFare = listaTotali.filter(s => ['ASSEGNATO', 'IN_STRADA', 'SUL_POSTO', 'A_BORDO'].includes(s.stato));
     const serviziCompletati = listaTotali.filter(s => ['COMPLETATO', 'NO_SHOW'].includes(s.stato) || isChiusuraUfficioAutista(s));
@@ -883,7 +847,7 @@ function renderizzaElencoMieiServizi(contenitore, serviziTotali, dataQuery) {
         };
     }
 
-    let codiciAperti = [];
+    const codiciAperti = [];
     contenitore.querySelectorAll('.card-bacheca-minimal.aperta').forEach(card => {
         const spanCodice = card.querySelector('[data-bind="codice_prenotazione_dettaglio"]');
         if (spanCodice) codiciAperti.push(spanCodice.textContent);
@@ -897,7 +861,7 @@ function renderizzaElencoMieiServizi(contenitore, serviziTotali, dataQuery) {
         const msgVuoto = filtroMieiServiziCompletati
             ? 'Nessun servizio completato in questa data.'
             : 'Nessun servizio da fare in questa data.';
-        contenitore.innerHTML = `<div class="msg-caricamento">${msgVuoto}</div>`;
+        contenitore.innerHTML = `<div class="msg-lista-info">${msgVuoto}</div>`;
         return;
     }
 
@@ -1229,31 +1193,32 @@ async function caricaMieiServizi(silenzioso = false) {
 
     await verificaPermessoGpsMieiServizi(false);
 
-    const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
-
     const anno = dataMieiServiziAttuale.getFullYear();
     const mese = String(dataMieiServiziAttuale.getMonth() + 1).padStart(2, '0');
     const giorno = String(dataMieiServiziAttuale.getDate()).padStart(2, '0');
     const dataQuery = `${anno}-${mese}-${giorno}`;
 
     const cacheMs = leggiCacheAutista(`ms_${dataQuery}`);
+    let haRenderizzatoCache = false;
     if (!silenzioso) {
         if (cacheMs && Array.isArray(cacheMs.servizi)) {
             if (bottomBarMs) bottomBarMs.classList.remove('hidden');
             aggiornaBoxPermessoGpsMieiServizi();
             renderizzaElencoMieiServizi(contenitore, cacheMs.servizi, dataQuery);
+            haRenderizzatoCache = true;
         } else {
             if (boxFiltroMs) boxFiltroMs.classList.add('hidden');
-            contenitore.innerHTML = '<div class="msg-caricamento">Caricamento in corso...</div>';
+            contenitore.innerHTML = '<div class="msg-lista-info">Caricamento in corso...</div>';
         }
     }
 
     try {
         await rinnovaSessioneSilenziosa(false);
         const token = localStorage.getItem('driverbutler_auth_token');
+        if (!token) return;
 
-        const userRes = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/user", {
-            headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + token }
+        const userRes = await fetch(`${SUPABASE_URL_DRV}/auth/v1/user`, {
+            headers: { "apikey": SUPABASE_ANON_KEY_DRV, "Authorization": "Bearer " + token }
         });
         if (!userRes.ok) throw new Error("Errore sessione");
         const userData = await userRes.json();
@@ -1266,9 +1231,9 @@ async function caricaMieiServizi(silenzioso = false) {
 
         const codiceConducente = contesto.dipendente.codice_dipendente;
 
-        const res = await fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/prenotazioni?codice_autista_assegnato=eq.${encodeURIComponent(codiceConducente)}&data_partenza=eq.${dataQuery}&stato=in.(ASSEGNATO,IN_STRADA,SUL_POSTO,A_BORDO,COMPLETATO,NO_SHOW,ANNULLATO)&order=ora_partenza.asc`, {
+        const res = await fetch(`${SUPABASE_URL_DRV}/rest/v1/prenotazioni?codice_autista_assegnato=eq.${encodeURIComponent(codiceConducente)}&data_partenza=eq.${dataQuery}&stato=in.(ASSEGNATO,IN_STRADA,SUL_POSTO,A_BORDO,COMPLETATO,NO_SHOW,ANNULLATO)&order=ora_partenza.asc`, {
             headers: {
-                "apikey": chiaveAnon,
+                "apikey": SUPABASE_ANON_KEY_DRV,
                 "Authorization": "Bearer " + token
             }
         });
@@ -1276,11 +1241,20 @@ async function caricaMieiServizi(silenzioso = false) {
         if (!res.ok) throw new Error("Errore recupero servizi");
         const servizi = await res.json();
 
-        salvaCacheAutista(`ms_${dataQuery}`, { servizi: servizi });
-        renderizzaElencoMieiServizi(contenitore, servizi, dataQuery);
+        const nuovoPayload = { servizi: servizi };
+        const datiCambiati = JSON.stringify(nuovoPayload) !== JSON.stringify(cacheMs);
+        const gpsCambiato = ultimoStatoGpsRenderizzatoMs !== statoPermessoGpsMieiServizi;
+
+        if (datiCambiati) {
+            salvaCacheAutista(`ms_${dataQuery}`, nuovoPayload);
+        }
+
+        if (datiCambiati || gpsCambiato || !haRenderizzatoCache) {
+            renderizzaElencoMieiServizi(contenitore, servizi, dataQuery);
+        }
     } catch (errore) {
         if (!cacheMs) {
-            contenitore.innerHTML = '<div class="msg-errore-viaggi">Impossibile caricare i servizi. Riprova.</div>';
+            contenitore.innerHTML = '<div class="msg-lista-errore">Impossibile caricare i servizi. Riprova.</div>';
         }
     }
 }
@@ -1320,8 +1294,6 @@ async function inviaPosizioneConducenteDrv(servizio, btnEl, notaId, msgId, dataQ
         aggiornaBoxPermessoGpsMieiServizi();
     }
 
-    const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
-
     try {
         await rinnovaSessioneSilenziosa(false);
         const token = localStorage.getItem('driverbutler_auth_token');
@@ -1334,10 +1306,10 @@ async function inviaPosizioneConducenteDrv(servizio, btnEl, notaId, msgId, dataQ
             drv_pos_ts: adessoIso
         };
 
-        const res = await fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/prenotazioni?codice_prenotazione=eq.${encodeURIComponent(servizio.codice_prenotazione)}&stato=eq.SUL_POSTO`, {
+        const res = await fetch(`${SUPABASE_URL_DRV}/rest/v1/prenotazioni?codice_prenotazione=eq.${encodeURIComponent(servizio.codice_prenotazione)}&stato=eq.SUL_POSTO`, {
             method: 'PATCH',
             headers: {
-                'apikey': chiaveAnon,
+                'apikey': SUPABASE_ANON_KEY_DRV,
                 'Authorization': 'Bearer ' + token,
                 'Content-Type': 'application/json',
                 'Prefer': 'return=representation'
@@ -1371,7 +1343,7 @@ async function inviaPosizioneConducenteDrv(servizio, btnEl, notaId, msgId, dataQ
         mostraMessaggioBottone(msgId, `Posizione inviata al passeggero alle ore ${oraFmt}.`, 'neutro');
         setTimeout(() => nascondiMessaggioBottone(msgId), 5000);
     } catch (e) {
-        mostraMessaggioBottone(msgId, 'Errore durante l\'invio della posizione. Riprova.', 'errore');
+        mostraMessaggioBottone(msgId, "Errore durante l'invio della posizione. Riprova.", 'errore');
     } finally {
         if (btnEl) btnEl.disabled = false;
     }

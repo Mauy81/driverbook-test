@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Turni e Riposi - DriverButler</title>
+    <title>Turni e Riposi</title>
     <link rel="stylesheet" href="style_drv.css">
     <link rel="manifest" href="manifest_drv.json">
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -27,40 +27,40 @@
             <div id="blocco_pro_turni_drv" class="hidden"></div>
 
             <div id="contenuto_pro_turni_drv" class="hidden">
-            <div class="tabs-vista-turni">
-                <button type="button" id="tab_vista_mensile_drv" class="tab-voce attivo">Tabellone Mensile</button>
-                <button type="button" id="tab_vista_annuale_drv" class="tab-voce">Tabellone Annuale</button>
-            </div>
-
-            <div class="riga-stampa-centrata">
-                <button type="button" id="btn_stampa_turni_drv" class="btn-mini">Stampa A4</button>
-            </div>
-
-            <div id="riepilogo_turni_drv" class="riepilogo-mese-badge"></div>
-
-            <div class="barra-azioni-report">
-                <div class="legenda-stati-grid">
-                    <span class="legenda-pill"><span class="box-codice stato-s">S</span> In servizio</span>
-                    <span class="legenda-pill"><span class="box-codice stato-r">R</span> Riposo</span>
-                    <span class="legenda-pill"><span class="box-codice stato-f">F</span> Ferie</span>
-                    <span class="legenda-pill"><span class="box-codice stato-p">P</span> Permesso</span>
-                    <span class="legenda-pill"><span class="box-codice stato-m">M</span> Malattia</span>
+                <div class="tabs-vista-turni">
+                    <button type="button" id="tab_vista_mensile_drv" class="tab-voce attivo">Tabellone Mensile</button>
+                    <button type="button" id="tab_vista_annuale_drv" class="tab-voce">Tabellone Annuale</button>
                 </div>
-            </div>
 
-            <div id="vista_mensile_drv">
-                <div class="excel-container">
-                    <table class="excel-table" id="tabella_mensile_drv"></table>
+                <div class="riga-stampa-centrata">
+                    <button type="button" id="btn_stampa_turni_drv" class="btn-mini">Stampa A4</button>
                 </div>
-                <div class="print-legenda-tabellone">Legenda: <strong>S</strong> = In servizio • <strong>R</strong> = Riposo • <strong>F</strong> = Ferie • <strong>P</strong> = Permesso • <strong>M</strong> = Malattia</div>
-            </div>
 
-            <div id="vista_annuale_drv" class="hidden">
-                <div class="excel-container">
-                    <table class="tabella-annuale-drv" id="tabella_annuale_drv"></table>
+                <div id="riepilogo_turni_drv" class="riepilogo-mese-badge"></div>
+
+                <div class="barra-azioni-report">
+                    <div class="legenda-stati-grid">
+                        <span class="legenda-pill"><span class="box-codice stato-s">S</span> In servizio</span>
+                        <span class="legenda-pill"><span class="box-codice stato-r">R</span> Riposo</span>
+                        <span class="legenda-pill"><span class="box-codice stato-f">F</span> Ferie</span>
+                        <span class="legenda-pill"><span class="box-codice stato-p">P</span> Permesso</span>
+                        <span class="legenda-pill"><span class="box-codice stato-m">M</span> Malattia</span>
+                    </div>
                 </div>
-                <div class="annuale-print-legenda">Casella bianca = In servizio (S) • <strong>R</strong> = Riposo • <strong>F</strong> = Ferie • <strong>P</strong> = Permesso • <strong>M</strong> = Malattia</div>
-            </div>
+
+                <div id="vista_mensile_drv">
+                    <div class="excel-container">
+                        <table class="excel-table" id="tabella_mensile_drv"></table>
+                    </div>
+                    <div class="print-legenda-tabellone">Legenda: <strong>S</strong> = In servizio • <strong>R</strong> = Riposo • <strong>F</strong> = Ferie • <strong>P</strong> = Permesso • <strong>M</strong> = Malattia</div>
+                </div>
+
+                <div id="vista_annuale_drv" class="hidden">
+                    <div class="excel-container">
+                        <table class="tabella-annuale-drv" id="tabella_annuale_drv"></table>
+                    </div>
+                    <div class="annuale-print-legenda">Casella bianca = In servizio (S) • <strong>R</strong> = Riposo • <strong>F</strong> = Ferie • <strong>P</strong> = Permesso • <strong>M</strong> = Malattia</div>
+                </div>
             </div>
         </div>
     </main>

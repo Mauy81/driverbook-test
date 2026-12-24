@@ -76,7 +76,8 @@ function caricaRiepilogo() {
         const parti = dataPartenza.split('-');
         if(parti.length === 3) dataFormattata = `${parti[2]}/${parti[1]}/${parti[0]}`;
     }
-    document.getElementById('view_data_ora').textContent = dataFormattata + dict.js_alle_ore + oraPartenza;
+    const oraPartenzaBreve = (oraPartenza || '').slice(0, 5);
+    document.getElementById('view_data_ora').textContent = dataFormattata + dict.js_alle_ore + oraPartenzaBreve;
     document.getElementById('view_partenza').textContent = partenza || '-';
 
     if (chkHub) {
@@ -100,8 +101,15 @@ function caricaRiepilogo() {
     }
 
     if (prezzoStimato) {
-        let prezzoPulito = prezzoStimato.replace('€', '').trim();
-        document.getElementById('view_prezzo').textContent = `${prezzoPulito} €`;
+        const valorePrezzo = parseFloat(prezzoStimato.replace('€', '').trim().replace(',', '.'));
+        if (!isNaN(valorePrezzo)) {
+            const prezzoFormattato = linguaAttuale === 'en'
+                ? valorePrezzo.toFixed(2)
+                : valorePrezzo.toFixed(2).replace('.', ',');
+            document.getElementById('view_prezzo').textContent = `${prezzoFormattato} €`;
+        } else {
+            document.getElementById('view_prezzo').textContent = '-';
+        }
     } else {
         document.getElementById('view_prezzo').textContent = '-';
     }
@@ -118,7 +126,7 @@ async function confermaPrenotazione() {
     
     let prezzoNumero = 0;
     if (prezzoStimato) {
-        prezzoNumero = parseFloat(prezzoStimato.replace('€', '').trim()) || 0;
+        prezzoNumero = parseFloat(prezzoStimato.replace('€', '').trim().replace(',', '.')) || 0;
     }
 
     const urlCompleto = "https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/prenotazioni";
@@ -173,10 +181,10 @@ async function confermaPrenotazione() {
         partenza_citta: localStorage.getItem('db_partenza_citta') || null,
         partenza_via: localStorage.getItem('db_partenza_via') || null,
         arrivo: localStorage.getItem('db_tipo_servizio') === 'TRASFERIMENTO' ? (localStorage.getItem('db_arrivo') || null) : null,
-        arrivo_lat: localStorage.getItem('db_arrivo_lat') ? parseFloat(localStorage.getItem('db_arrivo_lat')) : null,
-        arrivo_lng: localStorage.getItem('db_arrivo_lng') ? parseFloat(localStorage.getItem('db_arrivo_lng')) : null,
-        arrivo_citta: localStorage.getItem('db_arrivo_citta') || null,
-        arrivo_via: localStorage.getItem('db_arrivo_via') || null,
+        arrivo_lat: localStorage.getItem('db_tipo_servizio') === 'TRASFERIMENTO' && localStorage.getItem('db_arrivo_lat') ? parseFloat(localStorage.getItem('db_arrivo_lat')) : null,
+        arrivo_lng: localStorage.getItem('db_tipo_servizio') === 'TRASFERIMENTO' && localStorage.getItem('db_arrivo_lng') ? parseFloat(localStorage.getItem('db_arrivo_lng')) : null,
+        arrivo_citta: localStorage.getItem('db_tipo_servizio') === 'TRASFERIMENTO' ? (localStorage.getItem('db_arrivo_citta') || null) : null,
+        arrivo_via: localStorage.getItem('db_tipo_servizio') === 'TRASFERIMENTO' ? (localStorage.getItem('db_arrivo_via') || null) : null,
         itinerario_previsto: localStorage.getItem('db_tipo_servizio') === 'DISPOSIZIONE' ? (localStorage.getItem('db_itinerario_previsto') || null) : null,
         chk_hub: localStorage.getItem('db_chk_hub') === 'true',
         info_trasporto: localStorage.getItem('db_info_trasporto') || null,
@@ -218,14 +226,7 @@ async function confermaPrenotazione() {
         const partnerIdonei = await resCopertura.json();
 
         if (!partnerIdonei || partnerIdonei.length === 0) {
-            const chiaviDaCancellare = [
-                'db_nome_passeggero', 'db_cognome_passeggero', 'db_tel_passeggero', 'db_chk_referente', 'db_nome_referente',
-                'db_tel_referente', 'db_tipo_servizio', 'db_partenza', 'db_partenza_lat', 'db_partenza_lng', 'db_partenza_citta', 'db_partenza_via',
-                'db_arrivo', 'db_arrivo_lat', 'db_arrivo_lng', 'db_arrivo_citta', 'db_arrivo_via', 'db_itinerario_previsto',
-                'db_chk_hub', 'db_info_trasporto', 'db_ore', 'db_data_partenza', 'db_ora_partenza',
-                'db_pax', 'db_grandi', 'db_mano', 'db_vettura', 'db_note_servizio', 'db_prezzo_stimato', 'db_prezzo_stripe'
-            ];
-            chiaviDaCancellare.forEach(chiave => localStorage.removeItem(chiave));
+            pulisciDatiPrenotazioneStorage();
 
             Object.keys(localStorage).forEach(key => {
                 if (key.includes('draft_prenotazione.html')) {
@@ -259,14 +260,7 @@ async function confermaPrenotazione() {
         const datiSalvati = await risposta.json();
         const codiceGenerato = datiSalvati[0].codice_prenotazione;
         
-        const chiaviDaCancellare = [
-            'db_nome_passeggero', 'db_cognome_passeggero', 'db_tel_passeggero', 'db_chk_referente', 'db_nome_referente',
-            'db_tel_referente', 'db_tipo_servizio', 'db_partenza', 'db_partenza_lat', 'db_partenza_lng', 'db_partenza_citta', 'db_partenza_via',
-            'db_arrivo', 'db_arrivo_lat', 'db_arrivo_lng', 'db_arrivo_citta', 'db_arrivo_via', 'db_itinerario_previsto',
-            'db_chk_hub', 'db_info_trasporto', 'db_ore', 'db_data_partenza', 'db_ora_partenza',
-            'db_pax', 'db_grandi', 'db_mano', 'db_vettura', 'db_note_servizio', 'db_prezzo_stimato', 'db_prezzo_stripe'
-        ];
-        chiaviDaCancellare.forEach(chiave => localStorage.removeItem(chiave));
+        pulisciDatiPrenotazioneStorage();
 
         Object.keys(localStorage).forEach(key => {
             if (key.includes('draft_prenotazione.html')) {

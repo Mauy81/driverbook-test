@@ -21,7 +21,7 @@ async function caricaStoricoViaggi(silenzioso = false) {
             setTimeout(() => caricaStoricoViaggi(true), 0);
         } else {
             if (!silenzioso) {
-                contenitore.innerHTML = '<div class="msg-caricamento">Caricamento in corso...</div>';
+                contenitore.innerHTML = `<div class="msg-caricamento">${dict.js_caricamento || 'Caricamento in corso...'}</div>`;
             }
             await rinnovaSessioneSilenziosa(false);
 
@@ -83,6 +83,7 @@ async function caricaStoricoViaggi(silenzioso = false) {
             let dataFormattata = viaggio.data_partenza;
             const parti = dataFormattata.split('-');
             if (parti.length === 3) dataFormattata = `${parti[2]}/${parti[1]}/${parti[0]}`;
+            const oraBreve = (viaggio.ora_partenza || '').slice(0, 5);
 
             const nomePasseggero = `${viaggio.nome_passeggero || ''} ${viaggio.cognome_passeggero || ''}`.trim() || "-";
             const telPasseggero = viaggio.tel_passeggero || "-";
@@ -246,7 +247,7 @@ async function caricaStoricoViaggi(silenzioso = false) {
                 <div class="card-viaggio${classeAperta}" id="card_storico_${viaggio.codice_prenotazione}">
                     <div class="viaggio-header-touch" data-action="toggle_storico" data-codice="${viaggio.codice_prenotazione}">
                         <div class="viaggio-header-info">
-                            <span class="${classeDataRiga}">${dataFormattata} - ${viaggio.ora_partenza}</span>
+                            <span class="${classeDataRiga}">${dataFormattata} - ${oraBreve}</span>
                             <span class="viaggio-badge ${classeBadge}">${testoStato}</span>
                         </div>
                         <svg class="icona-tendina" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
@@ -284,7 +285,7 @@ async function caricaStoricoViaggi(silenzioso = false) {
                             </div>
                             <div class="checkout-style-row">
                                 <span class="checkout-style-label">${dict.lbl_data_ora || 'Data e Ora Partenza'}</span>
-                                <span class="checkout-style-value">${dataFormattata}${dict.js_alle_ore || ' alle ore '}${viaggio.ora_partenza}</span>
+                                <span class="checkout-style-value">${dataFormattata}${dict.js_alle_ore || ' alle ore '}${oraBreve}</span>
                             </div>
                         </div>
 
@@ -337,7 +338,7 @@ async function caricaStoricoViaggi(silenzioso = false) {
 
     } catch (errore) {
         if (!silenzioso) {
-            contenitore.innerHTML = `<div class="msg-errore-viaggi">Impossibile caricare lo storico. Riprova più tardi.</div>`;
+            contenitore.innerHTML = `<div class="msg-errore-viaggi">${dict.js_err_caricamento_storico || 'Impossibile caricare lo storico. Riprova più tardi.'}</div>`;
         }
     }
 }

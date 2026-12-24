@@ -5,6 +5,7 @@ const urlsToCache = [
     './style_drv.css',
     './script_drv.js',
     './imieiservizi_drv.js',
+    './turni_drv.js',
     './valutazioni_drv.js',
     '../logo/icona-pwa-drv.png',
     '../logo/badge-bianco.png'

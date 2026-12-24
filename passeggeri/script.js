@@ -42,6 +42,18 @@ function getOggiItaliaString() {
     return new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' });
 }
 
+const CHIAVI_PRENOTAZIONE_PAX = [
+    'db_nome_passeggero', 'db_cognome_passeggero', 'db_tel_passeggero', 'db_chk_referente', 'db_nome_referente',
+    'db_tel_referente', 'db_tipo_servizio', 'db_partenza', 'db_partenza_lat', 'db_partenza_lng', 'db_partenza_citta', 'db_partenza_via',
+    'db_arrivo', 'db_arrivo_lat', 'db_arrivo_lng', 'db_arrivo_citta', 'db_arrivo_via', 'db_itinerario_previsto',
+    'db_chk_hub', 'db_info_trasporto', 'db_ore', 'db_durata_stimata_minuti', 'db_data_partenza', 'db_ora_partenza',
+    'db_pax', 'db_grandi', 'db_mano', 'db_vettura', 'db_note_servizio', 'db_prezzo_stimato', 'db_prezzo_stripe'
+];
+
+function pulisciDatiPrenotazioneStorage() {
+    CHIAVI_PRENOTAZIONE_PAX.forEach(chiave => localStorage.removeItem(chiave));
+}
+
 if ('scrollRestoration' in history) {
     history.scrollRestoration = 'manual';
 }
@@ -94,89 +106,6 @@ document.addEventListener("DOMContentLoaded", function() {
         const ultimaPagina = localStorage.getItem('driverbutler_last_page') || 'dashboard.html';
         window.location.replace(ultimaPagina);
         return;
-    }
-
-    const hashCheck = window.location.hash.substring(1);
-    const hashParams = new URLSearchParams(hashCheck);
-
-    if (hashParams.get('type') === 'email_change' || hashParams.has('error_description')) {
-        const chiaviDaCancellare = [
-            'driverbutler_auth_token', 'driverbutler_refresh_token', 'driverbutler_ruolo', 'driverbutler_last_user',
-            'db_nome_passeggero', 'db_cognome_passeggero', 'db_tel_passeggero', 'db_chk_referente', 'db_nome_referente',
-            'db_tel_referente', 'db_tipo_servizio', 'db_partenza', 'db_partenza_lat', 'db_partenza_lng', 'db_partenza_citta', 'db_partenza_via',
-            'db_arrivo', 'db_arrivo_lat', 'db_arrivo_lng', 'db_arrivo_citta', 'db_arrivo_via', 'db_itinerario_previsto',
-            'db_chk_hub', 'db_info_trasporto', 'db_ore', 'db_data_partenza', 'db_ora_partenza',
-            'db_pax', 'db_grandi', 'db_mano', 'db_vettura', 'db_note_servizio', 'db_prezzo_stimato', 'db_prezzo_stripe'
-        ];
-
-        chiaviDaCancellare.forEach(chiave => localStorage.removeItem(chiave));
-
-        if (hashParams.has('error') || hashParams.has('error_description')) {
-            window.location.href = 'login.html?email_err=1';
-        } else {
-            window.location.href = 'login.html?email_changed=1';
-        }
-        return;
-    }
-
-    if (window.location.search.includes('email_changed=1')) {
-        const msgBox = document.getElementById('messaggio_cambio_email');
-        if (msgBox) {
-            msgBox.classList.remove('hidden');
-            const lang = localStorage.getItem('driverbutler_lang') || 'it';
-            msgBox.innerHTML = traduzioni[lang].msg_email_confermata || "Email confermata con successo. Effettua il login con le tue nuove credenziali.";
-        }
-    }
-
-    if (window.location.search.includes('email_err=1')) {
-        const msgBox = document.getElementById('messaggio_cambio_email');
-        if (msgBox) {
-            msgBox.classList.remove('hidden');
-            msgBox.classList.add('box-messaggio-errore');
-            const lang = localStorage.getItem('driverbutler_lang') || 'it';
-            msgBox.innerHTML = traduzioni[lang].msg_email_errore || "Il link di conferma è scaduto o non valido. Ripeti la procedura dal tuo profilo.";
-        }
-    }
-	
-    if (document.getElementById('formLogin') && window.location.hash.includes('access_token') && window.location.hash.includes('type=signup')) {
-        const hashParams = new URLSearchParams(window.location.hash.substring(1));
-        const accessToken = hashParams.get('access_token');
-        const refreshToken = hashParams.get('refresh_token');
-        
-        if (accessToken) {
-            localStorage.setItem('driverbutler_auth_token', accessToken);
-            if (refreshToken) localStorage.setItem('driverbutler_refresh_token', refreshToken);
-            
-            window.history.replaceState(null, null, window.location.pathname);
-            
-            const btnSubmit = document.querySelector('#formLogin button[type="submit"]');
-            if (btnSubmit) {
-                btnSubmit.disabled = true;
-            }
-
-            const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
-            
-            fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/user", {
-                headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + accessToken }
-            })
-            .then(res => res.json())
-            .then(userData => {
-                const userId = userData.id;
-                return fetch(`https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/passeggeri?id_passeggero=eq.${userId}&select=id_passeggero`, {
-                    headers: { "apikey": chiaveAnon, "Authorization": "Bearer " + accessToken }
-                });
-            })
-            .then(res => res.json())
-            .then(datiPasseggero => {
-                localStorage.setItem('driverbutler_ruolo', 'passeggeri');
-                window.location.href = 'dashboard.html';
-            })
-            .catch(errore => {
-                console.error(errore);
-                window.location.href = 'login.html';
-            });
-            return;
-        }
     }
 
     inizializzaMenuPasseggeri();
@@ -315,24 +244,6 @@ document.addEventListener("DOMContentLoaded", function() {
         });
     }
 
-    const btnLogout = document.getElementById('btn_logout');
-    if (btnLogout) {
-        btnLogout.addEventListener('click', function() {
-            if (typeof esciAccount === 'function') {
-                esciAccount();
-            }
-        });
-    }
-
-    const btnChiudiIos = document.getElementById('btn_chiudi_ios_popup');
-    if (btnChiudiIos) {
-        btnChiudiIos.addEventListener('click', function() {
-            if (typeof chiudiPopupIOS === 'function') {
-                chiudiPopupIOS();
-            }
-        });
-    }
-
     const formAssistenzaInterna = document.getElementById('form_assistenza_interna');
     if (formAssistenzaInterna) {
         formAssistenzaInterna.addEventListener('submit', function(event) {
@@ -398,6 +309,13 @@ document.addEventListener("DOMContentLoaded", function() {
     if (btnMostraConfPassword) {
         btnMostraConfPassword.addEventListener('click', function() {
             togglePassword('confermaPassword', this);
+        });
+    }
+
+    const btnMostraPwdAttualeEmail = document.getElementById('btn_mostra_password_attuale_email');
+    if (btnMostraPwdAttualeEmail) {
+        btnMostraPwdAttualeEmail.addEventListener('click', function() {
+            togglePassword('password_attuale_email', this);
         });
     }
 
@@ -580,14 +498,7 @@ async function inviaLogin(event) {
 
         const ultimoUtente = localStorage.getItem('driverbutler_last_user');
         if (ultimoUtente && ultimoUtente !== userId) {
-            const chiaviDaCancellare = [
-                'db_nome_passeggero', 'db_cognome_passeggero', 'db_tel_passeggero', 'db_chk_referente', 'db_nome_referente',
-                'db_tel_referente', 'db_tipo_servizio', 'db_partenza', 'db_partenza_lat', 'db_partenza_lng', 'db_partenza_citta', 'db_partenza_via',
-                'db_arrivo', 'db_arrivo_lat', 'db_arrivo_lng', 'db_arrivo_citta', 'db_arrivo_via', 'db_itinerario_previsto',
-                'db_chk_hub', 'db_info_trasporto', 'db_ore', 'db_data_partenza', 'db_ora_partenza',
-                'db_pax', 'db_grandi', 'db_mano', 'db_vettura', 'db_note_servizio', 'db_prezzo_stimato', 'db_prezzo_stripe'
-            ];
-            chiaviDaCancellare.forEach(chiave => localStorage.removeItem(chiave));
+            pulisciDatiPrenotazioneStorage();
         }
         localStorage.setItem('driverbutler_last_user', userId);
         
@@ -629,7 +540,7 @@ async function verificaOtpLogin() {
     }
 
     btnVerifica.disabled = true;
-    mostraMessaggioBottone('messaggio_errore_otp_login', dict.js_login_loading || "Verifica in corso...", 'neutro');
+    mostraMessaggioBottone('messaggio_errore_otp_login', dict.js_verifica_loading || "Verifica in corso...", 'neutro');
 
     const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
     const urlVerify = "https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/verify";
@@ -689,14 +600,7 @@ async function verificaOtpLogin() {
 
         const ultimoUtente = localStorage.getItem('driverbutler_last_user');
         if (ultimoUtente && ultimoUtente !== userId) {
-            const chiaviDaCancellare = [
-                'db_nome_passeggero', 'db_cognome_passeggero', 'db_tel_passeggero', 'db_chk_referente', 'db_nome_referente',
-                'db_tel_referente', 'db_tipo_servizio', 'db_partenza', 'db_partenza_lat', 'db_partenza_lng', 'db_partenza_citta', 'db_partenza_via',
-                'db_arrivo', 'db_arrivo_lat', 'db_arrivo_lng', 'db_arrivo_citta', 'db_arrivo_via', 'db_itinerario_previsto',
-                'db_chk_hub', 'db_info_trasporto', 'db_ore', 'db_data_partenza', 'db_ora_partenza',
-                'db_pax', 'db_grandi', 'db_mano', 'db_vettura', 'db_note_servizio', 'db_prezzo_stimato', 'db_prezzo_stripe'
-            ];
-            chiaviDaCancellare.forEach(chiave => localStorage.removeItem(chiave));
+            pulisciDatiPrenotazioneStorage();
         }
         localStorage.setItem('driverbutler_last_user', userId);
         
@@ -723,7 +627,7 @@ async function inviaNuovoOtpLogin(event) {
     const link = document.getElementById('link_invia_nuovo_otp_login');
     const testoOriginale = link.textContent;
     link.textContent = dict.js_rec_loading || "Invio in corso...";
-    link.style.pointerEvents = "none";
+    link.classList.add('link-bloccato');
 
     nascondiMessaggioBottone('messaggio_errore_otp_login');
 
@@ -753,11 +657,11 @@ async function inviaNuovoOtpLogin(event) {
         }, 5000);
 
         link.textContent = testoOriginale;
-        link.style.pointerEvents = "auto";
+        link.classList.remove('link-bloccato');
 
     } catch (errore) {
         link.textContent = testoOriginale;
-        link.style.pointerEvents = "auto";
+        link.classList.remove('link-bloccato');
         mostraMessaggioBottone('messaggio_errore_otp_login', dict.js_rec_conn_err || "Errore di connessione. Riprova.", 'errore');
     }
 }
@@ -1035,7 +939,7 @@ async function verificaOtpRegistrazione() {
     }
 
     btnVerifica.disabled = true;
-    mostraMessaggioBottone('messaggio_errore_otp', dict.js_login_loading || "Verifica in corso...", 'neutro');
+    mostraMessaggioBottone('messaggio_errore_otp', dict.js_verifica_loading || "Verifica in corso...", 'neutro');
 
     const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
     const urlVerify = "https://drpgiwjwkfxztjbdyncm.supabase.co/auth/v1/verify";
@@ -1088,7 +992,7 @@ async function inviaNuovoOtpRegistrazione(event) {
     const link = document.getElementById('link_invia_nuovo_otp');
     const testoOriginale = link.textContent;
     link.textContent = dict.js_rec_loading || "Invio in corso...";
-    link.style.pointerEvents = "none";
+    link.classList.add('link-bloccato');
 
     nascondiMessaggioBottone('messaggio_errore_otp');
 
@@ -1118,11 +1022,11 @@ async function inviaNuovoOtpRegistrazione(event) {
         }, 5000);
 
         link.textContent = testoOriginale;
-        link.style.pointerEvents = "auto";
+        link.classList.remove('link-bloccato');
 
     } catch (errore) {
         link.textContent = testoOriginale;
-        link.style.pointerEvents = "auto";
+        link.classList.remove('link-bloccato');
         mostraMessaggioBottone('messaggio_errore_otp', dict.js_rec_conn_err || "Errore di connessione. Riprova.", 'errore');
     }
 }
@@ -1214,9 +1118,10 @@ function applicaDatiPasseggeroUI(passeggero) {
             itiProfiloPasseggero.setNumber(passeggero.telefono);
         }
         
+        const linguaProfilo = localStorage.getItem('driverbutler_lang') || 'it';
         document.getElementById('profilo_richiedeFattura').checked = passeggero.richiede_fattura;
-        if (passeggero.richiede_fattura) {
-            document.getElementById('sezione_fatturazione_profilo').classList.remove('hidden');
+        if (passeggero.richiede_fattura && linguaProfilo !== 'en') {
+            toggleFatturazioneProfiloReale(true);
             document.getElementById('profilo_ragioneSociale').value = passeggero.ragione_sociale || '';
             document.getElementById('profilo_piva_cf').value = passeggero.piva_cf || '';
             document.getElementById('profilo_codice_sdi').value = passeggero.codice_sdi || '';
@@ -1226,7 +1131,7 @@ function applicaDatiPasseggeroUI(passeggero) {
             document.getElementById('profilo_indirizzo_citta').value = passeggero.indirizzo_citta || '';
             document.getElementById('profilo_indirizzo_provincia').value = passeggero.indirizzo_provincia || '';
         } else {
-            document.getElementById('sezione_fatturazione_profilo').classList.add('hidden');
+            toggleFatturazioneProfiloReale(false);
         }
 
         document.getElementById('profilo_notificaPush').checked = passeggero.notifica_push;
@@ -1414,7 +1319,7 @@ async function verificaPasswordPerEmail(event) {
     const pwdInserita = document.getElementById('password_attuale_email').value;
     
     btn.disabled = true;
-    mostraMessaggioBottone('msg_errore_password_email', dict.js_login_loading || "Verifica...", 'neutro');
+    mostraMessaggioBottone('msg_errore_password_email', dict.js_verifica_loading || "Verifica in corso...", 'neutro');
 
     const token = localStorage.getItem('driverbutler_auth_token');
     const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
@@ -1440,7 +1345,7 @@ async function verificaPasswordPerEmail(event) {
     } catch (errore) {
         btn.disabled = false;
         document.getElementById('password_attuale_email').value = '';
-        const testoErrore = errore.message === "PWD_ERRATA" ? (dict.js_pwd_attuale_errata || "Password errata.") : "Errore di connessione.";
+        const testoErrore = errore.message === "PWD_ERRATA" ? (dict.js_pwd_attuale_errata || "Password errata.") : (dict.js_rec_conn_err || "Errore di connessione. Riprova.");
         mostraMessaggioBottone('msg_errore_password_email', testoErrore, 'errore');
     }
 }
@@ -1457,7 +1362,7 @@ async function inviaOtpNuovaEmail(event, daFlussoPrincipale = false) {
 
     if (!daFlussoPrincipale) {
         link.textContent = dict.js_rec_loading || "Invio in corso...";
-        link.style.pointerEvents = "none";
+        link.classList.add('link-bloccato');
     }
 
     const token = localStorage.getItem('driverbutler_auth_token');
@@ -1492,18 +1397,18 @@ async function inviaOtpNuovaEmail(event, daFlussoPrincipale = false) {
             mostraMessaggioBottone('msg_errore_otp_email', dict.js_rec_success || "Nuovo codice inviato!", 'neutro');
             setTimeout(() => { nascondiMessaggioBottone('msg_errore_otp_email'); }, 5000);
             link.textContent = dict.link_invia_nuovo_otp || "Codice scaduto o non ricevuto? Invia di nuovo";
-            link.style.pointerEvents = "auto";
+            link.classList.remove('link-bloccato');
         }
 
     } catch (errore) {
         if (daFlussoPrincipale) {
             btn.disabled = false;
-            const testoErrore = errore.message === "EMAIL_ESISTENTE" ? (dict.js_prof_err_email_exists || "La mail scelta è già registrata.") : "Errore invio OTP.";
+            const testoErrore = errore.message === "EMAIL_ESISTENTE" ? (dict.js_prof_err_email_exists || "La mail scelta è già registrata.") : (dict.js_err_invio_otp || "Errore durante l'invio del codice. Riprova.");
             mostraMessaggioBottone('msg_errore_password_email', testoErrore, 'errore');
         } else {
             link.textContent = dict.link_invia_nuovo_otp || "Codice scaduto o non ricevuto? Invia di nuovo";
-            link.style.pointerEvents = "auto";
-            const testoErrore = errore.message === "EMAIL_ESISTENTE" ? (dict.js_prof_err_email_exists || "La mail scelta è già registrata.") : "Errore di connessione.";
+            link.classList.remove('link-bloccato');
+            const testoErrore = errore.message === "EMAIL_ESISTENTE" ? (dict.js_prof_err_email_exists || "La mail scelta è già registrata.") : (dict.js_rec_conn_err || "Errore di connessione. Riprova.");
             mostraMessaggioBottone('msg_errore_otp_email', testoErrore, 'errore');
         }
     }
@@ -1524,7 +1429,7 @@ async function verificaOtpNuovaEmail(event) {
     const nuovaEmail = document.getElementById('profilo_email').value.trim();
     const btn = document.getElementById('btn_verifica_otp_email');
     btn.disabled = true;
-    mostraMessaggioBottone('msg_errore_otp_email', dict.js_login_loading || "Verifica...", 'neutro');
+    mostraMessaggioBottone('msg_errore_otp_email', dict.js_verifica_loading || "Verifica in corso...", 'neutro');
 
     const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
 
@@ -1544,9 +1449,9 @@ async function verificaOtpNuovaEmail(event) {
 
         if (typeof svuotaBozze === 'function') svuotaBozze();
 
-        const titoloFeedback = `<h2 class="feedback-titolo feedback-titolo-successo">${dict.js_check_success_title || "Successo"}</h2>`;
-        const msgFeedback = `<p class="feedback-testo">${dict.js_prof_email_success_msg || "L'indirizzo email è stato aggiornato correttamente."}</p>`;
-        const btnDashboard = `<a href="dashboard.html" class="btn">${dict.menu_home || "Vai al Pannello Utente"}</a>`;
+        const titoloFeedback = `<h2 class="feedback-titolo feedback-titolo-successo" data-i18n="js_successo_titolo">${dict.js_successo_titolo || "Successo"}</h2>`;
+        const msgFeedback = `<p class="feedback-testo" data-i18n="js_prof_email_success_msg">${dict.js_prof_email_success_msg || "L'indirizzo email è stato aggiornato correttamente."}</p>`;
+        const btnDashboard = `<a data-href="dashboard.html" class="btn" data-i18n="js_btn_pannello_utente">${dict.js_btn_pannello_utente || "Vai al Pannello Utente"}</a>`;
         
         mostraSchermataFeedback('successo', '.login-wrapper', titoloFeedback, msgFeedback, btnDashboard);
 
@@ -1714,7 +1619,7 @@ async function inviaNuovoOtpCambio(event) {
     const link = document.getElementById('link_invia_nuovo_otp_cambio');
     const testoOriginale = link.textContent;
     link.textContent = dict.js_rec_loading || "Invio in corso...";
-    link.style.pointerEvents = "none";
+    link.classList.add('link-bloccato');
 
     nascondiMessaggioBottone('messaggio_errore_otp_cambio');
 
@@ -1749,21 +1654,12 @@ async function inviaNuovoOtpCambio(event) {
         }, 5000);
 
         link.textContent = testoOriginale;
-        link.style.pointerEvents = "auto";
+        link.classList.remove('link-bloccato');
 
     } catch (errore) {
         link.textContent = testoOriginale;
-        link.style.pointerEvents = "auto";
+        link.classList.remove('link-bloccato');
         mostraMessaggioBottone('messaggio_errore_otp_cambio', dict.js_rec_conn_err || "Errore di connessione. Riprova.", 'errore');
-    }
-}
-
-function toggleAssistenza() {
-    const form = document.getElementById('form_assistenza');
-    if (form.classList.contains('hidden')) {
-        form.classList.remove('hidden');
-    } else {
-        form.classList.add('hidden');
     }
 }
 
@@ -1863,15 +1759,12 @@ async function esciAccount() {
     }
 
     svuotaCachePax();
-    const chiaviDaCancellare = [
+    pulisciDatiPrenotazioneStorage();
+    const chiaviSessione = [
         'driverbutler_auth_token', 'driverbutler_refresh_token', 'driverbutler_ruolo', 'driverbutler_last_user', 'driverbutler_last_page',
-        'db_nome_passeggero', 'db_cognome_passeggero', 'db_tel_passeggero', 'db_chk_referente', 'db_nome_referente',
-        'db_tel_referente', 'db_tipo_servizio', 'db_partenza', 'db_partenza_lat', 'db_partenza_lng', 'db_partenza_citta', 'db_partenza_via',
-        'db_arrivo', 'db_arrivo_lat', 'db_arrivo_lng', 'db_arrivo_citta', 'db_arrivo_via', 'db_itinerario_previsto',
-        'db_chk_hub', 'db_info_trasporto', 'db_ore', 'db_data_partenza', 'db_ora_partenza',
-        'db_pax', 'db_grandi', 'db_mano', 'db_vettura', 'db_note_servizio', 'db_prezzo_stimato', 'db_prezzo_stripe'
+        'driverbutler_is_business', 'driverbutler_privato_nome', 'driverbutler_privato_cognome', 'driverbutler_privato_tel'
     ];
-    chiaviDaCancellare.forEach(chiave => {
+    chiaviSessione.forEach(chiave => {
         localStorage.removeItem(chiave);
         sessionStorage.removeItem(chiave);
         sessionStorage.removeItem('pax_' + chiave);
@@ -1915,7 +1808,7 @@ async function richiediResetPassword(event) {
         
         const testoInvio = document.getElementById('testo_invio_reset_email');
         if (testoInvio) {
-            testoInvio.innerHTML = (linguaAttuale === 'en' ? 'We have sent a security code to: ' : 'Abbiamo inviato un codice di sicurezza a: ') + `<strong>${email}</strong>`;
+            testoInvio.innerHTML = (dict.js_reset_codice_inviato || 'Abbiamo inviato un codice di sicurezza a: ') + `<strong>${email}</strong>`;
         }
 
         btn.disabled = false;
@@ -2042,8 +1935,7 @@ async function inviaNuovaPassword(event) {
 
 if ('serviceWorker' in navigator) {
     let swPath = window.location.pathname.includes('driverbook-test') ? '/driverbook-test/passeggeri/service-worker.js' : '/passeggeri/service-worker.js';
-    navigator.serviceWorker.register(swPath)
-        .catch(errore => console.log('Registrazione SW fallita: ', errore));
+    navigator.serviceWorker.register(swPath).catch(() => {});
 }
 
 let deferredPrompt;
@@ -2055,12 +1947,10 @@ function verificaStandalone() {
 }
 
 function mostraBottoneInstallazione() {
-    if (verificaStandalone()) return; // Blocco di sicurezza: se è già PWA, non mostrare nulla
-    
+    if (verificaStandalone()) return;
     const btnDynamic = document.getElementById('btn_installa_app_sidebar');
     if (btnDynamic) {
         btnDynamic.classList.remove('hidden');
-        btnDynamic.style.setProperty('display', 'flex', 'important');
     }
 }
 
@@ -2071,18 +1961,15 @@ window.addEventListener('beforeinstallprompt', (e) => {
     mostraBottoneInstallazione();
 });
 
-// Ascolta l'evento di installazione completata per nascondere il bottone in tempo reale
 window.addEventListener('appinstalled', () => {
     const btnDynamic = document.getElementById('btn_installa_app_sidebar');
     if (btnDynamic) {
-        btnDynamic.style.display = 'none';
         btnDynamic.classList.add('hidden');
     }
 });
 
 document.addEventListener("DOMContentLoaded", () => {
-    if (verificaStandalone()) return; // Doppio check al caricamento
-    
+    if (verificaStandalone()) return;
     if (deferredPrompt || isIOS || isMacSafari) {
         mostraBottoneInstallazione();
     }
@@ -2097,7 +1984,6 @@ document.addEventListener('click', async (e) => {
             deferredPrompt.prompt();
             const { outcome } = await deferredPrompt.userChoice;
             if (outcome === 'accepted') {
-                btnApp.style.display = 'none';
                 btnApp.classList.add('hidden');
             }
             deferredPrompt = null;
@@ -2124,10 +2010,10 @@ function mostraPopupInstallazioneApple(isMac) {
         <p data-i18n="${chiaveTesto}">${dict[chiaveTesto]}</p>
     `;
 
-    popup.style.display = 'block';
+    popup.classList.remove('hidden');
 
     document.getElementById('btn_chiudi_apple_popup').onclick = function() {
-        popup.style.display = 'none';
+        popup.classList.add('hidden');
     };
 }
 
@@ -2229,7 +2115,7 @@ document.addEventListener("DOMContentLoaded", function() {
         if (destinazione && destinazione !== '#' && !destinazione.startsWith('mailto:') && !destinazione.startsWith('tel:') && !destinazione.startsWith('https://')) {
             link.setAttribute('data-href', destinazione);
             link.removeAttribute('href');
-            link.style.cursor = 'pointer';
+            link.classList.add('link-cliccabile');
         }
     });
 
@@ -2273,8 +2159,8 @@ function mostraModaleSalvataggio(destinazione) {
             <h3 class="modale-titolo" data-i18n="modale_uscita_titolo">${dict.modale_uscita_titolo}</h3>
             <p class="modale-testo" data-i18n="modale_uscita_testo">${dict.modale_uscita_testo}</p>
             <div class="modale-bottoni-container">
-                <button id="btn_annulla_uscita" class="btn-modale-bianco" data-i18n="modale_uscita_btn_resta">${dict.modale_uscita_btn_resta}</button>
-                <button id="btn_conferma_uscita" class="btn-modale-bianco" data-i18n="modale_uscita_btn_esci">${dict.modale_uscita_btn_esci}</button>
+                <button type="button" id="btn_annulla_uscita" class="btn-modale-bianco" data-i18n="modale_uscita_btn_resta">${dict.modale_uscita_btn_resta}</button>
+                <button type="button" id="btn_conferma_uscita" class="btn-modale-bianco" data-i18n="modale_uscita_btn_esci">${dict.modale_uscita_btn_esci}</button>
             </div>
         `;
         
@@ -2359,9 +2245,7 @@ async function rinnovaSessioneSilenziosa(forza = true) {
 }
 
 function applicaTraduzioni() {
-    if (!window.location.pathname.toLowerCase().includes('/passeggeri/')) return;
     const linguaAttuale = localStorage.getItem('driverbutler_lang') || 'it';
-    
     const annoCorrente = new Date().getFullYear();
 
     document.querySelectorAll('[data-i18n]').forEach(elemento => {
@@ -2385,20 +2269,25 @@ function applicaTraduzioni() {
     if (textareaAssistenzaInterna && traduzioni[linguaAttuale]) {
         textareaAssistenzaInterna.placeholder = traduzioni[linguaAttuale]['placeholder_assistenza'] || "Scrivi qui i dettagli della tua richiesta...";
     }
-	
-	const elementiPlaceholders = [
+
+    const elementiPlaceholders = [
         { id: 'nome', chiave: 'ph_nome' },
         { id: 'cognome', chiave: 'ph_cognome' },
         { id: 'profilo_nome', chiave: 'ph_nome' },
         { id: 'profilo_cognome', chiave: 'ph_cognome' },
         { id: 'nome_passeggero', chiave: 'ph_nome_pax_singolo' },
         { id: 'cognome_passeggero', chiave: 'ph_cognome_pax' },
+        { id: 'mod_nome_passeggero', chiave: 'ph_nome_pax_singolo' },
+        { id: 'mod_cognome_passeggero', chiave: 'ph_cognome_pax' },
         { id: 'nome_referente', chiave: 'ph_nome_ref' },
+        { id: 'mod_nome_referente', chiave: 'ph_nome_ref' },
         { id: 'partenza', chiave: 'ph_indirizzo' },
         { id: 'arrivo', chiave: 'ph_indirizzo' },
         { id: 'itinerario_previsto', chiave: 'ph_itinerario' },
         { id: 'info_trasporto', chiave: 'ph_trasporto' },
+        { id: 'mod_info_trasporto', chiave: 'ph_trasporto' },
         { id: 'note_servizio', chiave: 'ph_note' },
+        { id: 'mod_note_servizio', chiave: 'ph_note' },
         { id: 'ragioneSociale', chiave: 'ph_ragione_sociale' },
         { id: 'profilo_ragioneSociale', chiave: 'ph_ragione_sociale' },
         { id: 'codice_sdi', chiave: 'ph_sdi' },
@@ -2419,39 +2308,29 @@ function applicaTraduzioni() {
     const bloccoFatturazione = document.getElementById('blocco_fatturazione_registrazione');
     if (bloccoFatturazione) {
         const checkboxFattura = document.getElementById('richiedeFattura');
+        const checkboxFatturaProf = document.getElementById('profilo_richiedeFattura');
         if (linguaAttuale === 'en') {
-            bloccoFatturazione.style.display = 'none';
+            bloccoFatturazione.classList.add('hidden');
             if (checkboxFattura && checkboxFattura.checked) {
                 checkboxFattura.checked = false;
                 toggleFatturazione();
             }
+            if (checkboxFatturaProf) {
+                toggleFatturazioneProfiloReale(false);
+                const alertChiusura = document.getElementById('alert_chiusura_fatturazione');
+                if (alertChiusura) alertChiusura.classList.add('hidden');
+            }
         } else {
-            bloccoFatturazione.style.display = 'flex';
+            bloccoFatturazione.classList.remove('hidden');
         }
     }
-    
+
     document.documentElement.lang = linguaAttuale;
 }
 
 function impostaLingua(nuovaLingua) {
     localStorage.setItem('driverbutler_lang', nuovaLingua);
     window.location.reload();
-}
-
-function mostraUiRegistrazioneOk(containerId) {
-    const linguaAttuale = localStorage.getItem('driverbutler_lang') || 'it';
-    const dict = traduzioni[linguaAttuale] || traduzioni['it'];
-    const titolo = `<h2 class="feedback-titolo feedback-titolo-successo" data-i18n="js_reg_success_title">${dict.js_reg_success_title}</h2>`;
-    const messaggio = `<p class="feedback-testo" data-i18n="js_reg_success_msg">${dict.js_reg_success_msg}</p>`;
-    mostraSchermataFeedback('successo', containerId, titolo, messaggio);
-}
-
-function mostraUiResetRicevuto(containerId) {
-    const linguaAttuale = localStorage.getItem('driverbutler_lang') || 'it';
-    const dict = traduzioni[linguaAttuale] || traduzioni['it'];
-    const titolo = `<h2 class="feedback-titolo feedback-titolo-successo" data-i18n="js_rec_success_title">${dict.js_rec_success_title}</h2>`;
-    const messaggio = `<p class="feedback-testo" data-i18n="js_rec_success_msg">${dict.js_rec_success_msg}</p>`;
-    mostraSchermataFeedback('successo', containerId, titolo, messaggio);
 }
 
 function mostraUiAssistenzaOk(containerId) {
@@ -2463,22 +2342,13 @@ function mostraUiAssistenzaOk(containerId) {
     mostraSchermataFeedback('successo', containerId, titolo, messaggio, bottone);
 }
 
-function mostraUiLinkScaduto(containerId) {
-    const linguaAttuale = localStorage.getItem('driverbutler_lang') || 'it';
-    const dict = traduzioni[linguaAttuale] || traduzioni['it'];
-    const titolo = `<h2 class="feedback-titolo feedback-titolo-errore" data-i18n="js_link_exp_title">${dict.js_link_exp_title}</h2>`;
-    const messaggio = `<p class="feedback-testo" data-i18n="js_link_exp_text">${dict.js_link_exp_text}</p>`;
-    const bottone = `<a data-href="pwreset.html" class="btn" data-i18n="js_link_exp_btn">${dict.js_link_exp_btn}</a>`;
-    mostraSchermataFeedback('errore', containerId, titolo, messaggio, bottone);
-}
-
 function mostraUiPrenotazioneOk(containerId, codiceGenerato = "DB-A1B2C") {
     const linguaAttuale = localStorage.getItem('driverbutler_lang') || 'it';
     const dict = traduzioni[linguaAttuale] || traduzioni['it'];
     const btnPannelloStr = dict.js_btn_pannello_utente || (linguaAttuale === 'en' ? 'Go to Dashboard' : 'Vai al Pannello Utente');
     const titolo = `<h2 class="feedback-titolo feedback-titolo-successo" data-i18n="js_check_success_title">${dict.js_check_success_title}</h2>`;
     const messaggio = `<p class="feedback-testo"><span data-i18n="js_check_success_text">${dict.js_check_success_text}</span><strong class="feedback-evidenza">${codiceGenerato}</strong></p>`;
-    const bottone = `<button id="btn_chiudi_conferma" class="btn">${btnPannelloStr}</button>`;
+    const bottone = `<button type="button" id="btn_chiudi_conferma" class="btn">${btnPannelloStr}</button>`;
     mostraSchermataFeedback('successo', containerId, titolo, messaggio, bottone);
 }
 
@@ -2488,7 +2358,7 @@ function mostraUiPrenotazioneErrore(containerId) {
     const btnRiprovaStr = dict.js_btn_riprova || (linguaAttuale === 'en' ? 'Try Again' : 'Riprova');
     const titolo = `<h2 class="feedback-titolo feedback-titolo-errore" data-i18n="js_check_err_title">${dict.js_check_err_title}</h2>`;
     const messaggio = `<p class="feedback-testo" data-i18n="js_check_err_text">${dict.js_check_err_text}</p>`;
-    const bottone = `<button id="btn_riprova_errore" class="btn">${btnRiprovaStr}</button>`;
+    const bottone = `<button type="button" id="btn_riprova_errore" class="btn">${btnRiprovaStr}</button>`;
     mostraSchermataFeedback('errore', containerId, titolo, messaggio, bottone);
 }
 
@@ -2498,39 +2368,36 @@ function mostraUiNessunaCopertura(containerId) {
     const btnPannelloStr = dict.js_btn_pannello_utente || (linguaAttuale === 'en' ? 'Go to Dashboard' : 'Vai al Pannello Utente');
     const titolo = `<h2 class="feedback-titolo feedback-titolo-errore" data-i18n="js_no_copertura_title">${dict.js_no_copertura_title}</h2>`;
     const messaggio = `<p class="feedback-testo" data-i18n="js_no_copertura_text">${dict.js_no_copertura_text}</p>`;
-    const bottone = `<button id="btn_chiudi_nessuna_copertura" class="btn">${btnPannelloStr}</button>`;
+    const bottone = `<button type="button" id="btn_chiudi_nessuna_copertura" class="btn">${btnPannelloStr}</button>`;
     mostraSchermataFeedback('errore', containerId, titolo, messaggio, bottone);
 }
 
 function mostraSchermataFeedback(tipo, containerId, htmlTitolo, htmlMessaggio, htmlBottone = '') {
     const menuPrincipale = document.getElementById('menu-principale');
     if (menuPrincipale) {
-        menuPrincipale.style.display = 'none';
+        menuPrincipale.classList.add('hidden');
     }
 
-    let colore = tipo === 'errore' ? '#dc3545' : '#00FF66';
-    let icona = tipo === 'errore' 
+    const colore = tipo === 'errore' ? '#dc3545' : '#00FF66';
+    const icona = tipo === 'errore'
         ? '<circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line>'
         : '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline>';
 
-    let layoutHtml = `
-        <div class="login-wrapper">
-            <div class="schermata-feedback">
-                <svg class="feedback-icona" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="${colore}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${icona}</svg>
-                ${htmlTitolo}
-                ${htmlMessaggio}
-                ${htmlBottone}
-            </div>
+    const contenutoFeedback = `
+        <div class="schermata-feedback">
+            <svg class="feedback-icona" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="${colore}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${icona}</svg>
+            ${htmlTitolo}
+            ${htmlMessaggio}
+            ${htmlBottone}
         </div>
     `;
 
     if (containerId === 'body') {
-        document.body.innerHTML = layoutHtml;
+        document.body.innerHTML = `<main class="login-wrapper">${contenutoFeedback}</main>`;
     } else {
         const wrapper = document.querySelector(containerId);
         if (wrapper) {
-            wrapper.innerHTML = layoutHtml;
-            wrapper.style.display = 'block';
+            wrapper.innerHTML = contenutoFeedback;
         }
     }
 }
@@ -2612,14 +2479,7 @@ window.svuotaBozze = function() {
         }
     });
     
-    const chiaviDaCancellare = [
-        'db_nome_passeggero', 'db_cognome_passeggero', 'db_tel_passeggero', 'db_chk_referente', 'db_nome_referente',
-        'db_tel_referente', 'db_tipo_servizio', 'db_partenza', 'db_partenza_lat', 'db_partenza_lng', 'db_partenza_citta', 'db_partenza_via',
-        'db_arrivo', 'db_arrivo_lat', 'db_arrivo_lng', 'db_arrivo_citta', 'db_arrivo_via', 'db_itinerario_previsto',
-        'db_chk_hub', 'db_info_trasporto', 'db_ore', 'db_data_partenza', 'db_ora_partenza',
-        'db_pax', 'db_grandi', 'db_mano', 'db_vettura', 'db_note_servizio', 'db_prezzo_stimato', 'db_prezzo_stripe'
-    ];
-    chiaviDaCancellare.forEach(chiave => localStorage.removeItem(chiave));
+    pulisciDatiPrenotazioneStorage();
 
     if (typeof moduloSporco !== 'undefined') {
         moduloSporco = false;
@@ -2685,16 +2545,15 @@ function aggiornaVisibilitaBottoneNotificheSidebarPax() {
     if (!btnMenu || !localStorage.getItem('driverbutler_auth_token')) return;
 
     if (!("Notification" in window)) {
-        btnMenu.style.setProperty('display', 'none', 'important');
+        btnMenu.classList.add('hidden');
         return;
     }
 
     const pushAbilitatoProfilo = isPushAbilitatoProfiloPax();
     if (Notification.permission === "granted" && pushAbilitatoProfilo) {
-        btnMenu.style.setProperty('display', 'none', 'important');
+        btnMenu.classList.add('hidden');
     } else {
         btnMenu.classList.remove('hidden');
-        btnMenu.style.setProperty('display', 'flex', 'important');
     }
 }
 
@@ -2758,7 +2617,7 @@ async function riattivaNotifichePushRapidoPax(btnMenu, dict) {
         const chkProfilo = document.getElementById('profilo_notificaPush');
         if (chkProfilo) chkProfilo.checked = true;
 
-        if (btnMenu) btnMenu.style.setProperty('display', 'none', 'important');
+        if (btnMenu) btnMenu.classList.add('hidden');
         await attivaAbbonamentoPushPax();
         inviaNotificaDiProvaPax(dict);
         mostraModaleConfermaNotifichePax(dict);
@@ -2853,14 +2712,13 @@ function gestisciModaleNotifichePax() {
         const overlay = document.getElementById('menu_overlay');
         if (sidePanel) {
             sidePanel.classList.remove('open');
-            sidePanel.style.pointerEvents = 'none';
-            sidePanel.style.visibility = 'hidden';
+            sidePanel.classList.add('link-bloccato', 'invisibile');
         }
         if (overlay) {
             overlay.classList.remove('open');
-            overlay.style.pointerEvents = 'none';
+            overlay.classList.add('link-bloccato');
         }
-        document.body.style.overflow = '';
+        document.body.classList.remove('no-scroll');
     };
 
     if (btnTest && localStorage.getItem('driverbutler_auth_token')) {
@@ -2895,14 +2753,13 @@ function gestisciModaleNotifichePax() {
     const pushAbilitatoProfilo = isPushAbilitatoProfiloPax();
 
     if (Notification.permission === "granted" && pushAbilitatoProfilo) {
-        btnMenu.style.setProperty('display', 'none', 'important');
+        btnMenu.classList.add('hidden');
         attivaAbbonamentoPushPax();
         return;
     }
 
     if (localStorage.getItem('driverbutler_auth_token')) {
         btnMenu.classList.remove('hidden');
-        btnMenu.style.setProperty('display', 'flex', 'important');
 
         btnMenu.addEventListener('click', async (e) => {
             e.preventDefault();
@@ -2934,8 +2791,8 @@ function mostraModaleSoftPrompt(dict, btnMenu) {
             <h3 class="modale-titolo" data-i18n="modale_notifiche_titolo">${dict.modale_notifiche_titolo}</h3>
             <p class="modale-testo" data-i18n="modale_notifiche_testo">${dict.modale_notifiche_testo}</p>
             <div class="modale-bottoni-container">
-                <button id="btn_notifiche_no" class="btn-modale-bianco" data-i18n="modale_notifiche_btn_no">${dict.modale_notifiche_btn_no}</button>
-                <button id="btn_notifiche_si" class="btn-modale-bianco" data-i18n="modale_notifiche_btn_si">${dict.modale_notifiche_btn_si}</button>
+                <button type="button" id="btn_notifiche_no" class="btn-modale-bianco" data-i18n="modale_notifiche_btn_no">${dict.modale_notifiche_btn_no}</button>
+                <button type="button" id="btn_notifiche_si" class="btn-modale-bianco" data-i18n="modale_notifiche_btn_si">${dict.modale_notifiche_btn_si}</button>
             </div>
         `;
 
@@ -3078,7 +2935,7 @@ function mostraModaleConfermaNotifichePax(dict) {
             <h3 class="modale-titolo" data-i18n="modale_notifiche_attivate_titolo">${dict.modale_notifiche_attivate_titolo}</h3>
             <p class="modale-testo" data-i18n="modale_notifiche_attivate_testo">${dict.modale_notifiche_attivate_testo}</p>
             <div class="modale-bottoni-container btn-singolo-container">
-                <button id="btn_conferma_notifiche_ok" class="btn-modale-bianco" data-i18n="modale_notifiche_bloccate_btn_ok">${dict.modale_notifiche_bloccate_btn_ok}</button>
+                <button type="button" id="btn_conferma_notifiche_ok" class="btn-modale-bianco" data-i18n="modale_notifiche_bloccate_btn_ok">${dict.modale_notifiche_bloccate_btn_ok}</button>
             </div>
         `;
         
@@ -3108,7 +2965,7 @@ function mostraModaleTecnica(dict) {
             <h3 class="modale-titolo" data-i18n="modale_notifiche_bloccate_titolo">${dict.modale_notifiche_bloccate_titolo}</h3>
             <p class="modale-testo" data-i18n="modale_notifiche_bloccate_testo">${dict.modale_notifiche_bloccate_testo}</p>
             <div class="modale-bottoni-container btn-singolo-container">
-                <button id="btn_notifiche_ok" class="btn-modale-bianco" data-i18n="modale_notifiche_bloccate_btn_ok">${dict.modale_notifiche_bloccate_btn_ok}</button>
+                <button type="button" id="btn_notifiche_ok" class="btn-modale-bianco" data-i18n="modale_notifiche_bloccate_btn_ok">${dict.modale_notifiche_bloccate_btn_ok}</button>
             </div>
         `;
         
@@ -3140,13 +2997,20 @@ function inizializzaMenuPasseggeri() {
 
     const paginaCorrente = (window.location.pathname.split('/').pop() || 'index.html').split('?')[0].split('#')[0];
     const bloccaClickLogo = (linkLogo === paginaCorrente);
+    const blacklistPubblica = ['login.html', 'registrazione.html', 'pwreset.html', 'assistenza.html'];
+    const isPaginaPubblica = blacklistPubblica.includes(paginaCorrente) || paginaCorrente === 'index.html' || paginaCorrente === '';
 
-    const iconaUtente = `
-        <button id="btn_apri_menu" class="user-icon-btn">
+    const chiaveMenuVisto = isPaginaPubblica ? 'pax_menu_visto_pub' : 'pax_menu_visto_app';
+    const classePulse = localStorage.getItem(chiaveMenuVisto) === 'true' ? '' : ' pulse-attivo';
+
+    const pulsanteMenu = `
+        <button type="button" id="btn_apri_menu" class="user-icon-btn${classePulse}" aria-label="Menu">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-                <circle cx="12" cy="7" r="4"></circle>
+                <line x1="3" y1="6" x2="21" y2="6"></line>
+                <line x1="3" y1="12" x2="21" y2="12"></line>
+                <line x1="3" y1="18" x2="21" y2="18"></line>
             </svg>
+            <span class="menu-trigger-label">Menu</span>
         </button>`;
 
     const utenteLoggato = localStorage.getItem('driverbutler_auth_token') !== null;
@@ -3161,7 +3025,7 @@ function inizializzaMenuPasseggeri() {
     const testoEnglish = linguaAttualeMenu === 'en' ? '<span class="lang-active">English</span>' : '<span class="lang-inactive">English</span>';
 
     const selettoreLingua = mostraLingua ? `
-        <button class="nav-btn lang-selector-container" onclick="impostaLingua('${linguaOpposta}')">
+        <button type="button" id="btn_cambia_lingua" data-lang="${linguaOpposta}" class="nav-btn lang-selector-container">
             ${testoItaliano}
             <span class="lang-divider">/</span>
             ${testoEnglish}
@@ -3179,18 +3043,22 @@ function inizializzaMenuPasseggeri() {
             <img src="../logo/logo.svg" alt="Logo DriverButler" class="logo-icon">
             <img src="../logo/scritta.svg" alt="DriverButler" class="logo-text-img">
         </a>
-        <div class="menu-destra menu-gap">
+        <div class="menu-destra">
             ${selettoreLingua}
-            ${iconaUtente}
+            ${pulsanteMenu}
         </div>
     </nav>`;
+
+    const btnCambiaLingua = document.getElementById('btn_cambia_lingua');
+    if (btnCambiaLingua) {
+        btnCambiaLingua.addEventListener('click', function() {
+            impostaLingua(this.getAttribute('data-lang'));
+        });
+    }
 
     if (footerHTML) {
         document.body.insertAdjacentHTML('beforeend', footerHTML);
     }
-
-    const blacklistPubblica = ['login.html', 'registrazione.html', 'pwreset.html', 'assistenza.html'];
-    const isPaginaPubblica = blacklistPubblica.includes(paginaCorrente) || paginaCorrente === 'index.html' || paginaCorrente === '';
 
     if (!document.getElementById('side_panel')) {
         const blocchiLogoutHtml = isPaginaPubblica ? '' : `
@@ -3215,36 +3083,36 @@ function inizializzaMenuPasseggeri() {
     const sidePanel = document.getElementById('side_panel');
 
     if (sidePanel && !sidePanel.classList.contains('open')) {
-        sidePanel.style.pointerEvents = 'none';
-        sidePanel.style.visibility = 'hidden';
+        sidePanel.classList.add('link-bloccato', 'invisibile');
     }
 
     function apriMenu(e) {
         if (e) e.stopPropagation();
+        localStorage.setItem(chiaveMenuVisto, 'true');
+        const btnApriMenu = document.getElementById('btn_apri_menu');
+        if (btnApriMenu) btnApriMenu.classList.remove('pulse-attivo');
         if (sidePanel) {
-            sidePanel.style.visibility = 'visible';
-            sidePanel.style.pointerEvents = 'auto';
+            sidePanel.classList.remove('invisibile', 'link-bloccato');
             sidePanel.classList.add('open');
         }
         if (overlay) {
-            overlay.style.pointerEvents = 'auto';
+            overlay.classList.remove('link-bloccato');
             overlay.classList.add('open');
         }
-        document.body.style.overflow = 'hidden';
+        document.body.classList.add('no-scroll');
     }
 
     function chiudiMenu(e) {
         if (e) e.stopPropagation();
         if (sidePanel) {
             sidePanel.classList.remove('open');
-            sidePanel.style.pointerEvents = 'none';
-            sidePanel.style.visibility = 'hidden';
+            sidePanel.classList.add('link-bloccato', 'invisibile');
         }
         if (overlay) {
             overlay.classList.remove('open');
-            overlay.style.pointerEvents = 'none';
+            overlay.classList.add('link-bloccato');
         }
-        document.body.style.overflow = '';
+        document.body.classList.remove('no-scroll');
     }
 
     if (overlay) overlay.addEventListener('click', chiudiMenu);
@@ -3266,7 +3134,7 @@ function inizializzaMenuPasseggeri() {
     if (contenitoreMenuLaterale) {
         if (isPaginaPubblica) {
             contenitoreMenuLaterale.innerHTML = `
-                <a id="link_menu_pub_login" class="menu-item" data-i18n="menu_pub_login">Accesso</a>
+                <a id="link_menu_pub_login" class="menu-item" data-i18n="menu_pub_login">Login</a>
                 <a id="link_menu_pub_reset" class="menu-item" data-i18n="menu_pub_reset">Reset Password</a>
                 <a id="link_menu_pub_reg" class="menu-item" data-i18n="menu_pub_reg">Registrazione</a>
                 <a id="link_menu_pub_assist" class="menu-item" data-i18n="menu_pub_assist">Assistenza</a>
@@ -3275,7 +3143,7 @@ function inizializzaMenuPasseggeri() {
             contenitoreMenuLaterale.innerHTML = `
                 <a id="link_menu_home" class="menu-item" data-i18n="menu_home">Pannello Utente</a>
                 <a id="link_menu_prenota" class="menu-item" data-i18n="menu_prenota">Prenota Servizio</a>
-                <a id="link_menu_viaggi" class="menu-item" data-i18n="menu_viaggi">Viaggi In Programma</a>
+                <a id="link_menu_viaggi" class="menu-item" data-i18n="menu_viaggi">Viaggi in Programma</a>
                 <a id="link_menu_storico" class="menu-item" data-i18n="menu_storico">Storico Viaggi</a>
                 <a id="link_menu_profilo" class="menu-item" data-i18n="menu_profilo">Modifica Profilo</a>
                 <a id="link_menu_sicurezza" class="menu-item" data-i18n="menu_sicurezza">Cambio Password</a>
@@ -3288,7 +3156,7 @@ function inizializzaMenuPasseggeri() {
 
             let btnNotificheSidebar = '';
             if (localStorage.getItem('driverbutler_auth_token')) {
-                btnNotificheSidebar = `<a id="btn_attiva_notifiche_sidebar" class="menu-item menu-item-azione hidden"><span data-i18n="menu_attiva_notifiche">Attiva Notifiche</span> <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg></a>`;
+                btnNotificheSidebar = `<a id="btn_attiva_notifiche_sidebar" class="menu-item menu-item-azione hidden"><span data-i18n="menu_attiva_notifiche">Attiva Notifiche</span> <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg></a>`;
             }
 
             contenitoreMenuLaterale.innerHTML = btnInstallSidebar + btnNotificheSidebar + contenitoreMenuLaterale.innerHTML;
@@ -3324,14 +3192,14 @@ function inizializzaMenuPasseggeri() {
                 e.preventDefault();
 
                 if (sidePanel) {
-                    sidePanel.style.transition = 'none';
+                    sidePanel.classList.add('no-transition');
                     sidePanel.classList.remove('open');
                 }
                 if (overlay) {
-                    overlay.style.transition = 'none';
+                    overlay.classList.add('no-transition');
                     overlay.classList.remove('open');
                 }
-                document.body.style.overflow = '';
+                document.body.classList.remove('no-scroll');
 
                 if (typeof moduloSporco !== 'undefined' && moduloSporco) {
                     mostraModaleSalvataggio(urlDestinazione);
@@ -3346,13 +3214,11 @@ function inizializzaMenuPasseggeri() {
     });
 
     window.addEventListener('pageshow', function(event) {
-        if (sidePanel) sidePanel.style.transition = '';
-        if (overlay) overlay.style.transition = '';
+        if (sidePanel) sidePanel.classList.remove('no-transition');
+        if (overlay) overlay.classList.remove('no-transition');
 
         if (document.getElementById('formLogin')) {
-            if (!window.location.hash.includes('access_token')) {
-                localStorage.removeItem('driverbutler_auth_token');
-            }
+            localStorage.removeItem('driverbutler_auth_token');
             if (event.persisted) {
                 window.location.reload();
             }

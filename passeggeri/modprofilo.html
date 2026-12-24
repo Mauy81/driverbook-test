@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title data-i18n="title_modifica_profilo">Modifica Profilo - DriverButler</title>
+    <title data-i18n="title_modifica_profilo">Modifica Profilo</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/intl-tel-input/17.0.19/css/intlTelInput.css">
     <link rel="stylesheet" href="style.css">
     <link rel="manifest" href="manifest.json">
@@ -12,6 +12,7 @@
     <link rel="apple-touch-icon" href="../logo/icona-pwa.png">
 </head>
 <body>
+
     <div id="menu-principale"></div>
 
     <main class="login-wrapper">
@@ -19,20 +20,24 @@
             <div class="auth-header">
                 <h1 data-i18n="h1_modifica_profilo">Modifica Profilo</h1>
             </div>
+
             <form id="formModificaProfilo">
                 <div class="form-group">
                     <label class="label" for="profilo_nome" data-i18n="label_nome">Nome</label>
                     <input type="text" id="profilo_nome" class="input" placeholder="Mario" required>
                 </div>
+
                 <div class="form-group">
                     <label class="label" for="profilo_cognome" data-i18n="label_cognome">Cognome</label>
                     <input type="text" id="profilo_cognome" class="input" placeholder="Rossi" required>
                 </div>
+
                 <div class="form-group">
                     <label class="label" for="profilo_email" data-i18n="label_email_accesso">Email Accesso</label>
                     <input type="email" id="profilo_email" class="input" placeholder="mario@example.com" required>
                     <div class="label-nota" data-i18n="nota_modifica_email">La modifica dell'email richiederà la conferma tramite un codice di sicurezza inviato al nuovo indirizzo.</div>
                 </div>
+
                 <div class="form-group">
                     <label class="label" for="profilo_telefono" data-i18n="label_telefono">Telefono Cellulare</label>
                     <input type="tel" id="profilo_telefono" class="input" required placeholder="333 1234567">
@@ -56,33 +61,38 @@
                         <label class="label" for="profilo_ragioneSociale" data-i18n="label_ragione_sociale">Ragione Sociale</label>
                         <input type="text" id="profilo_ragioneSociale" class="input" placeholder="Es. Hotel Roma SRL">
                     </div>
+
                     <div class="form-group">
                         <label class="label" for="profilo_piva_cf" data-i18n="label_piva_cf">Partita IVA / Codice Fiscale</label>
                         <input type="text" id="profilo_piva_cf" class="input" placeholder="12345678901">
                     </div>
+
                     <div class="form-group">
-                        <label class="label" for="profilo_codice_sdi">
-                            <span data-i18n="label_sdi">Codice Destinatario SDI (7 caratteri)</span>
-                            <div class="label-nota" data-i18n="nota_sdi">Se non possiedi un codice SDI, inserisci 0000000 (sette zeri) e compila il campo PEC.</div>
-                        </label>
+                        <label class="label" for="profilo_codice_sdi" data-i18n="label_sdi">Codice Destinatario SDI (7 caratteri)</label>
                         <input type="text" id="profilo_codice_sdi" class="input" maxlength="7" placeholder="Es. M5UXCR1 oppure 0000000">
+                        <div class="label-nota" data-i18n="nota_sdi">Se non possiedi un codice SDI, inserisci 0000000 (sette zeri) e compila il campo PEC.</div>
                     </div>
+
                     <div class="form-group">
                         <label class="label" for="profilo_pec" data-i18n="label_pec">Indirizzo PEC</label>
                         <input type="email" id="profilo_pec" class="input" placeholder="azienda@pec.it">
                     </div>
+
                     <div class="form-group">
                         <label class="label" for="profilo_indirizzo_via" data-i18n="label_indirizzo_via">Indirizzo Sede Legale (Via e Civico)</label>
                         <input type="text" id="profilo_indirizzo_via" class="input" placeholder="Via Roma 10">
                     </div>
+
                     <div class="form-group">
                         <label class="label" for="profilo_indirizzo_cap" data-i18n="label_cap">CAP</label>
                         <input type="text" id="profilo_indirizzo_cap" class="input" maxlength="5" placeholder="20121">
                     </div>
+
                     <div class="form-group">
                         <label class="label" for="profilo_indirizzo_citta" data-i18n="label_citta">Città</label>
                         <input type="text" id="profilo_indirizzo_citta" class="input" placeholder="Milano">
                     </div>
+
                     <div class="form-group">
                         <label class="label" for="profilo_indirizzo_provincia" data-i18n="label_provincia">Provincia (Sigla)</label>
                         <input type="text" id="profilo_indirizzo_provincia" class="input" maxlength="2" placeholder="MI">
@@ -90,14 +100,14 @@
                 </div>
 
                 <div class="form-group" id="blocco_notifiche_registrazione">
-                    <label class="label" data-i18n="label_come_notifiche">Preferenze Notifiche</label>
+                    <div class="label" data-i18n="label_come_notifiche">Preferenze Notifiche</div>
                     <div class="gruppo-dinamico">
                         <div class="checkbox-group">
                             <input type="checkbox" id="profilo_notificaPush" class="checkbox-input" checked>
-                            <label for="profilo_notificaPush" class="checkbox-label">
-                                <span data-i18n="label_push">Notifiche Push</span>
+                            <div>
+                                <label for="profilo_notificaPush" class="checkbox-label" data-i18n="label_push">Notifiche Push</label>
                                 <div class="label-nota"><span id="btn_test_notifiche_profilo" class="link-navigatore" data-i18n="menu_test_notifiche">Invia notifica di controllo</span></div>
-                            </label>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -112,20 +122,20 @@
                     <h1 data-i18n="h1_conferma_identita">Conferma Identità</h1>
                     <p class="auth-subtitle" data-i18n="p_desc_mod_email_pwd">Stai per cambiare il tuo indirizzo email. Per autorizzare l'operazione, inserisci la tua password attuale.</p>
                 </div>
-                
+
                 <form id="form_sicurezza_password_email" autocomplete="off">
                     <div class="form-group">
                         <label class="label" for="password_attuale_email" data-i18n="label_password_attuale">Password Attuale</label>
                         <div class="pass-box">
                             <input type="password" id="password_attuale_email" class="input" required placeholder="••••••••" autocomplete="current-password">
-                            <button type="button" class="eye-btn" onclick="togglePassword('password_attuale_email', this)">
+                            <button type="button" id="btn_mostra_password_attuale_email" class="eye-btn">
                                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                             </button>
                         </div>
                     </div>
-                    
+
                     <div id="msg_errore_password_email" class="error-message error-message-centered"></div>
-                    
+
                     <div class="btn-coppia">
                         <button type="submit" id="btn_conferma_password_email" class="btn" data-i18n="btn_procedi">Procedi</button>
                         <button type="button" id="btn_annulla_mod_email" class="btn" data-i18n="btn_annulla_chiusura">ANNULLA</button>
@@ -138,25 +148,20 @@
                     <h1 data-i18n="h1_verifica_nuova_email">Verifica Nuova Email</h1>
                     <p class="auth-subtitle" data-i18n="p_desc_mod_email_otp">Abbiamo inviato un codice di sicurezza al tuo nuovo indirizzo email. Inseriscilo qui per confermare.</p>
                 </div>
-                
+
                 <form id="form_sicurezza_otp_email" autocomplete="off">
                     <div class="form-group otp-container">
                         <input type="text" id="otp_code_nuova_email" class="input otp-input" maxlength="6" pattern="[0-9]*" inputmode="numeric" autocomplete="one-time-code">
                     </div>
-                    
+
                     <div id="msg_errore_otp_email" class="error-message error-message-centered"></div>
-                    
+
                     <button type="submit" id="btn_verifica_otp_email" class="btn" data-i18n="btn_verifica_codice">Verifica Codice</button>
-                    <a id="link_rinvia_otp_email" class="link-recupero-otp" data-i18n="link_invia_nuovo_otp">Codice scaduto o non ricevuto? Invia di nuovo</a>
+                    <a id="link_rinvia_otp_email" class="link-recupero-otp link-cliccabile" data-i18n="link_invia_nuovo_otp">Codice scaduto o non ricevuto? Invia di nuovo</a>
                 </form>
             </div>
-
         </div>
     </main>
-
-    
-
-    
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/intl-tel-input/17.0.19/js/intlTelInput.min.js"></script>
     <script src="traduzioni.js"></script>

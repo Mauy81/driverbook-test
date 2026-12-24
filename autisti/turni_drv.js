@@ -167,7 +167,6 @@ async function caricaDatiTurniAutista(silenzioso = false) {
         applicaStatoProTurniDrv(null);
     }
 
-    const chiaveAnon = "sb_publishable_XFc00vrhf2Ein-PlAk9WMg_hAV8SIU8";
     try {
         await rinnovaSessioneSilenziosa(false);
         const token = localStorage.getItem('driverbutler_auth_token');
@@ -176,10 +175,10 @@ async function caricaDatiTurniAutista(silenzioso = false) {
         const statoAbb = await recuperaStatoAbbonamentoAutista(true);
         if (!applicaStatoProTurniDrv(statoAbb)) return;
 
-        const res = await fetch("https://drpgiwjwkfxztjbdyncm.supabase.co/rest/v1/rpc/get_turni_personali_autista", {
+        const res = await fetch(`${SUPABASE_URL_DRV}/rest/v1/rpc/get_turni_personali_autista`, {
             method: "POST",
             headers: {
-                "apikey": chiaveAnon,
+                "apikey": SUPABASE_ANON_KEY_DRV,
                 "Authorization": "Bearer " + token,
                 "Content-Type": "application/json"
             },
